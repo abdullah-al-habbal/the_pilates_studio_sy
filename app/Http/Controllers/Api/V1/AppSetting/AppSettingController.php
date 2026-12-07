@@ -18,7 +18,7 @@ use Illuminate\Http\JsonResponse;
 class AppSettingController extends BaseApiController
 {
     public function __construct(
-        private readonly AppSettingService $appSettingService
+        private readonly AppSettingService $appSettingService,
     ) {}
 
     #[Endpoint('List all app settings', description: 'Returns a list of all app settings.')]

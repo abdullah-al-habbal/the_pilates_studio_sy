@@ -18,7 +18,7 @@ trait ApiResponseTrait
         LengthAwarePaginator $paginator,
         string $resourceClass,
         SuccessCodeEnum|string $code = SuccessCodeEnum::SUCCESS,
-        ?string $message = null
+        ?string $message = null,
     ): JsonResponse {
         return $this->success(
             data: $resourceClass::collection($paginator->items()),
@@ -32,7 +32,7 @@ trait ApiResponseTrait
                     'current_page' => $paginator->currentPage(),
                     'total_pages' => $paginator->lastPage(),
                 ],
-            ]
+            ],
         );
     }
 
@@ -41,7 +41,7 @@ trait ApiResponseTrait
         SuccessCodeEnum|string $code = SuccessCodeEnum::SUCCESS,
         ?string $message = null,
         int $status = 200,
-        array $meta = []
+        array $meta = [],
     ): JsonResponse {
         if ($code instanceof SuccessCodeEnum) {
             $message = $message ?? $code->getMessage();
@@ -72,7 +72,7 @@ trait ApiResponseTrait
         mixed $data = null,
         SuccessCodeEnum|string $code = SuccessCodeEnum::CREATED,
         ?string $message = null,
-        array $meta = []
+        array $meta = [],
     ): JsonResponse {
         return $this->success($data, $code, $message, 201, $meta);
     }
@@ -81,7 +81,7 @@ trait ApiResponseTrait
         mixed $data = null,
         SuccessCodeEnum|string $code = SuccessCodeEnum::UPDATED,
         ?string $message = null,
-        array $meta = []
+        array $meta = [],
     ): JsonResponse {
         return $this->success($data, $code, $message, 200, $meta);
     }
@@ -89,14 +89,14 @@ trait ApiResponseTrait
     protected function deleted(
         mixed $data = null,
         SuccessCodeEnum|string $code = SuccessCodeEnum::DELETED,
-        ?string $message = null
+        ?string $message = null,
     ): JsonResponse {
         return $this->success($data, $code, $message, 200);
     }
 
     protected function noContent(
         SuccessCodeEnum|string $code = SuccessCodeEnum::SUCCESS,
-        ?string $message = null
+        ?string $message = null,
     ): JsonResponse {
         return $this->success(null, $code, $message, 200);
     }
@@ -106,7 +106,7 @@ trait ApiResponseTrait
         ?string $message = null,
         int $status = 400,
         mixed $errors = null,
-        array $headers = []
+        array $headers = [],
     ): JsonResponse {
         if ($code instanceof ErrorCodeEnum) {
             $message = $message ?? $code->getMessage();
@@ -135,28 +135,28 @@ trait ApiResponseTrait
     protected function validationError(
         mixed $errors = null,
         string $message = 'Validation failed',
-        ErrorCodeEnum|string $code = ErrorCodeEnum::VALIDATION_FAILED
+        ErrorCodeEnum|string $code = ErrorCodeEnum::VALIDATION_FAILED,
     ): JsonResponse {
         return $this->error($code, $message, 422, $errors);
     }
 
     protected function notFound(
         string $message = 'Resource not found',
-        ErrorCodeEnum|string $code = ErrorCodeEnum::RESOURCE_NOT_FOUND
+        ErrorCodeEnum|string $code = ErrorCodeEnum::RESOURCE_NOT_FOUND,
     ): JsonResponse {
         return $this->error($code, $message, 404);
     }
 
     protected function unauthorized(
         string $message = 'Unauthorized',
-        ErrorCodeEnum|string $code = ErrorCodeEnum::UNAUTHORIZED
+        ErrorCodeEnum|string $code = ErrorCodeEnum::UNAUTHORIZED,
     ): JsonResponse {
         return $this->error($code, $message, 401);
     }
 
     protected function forbidden(
         string $message = 'Forbidden',
-        ErrorCodeEnum|string $code = ErrorCodeEnum::FORBIDDEN
+        ErrorCodeEnum|string $code = ErrorCodeEnum::FORBIDDEN,
     ): JsonResponse {
         return $this->error($code, $message, 403);
     }
@@ -164,14 +164,14 @@ trait ApiResponseTrait
     protected function unprocessable(
         string $message = 'Unprocessable entity',
         mixed $errors = null,
-        ErrorCodeEnum|string $code = ErrorCodeEnum::UNPROCESSABLE_ENTITY
+        ErrorCodeEnum|string $code = ErrorCodeEnum::UNPROCESSABLE_ENTITY,
     ): JsonResponse {
         return $this->error($code, $message, 422, $errors);
     }
 
     protected function tooManyRequests(
         string $message = 'Too many requests',
-        ErrorCodeEnum|string $code = ErrorCodeEnum::TOO_MANY_REQUESTS
+        ErrorCodeEnum|string $code = ErrorCodeEnum::TOO_MANY_REQUESTS,
     ): JsonResponse {
         return $this->error($code, $message, 429);
     }
@@ -179,7 +179,7 @@ trait ApiResponseTrait
     protected function businessError(
         ErrorCodeEnum $code,
         ?string $message = null,
-        mixed $errors = null
+        mixed $errors = null,
     ): JsonResponse {
         return $this->error($code, $message, $code->getStatusCode(), $errors);
     }

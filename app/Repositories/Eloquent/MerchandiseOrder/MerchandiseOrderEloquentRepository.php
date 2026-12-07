@@ -90,7 +90,7 @@ class MerchandiseOrderEloquentRepository
     public function getTopSellingSummary(
         int $limit = 5,
         ?CarbonInterface $startDate = null,
-        ?CarbonInterface $endDate = null
+        ?CarbonInterface $endDate = null,
     ): Collection {
         return MerchandiseOrder::query()
             ->select([

@@ -26,7 +26,7 @@ class MobileAppVersionSeeder extends Seeder
                 'force_message' => 'Please update to the latest version',
                 'store_url' => 'https://play.google.com/store/apps/details?id=com.example.app',
                 'active' => true,
-            ]
+            ],
         );
 
         MobileAppVersion::updateOrCreate(
@@ -40,7 +40,7 @@ class MobileAppVersionSeeder extends Seeder
                 'force_message' => 'Please update to the latest version',
                 'store_url' => 'https://apps.apple.com/app/id123456789',
                 'active' => true,
-            ]
+            ],
         );
     }
 }

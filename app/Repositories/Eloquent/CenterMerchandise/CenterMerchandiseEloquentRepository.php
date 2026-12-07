@@ -9,7 +9,7 @@ use App\Models\CenterMerchandise;
 class CenterMerchandiseEloquentRepository
 {
     public function __construct(
-        private readonly CenterMerchandise $model
+        private readonly CenterMerchandise $model,
     ) {}
 
     public function findForUpdate(int $id): ?CenterMerchandise

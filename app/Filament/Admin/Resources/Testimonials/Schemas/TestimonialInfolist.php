@@ -69,7 +69,7 @@ class TestimonialInfolist
                         TextEntry::make('quote')
                             ->markdown()
                             ->italic()
-                            ->formatStateUsing(fn ($state, $record) => '&ldquo;'.$record->getTranslation('quote', app()->getLocale()).'&rdquo;')
+                            ->formatStateUsing(fn ($state, $record) => '&ldquo;' . $record->getTranslation('quote', app()->getLocale()) . '&rdquo;')
                             ->columnSpanFull()
                             ->placeholder('No quote'),
                     ]),

@@ -52,8 +52,8 @@ class LanguageStatsOverview extends BaseWidget
                     ? __('widgets.language.rtl')
                     : __('widgets.language.ltr');
 
-                return Stat::make($lang['name'], $lang['rate'].'%')
-                    ->description(__('widgets.language.users_count', ['count' => $lang['count']]).' · '.$dirLabel)
+                return Stat::make($lang['name'], $lang['rate'] . '%')
+                    ->description(__('widgets.language.users_count', ['count' => $lang['count']]) . ' · ' . $dirLabel)
                     ->descriptionIcon('heroicon-m-language')
                     ->color($lang['is_default'] ? 'success' : 'info');
             })

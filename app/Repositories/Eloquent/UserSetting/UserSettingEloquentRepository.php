@@ -11,14 +11,14 @@ use App\Models\UserSetting;
 class UserSettingEloquentRepository
 {
     public function __construct(
-        private UserSetting $model
+        private UserSetting $model,
     ) {}
 
     public function firstOrCreateForUser(int $userId): UserSetting
     {
         return $this->model->firstOrCreate(
             ['user_id' => $userId],
-            ['user_id' => $userId]
+            ['user_id' => $userId],
         )->load('preferredLanguage');
     }
 

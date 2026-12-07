@@ -15,7 +15,7 @@ final readonly class GetStoreItemsAction
     use ApiResponseTrait;
 
     public function __construct(
-        private GetStoreItemsHandler $handler
+        private GetStoreItemsHandler $handler,
     ) {}
 
     public function __invoke(): JsonResponse
@@ -25,10 +25,10 @@ final readonly class GetStoreItemsAction
 
             return $this->success(
                 data: MerchandiseResource::collection($items),
-                message: 'Store items retrieved successfully.'
+                message: 'Store items retrieved successfully.',
             );
         } catch (\Throwable $e) {
-            Log::error('Operations - GetStoreItems failed: '.$e->getMessage(), [
+            Log::error('Operations - GetStoreItems failed: ' . $e->getMessage(), [
                 'exception' => $e,
             ]);
 

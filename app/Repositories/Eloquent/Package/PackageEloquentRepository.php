@@ -15,7 +15,7 @@ class PackageEloquentRepository
     public function __construct(
         private readonly CurrencyService $currencyService,
         private readonly PricingService $pricingService,
-        private readonly Package $model
+        private readonly Package $model,
     ) {}
 
     public function getTopActivePackages(int $limit = 3): Collection

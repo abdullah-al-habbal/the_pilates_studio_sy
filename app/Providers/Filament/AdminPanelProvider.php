@@ -82,7 +82,7 @@ class AdminPanelProvider extends PanelProvider
                                 icon="heroicon-m-calendar-days"
                                 color="gray"
                             >
-                                '.__('dashboard.navigation.scheduler').'
+                                ' . __('dashboard.navigation.scheduler') . '
                             </x-filament::button>
                             <x-filament::button
                                 href="/admin/operations"
@@ -91,7 +91,7 @@ class AdminPanelProvider extends PanelProvider
                                 icon="heroicon-m-cog-6-tooth"
                                 color="primary"
                             >
-                                '.__('dashboard.navigation.groups.operations').'
+                                ' . __('dashboard.navigation.groups.operations') . '
                             </x-filament::button>
                         </div>
                     ')
@@ -117,7 +117,7 @@ class AdminPanelProvider extends PanelProvider
                                 ->count();
 
                             return $count > 0 ? 'primary' : 'gray';
-                        }
+                        },
                     )
                     ->visible(fn (): bool => Auth::user()?->isAdmin() ?? false)
                     ->isActiveWhen(fn (): bool => request()->is('admin/scheduler*')),

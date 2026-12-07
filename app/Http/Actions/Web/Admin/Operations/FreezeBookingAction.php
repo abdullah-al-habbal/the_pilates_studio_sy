@@ -14,7 +14,7 @@ final readonly class FreezeBookingAction
     use ApiResponseTrait;
 
     public function __construct(
-        private FreezeBookingHandler $handler
+        private FreezeBookingHandler $handler,
     ) {}
 
     public function __invoke(int $bookingId): JsonResponse
@@ -23,10 +23,10 @@ final readonly class FreezeBookingAction
             $this->handler->handle($bookingId);
 
             return $this->success(
-                message: 'Booking frozen successfully.'
+                message: 'Booking frozen successfully.',
             );
         } catch (\Throwable $e) {
-            Log::error('Operations - FreezeBooking failed: '.$e->getMessage(), [
+            Log::error('Operations - FreezeBooking failed: ' . $e->getMessage(), [
                 'exception' => $e,
                 'booking_id' => $bookingId,
             ]);

@@ -34,7 +34,7 @@ class EmailVerificationController extends BaseApiController
             return $this->error(
                 ErrorCodeEnum::EMAIL_ALREADY_VERIFIED,
                 ErrorCodeEnum::EMAIL_ALREADY_VERIFIED->getMessage(),
-                ErrorCodeEnum::EMAIL_ALREADY_VERIFIED->getStatusCode()
+                ErrorCodeEnum::EMAIL_ALREADY_VERIFIED->getStatusCode(),
             );
         }
 
@@ -42,7 +42,7 @@ class EmailVerificationController extends BaseApiController
             return $this->error(
                 ErrorCodeEnum::INVALID_VERIFICATION_CODE,
                 'No OTP found. Please request a new one.',
-                ErrorCodeEnum::INVALID_VERIFICATION_CODE->getStatusCode()
+                ErrorCodeEnum::INVALID_VERIFICATION_CODE->getStatusCode(),
             );
         }
 
@@ -50,7 +50,7 @@ class EmailVerificationController extends BaseApiController
             return $this->error(
                 ErrorCodeEnum::INVALID_VERIFICATION_CODE,
                 'OTP has expired. Please request a new one.',
-                ErrorCodeEnum::INVALID_VERIFICATION_CODE->getStatusCode()
+                ErrorCodeEnum::INVALID_VERIFICATION_CODE->getStatusCode(),
             );
         }
 
@@ -58,7 +58,7 @@ class EmailVerificationController extends BaseApiController
             return $this->error(
                 ErrorCodeEnum::INVALID_VERIFICATION_CODE,
                 'Invalid OTP.',
-                ErrorCodeEnum::INVALID_VERIFICATION_CODE->getStatusCode()
+                ErrorCodeEnum::INVALID_VERIFICATION_CODE->getStatusCode(),
             );
         }
 
@@ -81,7 +81,7 @@ class EmailVerificationController extends BaseApiController
             return $this->error(
                 ErrorCodeEnum::EMAIL_ALREADY_VERIFIED,
                 ErrorCodeEnum::EMAIL_ALREADY_VERIFIED->getMessage(),
-                ErrorCodeEnum::EMAIL_ALREADY_VERIFIED->getStatusCode()
+                ErrorCodeEnum::EMAIL_ALREADY_VERIFIED->getStatusCode(),
             );
         }
 

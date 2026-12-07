@@ -27,7 +27,7 @@ class CenterMerchandiseInfolist
                             ->formatStateUsing(
                                 fn ($state) => is_array($state)
                                     ? ($state[app()->getLocale()] ?? $state['en'] ?? '')
-                                    : $state
+                                    : $state,
                             )
                             ->columnSpanFull(),
                         TextEntry::make('description')
@@ -36,7 +36,7 @@ class CenterMerchandiseInfolist
                             ->formatStateUsing(
                                 fn ($state) => is_array($state)
                                     ? ($state[app()->getLocale()] ?? $state['en'] ?? '')
-                                    : $state
+                                    : $state,
                             )
                             ->columnSpanFull(),
                         TextEntry::make('category.name')
@@ -46,7 +46,7 @@ class CenterMerchandiseInfolist
                             ->formatStateUsing(
                                 fn ($state) => is_array($state)
                                     ? ($state[app()->getLocale()] ?? $state['en'] ?? '')
-                                    : $state
+                                    : $state,
                             ),
                     ]),
                 Section::make(__('dashboard.resources.center_merchandises.sections.pricing'))
@@ -85,7 +85,7 @@ class CenterMerchandiseInfolist
                                 ->state(
                                     fn ($record): ?string => $record->is_primary
                                         ? __('dashboard.resources.center_merchandises.labels.primary')
-                                        : null
+                                        : null,
                                 )
                                 ->color('success')
                                 ->visible(fn ($record): bool => (bool) $record->is_primary),

@@ -26,7 +26,7 @@ enum WeekdayEnum: string implements HasLabel
 
     public function getLabel(): string
     {
-        return __('dashboard.weekdays.'.$this->value);
+        return __('dashboard.weekdays.' . $this->value);
     }
 
     /**
@@ -81,6 +81,7 @@ enum WeekdayEnum: string implements HasLabel
      * rejecting them with a message before this point is reached.
      *
      * @param  iterable<mixed>|null  $raw
+     *
      * @return list<self>
      */
     public static function normalise(?iterable $raw): array
@@ -104,7 +105,7 @@ enum WeekdayEnum: string implements HasLabel
         // Return in canonical Sunday-first order rather than submission order.
         return array_values(array_filter(
             self::cases(),
-            fn (self $case) => isset($seen[$case->value])
+            fn (self $case) => isset($seen[$case->value]),
         ));
     }
 }

@@ -15,7 +15,7 @@ use Illuminate\Support\Collection;
 class ClassesEloquentRepository
 {
     public function __construct(
-        private readonly Classes $model
+        private readonly Classes $model,
     ) {}
 
     public function getActiveClassesForLanding(): Collection
@@ -32,7 +32,7 @@ class ClassesEloquentRepository
         ?string $startBefore,
         ?int $categoryId,
         ?int $instructorId,
-        int $perPage
+        int $perPage,
     ): LengthAwarePaginator {
         $query = $this->model->newQuery()
             ->with(['category', 'instructor', 'primaryImage'])

@@ -49,7 +49,7 @@ class MerchandiseCategoriesTable
                     ->tooltip(
                         fn ($record) => $record->merchandises()->exists()
                             ? __('Cannot delete: category contains merchandise')
-                            : null
+                            : null,
                     ),
             ])
             ->emptyStateHeading(__('dashboard.resources.merchandise_categories.empty_state.heading'))

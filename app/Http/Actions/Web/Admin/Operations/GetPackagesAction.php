@@ -15,7 +15,7 @@ final readonly class GetPackagesAction
     use ApiResponseTrait;
 
     public function __construct(
-        private GetPackagesHandler $handler
+        private GetPackagesHandler $handler,
     ) {}
 
     public function __invoke(): JsonResponse
@@ -25,10 +25,10 @@ final readonly class GetPackagesAction
 
             return $this->success(
                 data: PackageResource::collection($packages),
-                message: 'Packages retrieved successfully.'
+                message: 'Packages retrieved successfully.',
             );
         } catch (\Throwable $e) {
-            Log::error('Operations - GetPackages failed: '.$e->getMessage(), [
+            Log::error('Operations - GetPackages failed: ' . $e->getMessage(), [
                 'exception' => $e,
             ]);
 

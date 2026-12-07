@@ -86,7 +86,7 @@ class CurrencyService
 
         $formattedNumber = number_format($amount, $currency->decimal_places);
 
-        return $formattedNumber.' '.$currency->symbol;
+        return $formattedNumber . ' ' . $currency->symbol;
     }
 
     public function getAllActiveCurrencies(): Collection

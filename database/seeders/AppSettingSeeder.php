@@ -42,7 +42,7 @@ class AppSettingSeeder extends Seeder
 
             AppSetting::updateOrCreate(
                 ['key' => $setting['key']],
-                $setting
+                $setting,
             );
         }
     }

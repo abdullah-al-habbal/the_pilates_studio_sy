@@ -174,6 +174,7 @@ class BookingEloquentRepository
     {
         return Booking::create($data);
     }
+
     public function findBlockingActiveBooking(int $userId, bool $lock = false): ?Booking
     {
         return Booking::query()
@@ -184,6 +185,7 @@ class BookingEloquentRepository
             ->when($lock, fn ($q) => $q->lockForUpdate())
             ->first();
     }
+
     public function expireStaleActiveBookings(int $userId): int
     {
         return Booking::query()

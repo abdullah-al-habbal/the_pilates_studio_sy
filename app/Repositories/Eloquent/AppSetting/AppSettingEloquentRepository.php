@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Collection;
 class AppSettingEloquentRepository
 {
     public function __construct(
-        private readonly AppSetting $model
+        private readonly AppSetting $model,
     ) {}
 
     public function getByKey(string $key): ?AppSetting

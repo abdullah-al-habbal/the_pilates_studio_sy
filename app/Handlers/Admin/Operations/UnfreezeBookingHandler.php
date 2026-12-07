@@ -10,7 +10,7 @@ use App\Services\Booking\BookingFreezeService;
 final readonly class UnfreezeBookingHandler
 {
     public function __construct(
-        private BookingFreezeService $freezeService
+        private BookingFreezeService $freezeService,
     ) {}
 
     /**

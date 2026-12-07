@@ -54,12 +54,12 @@ class PackageSeeder extends Seeder
 
             $package = Package::firstOrCreate(
                 ['name->en' => $packageData['name']['en']],
-                $packageData
+                $packageData,
             );
 
             $package->prices()->updateOrCreate(
                 ['currency_id' => $baseCurrencyId],
-                ['amount' => $price]
+                ['amount' => $price],
             );
 
             $package->prices()

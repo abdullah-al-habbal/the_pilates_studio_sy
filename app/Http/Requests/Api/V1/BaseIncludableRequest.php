@@ -37,8 +37,8 @@ abstract class BaseIncludableRequest extends FormRequest
                         sprintf(
                             'Invalid include(s): [%s]. Allowed: [%s].',
                             implode(', ', $invalid),
-                            implode(', ', $allowed)
-                        )
+                            implode(', ', $allowed),
+                        ),
                     );
                 }
             },
@@ -59,7 +59,7 @@ abstract class BaseIncludableRequest extends FormRequest
         }
 
         return array_values(array_filter(
-            array_map('trim', explode(',', $raw))
+            array_map('trim', explode(',', $raw)),
         ));
     }
 }

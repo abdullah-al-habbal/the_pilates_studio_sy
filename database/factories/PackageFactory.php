@@ -36,7 +36,7 @@ class PackageFactory extends Factory
                     'decimal_places' => 0,
                     'exchange_rate' => 1,
                     'is_active' => true,
-                ]
+                ],
             );
 
             $package->prices()->create([
@@ -52,7 +52,7 @@ class PackageFactory extends Factory
                     'decimal_places' => 2,
                     'exchange_rate' => 13000,
                     'is_active' => true,
-                ]
+                ],
             );
 
             $package->prices()->create([

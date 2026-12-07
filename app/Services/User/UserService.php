@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Hash;
 class UserService
 {
     public function __construct(
-        private readonly UserEloquentRepository $userRepository
+        private readonly UserEloquentRepository $userRepository,
     ) {}
 
     public function createUser(array $data): User

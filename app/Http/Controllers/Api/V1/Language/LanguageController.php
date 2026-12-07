@@ -17,7 +17,7 @@ use Illuminate\Http\JsonResponse;
 class LanguageController extends BaseApiController
 {
     public function __construct(
-        private readonly LanguageService $languageService
+        private readonly LanguageService $languageService,
     ) {}
 
     #[Endpoint('List languages', description: 'Returns a list of active languages.')]
@@ -33,7 +33,7 @@ class LanguageController extends BaseApiController
     {
         $data = $this->languageService->setUserLocale(
             $request->user(),
-            $request->code
+            $request->code,
         );
 
         $request->user()->load('settings.preferredLanguage');

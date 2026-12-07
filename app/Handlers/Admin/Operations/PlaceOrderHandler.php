@@ -11,7 +11,7 @@ use App\Services\Merchandise\MerchandiseOrderService;
 final readonly class PlaceOrderHandler
 {
     public function __construct(
-        private MerchandiseOrderService $orderService
+        private MerchandiseOrderService $orderService,
     ) {}
 
     public function handle(PlaceOrderDTO $dto): MerchandiseOrder

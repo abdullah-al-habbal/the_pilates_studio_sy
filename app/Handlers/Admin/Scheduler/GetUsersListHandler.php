@@ -10,7 +10,7 @@ use Illuminate\Support\Collection;
 final readonly class GetUsersListHandler
 {
     public function __construct(
-        private UserEloquentRepository $repository
+        private UserEloquentRepository $repository,
     ) {}
 
     public function handle(?int $sessionId = null): Collection
@@ -21,7 +21,7 @@ final readonly class GetUsersListHandler
 
         return $users->map(fn ($u) => [
             'id' => $u->id,
-            'label' => $u->fullname.($u->phone_number ? ' · '.$u->phone_number : ''),
+            'label' => $u->fullname . ($u->phone_number ? ' · ' . $u->phone_number : ''),
         ]);
     }
 }

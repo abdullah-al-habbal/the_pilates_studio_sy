@@ -21,7 +21,7 @@ class UserSettingSeeder extends Seeder
                 'preferred_language_id' => $english->id,
                 'allow_notifications' => true,
                 'fcm_token' => null,
-            ]
+            ],
         );
 
         User::whereDoesntHave('settings')->get()->each(function (User $user) use ($english, $arabic) {

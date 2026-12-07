@@ -18,7 +18,7 @@ use Illuminate\Http\JsonResponse;
 class ClassSessionController extends BaseApiController
 {
     public function __construct(
-        private readonly ClassSessionService $classSessionService
+        private readonly ClassSessionService $classSessionService,
     ) {}
 
     #[Endpoint('List class sessions', description: 'Returns filtered upcoming class sessions.')]
@@ -31,11 +31,11 @@ class ClassSessionController extends BaseApiController
             dateBefore: $request->date_before,
             startAfter: $request->start_after,
             classId: $request->integer('class_id') ?: null,
-            perPage: $request->integer('per_page') ?: 20
+            perPage: $request->integer('per_page') ?: 20,
         );
 
         return $this->success(
-            ClassSessionResource::collection($sessions)->response()->getData(true)
+            ClassSessionResource::collection($sessions)->response()->getData(true),
         );
     }
 

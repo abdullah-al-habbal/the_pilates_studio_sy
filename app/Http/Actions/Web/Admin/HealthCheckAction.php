@@ -14,7 +14,7 @@ final readonly class HealthCheckAction
     use ApiResponseTrait;
 
     public function __construct(
-        private HealthCheckHandler $handler
+        private HealthCheckHandler $handler,
     ) {}
 
     public function __invoke(): JsonResponse
@@ -29,7 +29,7 @@ final readonly class HealthCheckAction
                 message: $result['status'] === 'healthy'
                     ? 'All systems operational'
                     : 'Some checks failed',
-                status: $statusCode
+                status: $statusCode,
             );
         } catch (\Throwable $e) {
             Log::error('Health check failed', [
@@ -39,8 +39,8 @@ final readonly class HealthCheckAction
             ]);
 
             return $this->error(
-                message: 'Health check failed: '.$e->getMessage(),
-                status: 500
+                message: 'Health check failed: ' . $e->getMessage(),
+                status: 500,
             );
         }
     }

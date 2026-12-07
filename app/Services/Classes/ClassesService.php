@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 class ClassesService
 {
     public function __construct(
-        private readonly ClassesEloquentRepository $repository
+        private readonly ClassesEloquentRepository $repository,
     ) {}
 
     public function getActiveClassesForLanding(): Collection
@@ -29,7 +29,7 @@ class ClassesService
         ?string $startBefore = null,
         ?int $categoryId = null,
         ?int $instructorId = null,
-        int $perPage = 20
+        int $perPage = 20,
     ): LengthAwarePaginator {
         return $this->repository->queryActiveClasses(
             date: $date,
@@ -37,7 +37,7 @@ class ClassesService
             startBefore: $startBefore,
             categoryId: $categoryId,
             instructorId: $instructorId,
-            perPage: $perPage
+            perPage: $perPage,
         );
     }
 

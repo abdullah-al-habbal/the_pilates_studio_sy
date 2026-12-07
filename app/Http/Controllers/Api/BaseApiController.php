@@ -15,14 +15,14 @@ use Dedoc\Scramble\Attributes\HeaderParameter;
     description: 'The mobile platform of the app (android or ios)',
     type: 'string',
     required: true,
-    example: 'ios'
+    example: 'ios',
 )]
 #[HeaderParameter(
     name: 'X-App-Version',
     description: 'The version of the app (semantic versioning)',
     type: 'string',
     required: true,
-    example: '1.2.3'
+    example: '1.2.3',
 )]
 #[HeaderParameter(
     name: 'X-App-Name',
@@ -30,7 +30,7 @@ use Dedoc\Scramble\Attributes\HeaderParameter;
     type: 'string',
     required: false,
     default: 'customer',
-    example: 'customer'
+    example: 'customer',
 )]
 abstract class BaseApiController extends Controller
 {

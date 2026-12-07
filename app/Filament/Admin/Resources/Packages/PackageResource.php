@@ -58,7 +58,7 @@ class PackageResource extends Resource
             return static::getModelLabel();
         }
 
-        return $record->getTranslation('name', app()->getLocale()) ?? 'Package #'.$record->id;
+        return $record->getTranslation('name', app()->getLocale()) ?? 'Package #' . $record->id;
     }
 
     public static function getEloquentQuery(): Builder

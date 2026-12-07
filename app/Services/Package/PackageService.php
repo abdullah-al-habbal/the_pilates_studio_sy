@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 class PackageService
 {
     public function __construct(
-        private readonly PackageEloquentRepository $repository
+        private readonly PackageEloquentRepository $repository,
     ) {}
 
     public function getTopActivePackages(int $limit = 3): Collection

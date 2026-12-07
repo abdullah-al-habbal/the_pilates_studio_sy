@@ -76,7 +76,7 @@ class ApplicationServiceProvider extends ServiceProvider
             return new PackageEloquentRepository(
                 $app->make(CurrencyService::class),
                 $app->make(PricingService::class),
-                $app->make(Package::class)
+                $app->make(Package::class),
             );
         });
         $this->app->bind(PackageService::class);

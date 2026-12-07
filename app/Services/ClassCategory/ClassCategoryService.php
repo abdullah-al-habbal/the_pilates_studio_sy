@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Collection;
 class ClassCategoryService
 {
     public function __construct(
-        private readonly ClassCategoryEloquentRepository $repository
+        private readonly ClassCategoryEloquentRepository $repository,
     ) {}
 
     public function getTopCategories(int $limit = 3): Collection

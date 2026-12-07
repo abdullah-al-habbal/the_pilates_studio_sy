@@ -47,7 +47,7 @@ class AppNotificationResource extends Resource
 
     public static function getRecordTitle(?Model $record): string
     {
-        return $record?->getTranslation('title', app()->getLocale()) ?? '#'.$record->id;
+        return $record?->getTranslation('title', app()->getLocale()) ?? '#' . $record->id;
     }
 
     public static function getNavigationBadge(): ?string

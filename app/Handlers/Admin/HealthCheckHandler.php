@@ -63,7 +63,7 @@ final readonly class HealthCheckHandler
             'ok' => $invalid->isEmpty(),
             'message' => $invalid->isEmpty()
                 ? "All {$activeCurrencies->count()} currencies have valid rates"
-                : 'Invalid rates for: '.$invalid->pluck('code')->join(', '),
+                : 'Invalid rates for: ' . $invalid->pluck('code')->join(', '),
         ];
 
         if ($activeCurrencies->isNotEmpty()) {

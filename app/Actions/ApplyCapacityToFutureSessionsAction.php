@@ -27,7 +27,7 @@ final class ApplyCapacityToFutureSessionsAction
                 classId: $class->id,
                 capacity: $capacity,
                 reason: $reason,
-            )
+            ),
         );
     }
 }

@@ -33,7 +33,7 @@ final class VerifyDailyBalanceCommand extends Command
                 $row->totalExpenses,
                 $row->totalRefunds,
                 $row->trueBalance,
-            ])->all()
+            ])->all(),
         );
 
         $this->info("Verified daily balance for {$date}.");

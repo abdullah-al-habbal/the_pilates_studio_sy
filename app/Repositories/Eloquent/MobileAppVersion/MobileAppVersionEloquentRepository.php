@@ -14,12 +14,12 @@ use Illuminate\Support\Facades\Log;
 class MobileAppVersionEloquentRepository
 {
     public function __construct(
-        private MobileAppVersion $model
+        private MobileAppVersion $model,
     ) {}
 
     public function findActiveByAppAndPlatform(
         AppNameEnum $appName,
-        MobilePlatformEnum $platform
+        MobilePlatformEnum $platform,
     ): ?MobileAppVersion {
         $query = $this->model->newQuery()
             ->where('app_name', $appName)
@@ -49,7 +49,7 @@ class MobileAppVersionEloquentRepository
             ->where('active', true)
             ->get()
             ->groupBy(function ($item) {
-                return $item->app_name->value.'_'.$item->platform->value;
+                return $item->app_name->value . '_' . $item->platform->value;
             })
             ->toArray();
     }
@@ -64,7 +64,7 @@ class MobileAppVersionEloquentRepository
             ->get();
 
         $grouped = $configs->groupBy(function ($item) {
-            return $item->app_name->value.'_'.$item->platform->value;
+            return $item->app_name->value . '_' . $item->platform->value;
         });
 
         $isValid = true;

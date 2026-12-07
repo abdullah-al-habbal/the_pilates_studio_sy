@@ -33,7 +33,7 @@ final class CleanupLogsHandler
             }
 
             [$yearDeleted, $yearMessages] = $this->cleanupYear(
-                yearPath: $logsPath.DIRECTORY_SEPARATOR.$year,
+                yearPath: $logsPath . DIRECTORY_SEPARATOR . $year,
                 year: $year,
                 cutoff: $cutoff,
             );
@@ -42,7 +42,7 @@ final class CleanupLogsHandler
             $messages = array_merge($messages, $yearMessages);
         }
 
-        $messages[] = "Done. Deleted {$deletedDays} day director".($deletedDays === 1 ? 'y.' : 'ies.');
+        $messages[] = "Done. Deleted {$deletedDays} day director" . ($deletedDays === 1 ? 'y.' : 'ies.');
 
         return new CleanupLogsResult(
             deletedDays: $deletedDays,
@@ -64,7 +64,7 @@ final class CleanupLogsHandler
             }
 
             [$monthDeleted, $monthMessages] = $this->cleanupMonth(
-                monthPath: $yearPath.DIRECTORY_SEPARATOR.$month,
+                monthPath: $yearPath . DIRECTORY_SEPARATOR . $month,
                 year: $year,
                 month: $month,
                 cutoff: $cutoff,
@@ -93,7 +93,7 @@ final class CleanupLogsHandler
             }
 
             $message = $this->cleanupDay(
-                dayPath: $monthPath.DIRECTORY_SEPARATOR.$day,
+                dayPath: $monthPath . DIRECTORY_SEPARATOR . $day,
                 year: $year,
                 month: $month,
                 day: $day,
@@ -175,7 +175,7 @@ final class CleanupLogsHandler
 
         if ($items === []) {
             rmdir($path);
-            $messages[] = 'Removed empty directory: '.basename($path);
+            $messages[] = 'Removed empty directory: ' . basename($path);
         }
     }
 }

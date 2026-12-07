@@ -130,7 +130,7 @@ class Package extends Model
                     ->where('status', BookingStatusEnum::ACTIVE)
                     ->where('remaining_credits', '>', 0)
                     ->exists();
-            }
+            },
         );
     }
 }

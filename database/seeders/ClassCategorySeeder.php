@@ -22,7 +22,7 @@ class ClassCategorySeeder extends Seeder
                 [
                     'name' => ['en' => $cat['en'], 'ar' => $cat['ar']],
                     'color' => $cat['color'],
-                ]
+                ],
             );
         }
     }

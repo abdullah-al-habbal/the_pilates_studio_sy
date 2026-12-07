@@ -14,7 +14,7 @@ final class GetExpenseBreakdownAction
     use ApiResponseTrait;
 
     public function __construct(
-        private readonly GetExpenseBreakdownHandler $handler
+        private readonly GetExpenseBreakdownHandler $handler,
     ) {}
 
     public function __invoke(GetExpenseBreakdownRequest $request): JsonResponse

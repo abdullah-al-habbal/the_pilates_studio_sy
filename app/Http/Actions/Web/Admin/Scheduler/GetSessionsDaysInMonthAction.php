@@ -14,7 +14,7 @@ final class GetSessionsDaysInMonthAction
     use ApiResponseTrait;
 
     public function __construct(
-        private readonly GetSessionsDaysInMonthHandler $handler
+        private readonly GetSessionsDaysInMonthHandler $handler,
     ) {}
 
     public function __invoke(GetSessionsDaysInMonthRequest $request): JsonResponse

@@ -16,7 +16,7 @@ class ClubExpenseService
         int $amount,
         int $recordedBy,
         ?string $notes = null,
-        ?\DateTimeInterface $date = null
+        ?\DateTimeInterface $date = null,
     ): ClubExpense {
         return DB::transaction(function () use ($categoryName, $amount, $recordedBy, $notes, $date): ClubExpense {
             $category = ClubExpenseCategory::firstOrCreate(['name' => $categoryName]);

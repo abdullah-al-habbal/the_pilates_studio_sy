@@ -29,7 +29,7 @@ final class UpdateSessionCapacityAction
                     sessionId: $sessionId,
                     capacity: (int) $request->validated('capacity'),
                     reason: $request->validated('reason'),
-                )
+                ),
             );
 
             return $this->success(

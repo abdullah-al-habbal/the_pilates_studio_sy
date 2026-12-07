@@ -18,7 +18,7 @@ final readonly class EnvironmentValidator
         $envPath = base_path('.env');
 
         if (! file_exists($envPath)) {
-            self::fail(['.env file not found at '.$envPath]);
+            self::fail(['.env file not found at ' . $envPath]);
         }
 
         $envContent = file_get_contents($envPath);
@@ -59,7 +59,7 @@ final readonly class EnvironmentValidator
                 sprintf(
                     'Invalid APP_ENV [%s]. Allowed values: %s',
                     (string) $environment,
-                    implode(', ', EnvironmentVariables::ALLOWED_ENVIRONMENTS)
+                    implode(', ', EnvironmentVariables::ALLOWED_ENVIRONMENTS),
                 ),
             ]);
         }
@@ -151,21 +151,21 @@ final readonly class EnvironmentValidator
             PHP_EOL,
             array_map(
                 static fn (string $error): string => "  - {$error}",
-                $errors
-            )
+                $errors,
+            ),
         );
 
         if (PHP_SAPI === 'cli') {
             fwrite(
                 STDERR,
                 PHP_EOL
-                .'❌ Environment validation failed:'
-                .PHP_EOL
-                .$message
-                .PHP_EOL
-                .PHP_EOL
-                .'Please fix your .env file and try again.'
-                .PHP_EOL
+                . '❌ Environment validation failed:'
+                . PHP_EOL
+                . $message
+                . PHP_EOL
+                . PHP_EOL
+                . 'Please fix your .env file and try again.'
+                . PHP_EOL,
             );
             exit(1);
         }

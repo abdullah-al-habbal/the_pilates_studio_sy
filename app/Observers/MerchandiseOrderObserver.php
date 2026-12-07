@@ -20,7 +20,7 @@ final class MerchandiseOrderObserver
 
         if ($merchandise->stock_quantity < $order->quantity) {
             throw new InvalidArgumentException(
-                "Insufficient stock. Available: {$merchandise->stock_quantity}, Requested: {$order->quantity}"
+                "Insufficient stock. Available: {$merchandise->stock_quantity}, Requested: {$order->quantity}",
             );
         }
 

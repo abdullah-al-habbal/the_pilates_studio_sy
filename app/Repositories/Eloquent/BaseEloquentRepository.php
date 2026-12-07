@@ -32,6 +32,7 @@ abstract class BaseEloquentRepository
      * Find a model by primary key, eager loading only allowed includes.
      *
      * @param  string[]  $includes  Raw include segments from request
+     *
      * @return TModel|null
      */
     public function find(int|string $id, array $includes = []): ?Model
@@ -55,6 +56,7 @@ abstract class BaseEloquentRepository
      * e.g. ['classes.category'] → ['classes.category', 'classes']
      *
      * @param  string[]  $includes
+     *
      * @return string[]
      */
     private function normalize(array $includes): array
@@ -77,12 +79,13 @@ abstract class BaseEloquentRepository
      * Filter normalized includes against the declared whitelist.
      *
      * @param  string[]  $includes
+     *
      * @return string[]
      */
     private function allowed(array $includes): array
     {
         return array_values(
-            array_intersect($includes, $this->allowedIncludes())
+            array_intersect($includes, $this->allowedIncludes()),
         );
     }
 
@@ -91,6 +94,7 @@ abstract class BaseEloquentRepository
      * Falls back to a no-op closure for relations with no constraint declared.
      *
      * @param  string[]  $includes
+     *
      * @return array<string, \Closure>
      */
     private function resolveRelations(array $includes): array

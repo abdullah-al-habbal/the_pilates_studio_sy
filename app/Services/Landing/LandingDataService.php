@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Landing;
 
+use App\Exceptions\LandingNotConfiguredException;
 use App\Services\AppSetting\AppSettingService;
 use App\Services\Classes\ClassesService;
 use App\Services\ClassSession\ClassSessionService;
@@ -21,6 +22,7 @@ use App\ValueObjects\Landing\LandingSettingsVO;
 use App\ValueObjects\Landing\LandingTestimonialVO;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
 
 class LandingDataService
 {
@@ -31,8 +33,35 @@ class LandingDataService
         private readonly InstructorService $instructorService,
         private readonly PackageService $packageService,
         private readonly TestimonialService $testimonialService,
-        private readonly StaticPageService $staticPageService
+        private readonly StaticPageService $staticPageService,
     ) {}
+
+    /**
+     * Fast fail: the landing page is unusable without these settings, so check them
+     * before running any of the heavier landing queries.
+     *
+     * @throws LandingNotConfiguredException
+     */
+    public function assertConfigured(): void
+    {
+        $missing = [];
+
+        if (blank($this->appSettingService->getTranslated('site_name'))) {
+            $missing[] = 'site_name';
+        }
+
+        if (blank($this->appSettingService->get('hero_image'))) {
+            $missing[] = 'hero_image';
+        }
+
+        if ($missing === []) {
+            return;
+        }
+
+        Log::error('Landing page is not configured.', ['missing_settings' => $missing]);
+
+        throw LandingNotConfiguredException::forSettings($missing);
+    }
 
     public function getLandingData(): LandingDataVO
     {
@@ -93,7 +122,7 @@ class LandingDataService
             testimonials: $testimonials ?? collect(),
             staticPages: $staticPages ?? collect(),
             hasError: $hasError,
-            isEmpty: $isEmpty
+            isEmpty: $isEmpty,
         );
     }
 

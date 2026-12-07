@@ -29,10 +29,10 @@ final readonly class ApproveExpenseAction
 
             return $this->success(
                 data: ['id' => $expense->id, 'status' => $expense->status->value],
-                message: 'Expense approved successfully.'
+                message: 'Expense approved successfully.',
             );
         } catch (\Throwable $e) {
-            Log::error('Operations - ApproveExpense failed: '.$e->getMessage(), ['exception' => $e]);
+            Log::error('Operations - ApproveExpense failed: ' . $e->getMessage(), ['exception' => $e]);
 
             return $this->error(message: 'Failed to approve expense.');
         }

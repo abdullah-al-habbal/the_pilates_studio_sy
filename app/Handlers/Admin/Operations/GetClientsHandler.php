@@ -42,7 +42,7 @@ final readonly class GetClientsHandler
                 $command->perPage,
                 ['id', 'fullname', 'phone_number'],
                 'cursor',
-                $cursor
+                $cursor,
             );
     }
 

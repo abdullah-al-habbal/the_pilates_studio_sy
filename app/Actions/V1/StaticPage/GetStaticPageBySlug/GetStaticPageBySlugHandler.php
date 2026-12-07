@@ -10,7 +10,7 @@ use App\Repositories\Eloquent\StaticPage\StaticPageEloquentRepository;
 final readonly class GetStaticPageBySlugHandler
 {
     public function __construct(
-        private StaticPageEloquentRepository $repository
+        private StaticPageEloquentRepository $repository,
     ) {}
 
     public function handle(string $slug): StaticPage

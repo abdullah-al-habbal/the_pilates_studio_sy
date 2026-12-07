@@ -31,7 +31,7 @@
                             <div class="flex items-baseline justify-center gap-1">
                                 <span class="text-4xl font-extrabold text-slate-900 dark:text-white">{{ $package->currency }} {{ number_format($package->price) }}</span>
                             </div>
-                            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">{{ $package->credits }} {{ __('landing.credits_unit') }} · {{ $package->validityDays }} {{ __('landing.days_unit') }}</p>
+                            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">{{ $package->credits }} {{ __('landing.credits_unit') }} · {{ $package->validityDays === null ? __('landing.no_expiry') : $package->validityDays.' '.__('landing.days_unit') }}</p>
                         </div>
 
                         <ul class="space-y-4 mb-8">

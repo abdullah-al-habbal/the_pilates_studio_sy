@@ -15,7 +15,7 @@ final readonly class SendPushNotificationAction
     use ApiResponseTrait;
 
     public function __construct(
-        private SendPushNotificationHandler $handler
+        private SendPushNotificationHandler $handler,
     ) {}
 
     public function __invoke(SendPushNotificationRequest $request): JsonResponse

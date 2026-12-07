@@ -9,7 +9,7 @@ use App\Repositories\Eloquent\User\UserEloquentRepository;
 final readonly class ValidateWalkInFieldHandler
 {
     public function __construct(
-        private UserEloquentRepository $repository
+        private UserEloquentRepository $repository,
     ) {}
 
     /**

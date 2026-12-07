@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 class InstructorService
 {
     public function __construct(
-        private readonly InstructorEloquentRepository $repository
+        private readonly InstructorEloquentRepository $repository,
     ) {}
 
     public function getActiveInstructorsWithProfile(): Collection

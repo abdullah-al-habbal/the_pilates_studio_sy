@@ -106,7 +106,7 @@ class Reports extends Page implements HasInfolists
             ? $item->totalRevenueInBase
             : $item->totalRevenue;
 
-        return number_format($amount, $currency->decimal_places).' '.$currency->symbol;
+        return number_format($amount, $currency->decimal_places) . ' ' . $currency->symbol;
     }
 
     public static function getNavigationBadgeColor(): string|array|null
@@ -118,7 +118,7 @@ class Reports extends Page implements HasInfolists
     {
         return match ($this->period) {
             'daily' => [Carbon::parse($this->dailyDate)->startOfDay(), Carbon::parse($this->dailyDate)->endOfDay()],
-            'monthly' => [Carbon::parse($this->month.'-01')->startOfMonth(), Carbon::parse($this->month.'-01')->endOfMonth()],
+            'monthly' => [Carbon::parse($this->month . '-01')->startOfMonth(), Carbon::parse($this->month . '-01')->endOfMonth()],
             'yearly' => [Carbon::create((int) $this->year)->startOfYear(), Carbon::create((int) $this->year)->endOfYear()],
             'custom' => [
                 $this->customStart ? Carbon::parse($this->customStart)->startOfDay() : null,
@@ -192,7 +192,7 @@ class Reports extends Page implements HasInfolists
         string $symbol,
         int $decimals,
     ): string {
-        return number_format($amount, $decimals).' '.$symbol;
+        return number_format($amount, $decimals) . ' ' . $symbol;
     }
 
     private function buildCurrencySections(
@@ -299,9 +299,9 @@ class Reports extends Page implements HasInfolists
                                 ->live()
                                 ->afterStateUpdated(fn ($state) => $this->selectedCurrencies = array_filter(
                                     $this->selectedCurrencies,
-                                    fn ($c) => $c !== $curr->code
-                                ) + ($state ? [$curr->code] : []))
-                        )->toArray()
+                                    fn ($c) => $c !== $curr->code,
+                                ) + ($state ? [$curr->code] : [])),
+                        )->toArray(),
                     ),
             ]);
     }
@@ -364,18 +364,18 @@ class Reports extends Page implements HasInfolists
                                 ? min(100, round(($class->total_attendance / $stats['total_bookings']) * 100))
                                 : 0;
 
-                            return TextEntry::make('class_'.$i)
+                            return TextEntry::make('class_' . $i)
                                 ->label($title)
                                 ->state(
                                     __('dashboard.pages.reports.popular_classes.attendees', ['count' => $class->total_attendance])
-                                    .'   ·   '
-                                    .__('dashboard.pages.reports.popular_classes.sessions', ['count' => $class->sessions_count])
-                                    .'   ·   '
-                                    .__('dashboard.pages.reports.popular_classes.avg', ['count' => $class->avg_attendance])
+                                    . '   ·   '
+                                    . __('dashboard.pages.reports.popular_classes.sessions', ['count' => $class->sessions_count])
+                                    . '   ·   '
+                                    . __('dashboard.pages.reports.popular_classes.avg', ['count' => $class->avg_attendance]),
                                 )
                                 ->badge()->color('primary')
-                                ->tooltip($pct.'% of total bookings');
-                        })->toArray()
+                                ->tooltip($pct . '% of total bookings');
+                        })->toArray(),
                     ),
 
                 Section::make(__('dashboard.pages.reports.top_merchandise.heading'))
@@ -391,17 +391,17 @@ class Reports extends Page implements HasInfolists
 
                             $itemCurrency = Currency::findOrFail($item->currency_id);
 
-                            return TextEntry::make('merch_'.$i)
+                            return TextEntry::make('merch_' . $i)
                                 ->label($name)
                                 ->state(
                                     number_format($item->revenue, $itemCurrency->decimal_places)
-                                    .' '.$itemCurrency->symbol
-                                    ." ({$itemCurrency->code})"
-                                    .' · '
-                                    .__('dashboard.pages.reports.top_merchandise.sold', ['count' => $item->quantity])
+                                    . ' ' . $itemCurrency->symbol
+                                    . " ({$itemCurrency->code})"
+                                    . ' · '
+                                    . __('dashboard.pages.reports.top_merchandise.sold', ['count' => $item->quantity]),
                                 )
                                 ->badge()->color('success')->icon('heroicon-o-cube');
-                        })->toArray()
+                        })->toArray(),
                     ),
             ]);
     }
@@ -412,7 +412,7 @@ class Reports extends Page implements HasInfolists
         $baseCurrency = app(CurrencyService::class)->getBaseCurrency();
 
         $hasBaseConversion = $summary->contains(
-            fn (CurrencySummaryData $item): bool => $item->baseConversionApplied
+            fn (CurrencySummaryData $item): bool => $item->baseConversionApplied,
         );
 
         return $schema->components(array_merge(
@@ -440,7 +440,7 @@ class Reports extends Page implements HasInfolists
                 $this->buildStatsGrid(),
 
                 $this->buildAnalyticsGrid(),
-            ]
+            ],
         ));
     }
 

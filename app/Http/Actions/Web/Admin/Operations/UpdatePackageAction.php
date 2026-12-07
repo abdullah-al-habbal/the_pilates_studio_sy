@@ -11,7 +11,7 @@ use Illuminate\Http\JsonResponse;
 final readonly class UpdatePackageAction
 {
     public function __construct(
-        private UpdatePackageHandler $handler
+        private UpdatePackageHandler $handler,
     ) {}
 
     public function __invoke(UpdatePackageRequest $request, int $package): JsonResponse

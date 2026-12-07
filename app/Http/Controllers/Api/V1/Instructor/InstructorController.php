@@ -18,7 +18,7 @@ use Illuminate\Http\JsonResponse;
 class InstructorController extends BaseApiController
 {
     public function __construct(
-        private readonly InstructorService $instructorService
+        private readonly InstructorService $instructorService,
     ) {}
 
     #[Endpoint('Get instructor by ID', description: 'Returns an instructor and their active classes.')]
@@ -26,7 +26,7 @@ class InstructorController extends BaseApiController
     {
         $instructor = $this->instructorService->getInstructor(
             $id,
-            $request->includes()
+            $request->includes(),
         );
 
         return $this->success(new InstructorResource($instructor));

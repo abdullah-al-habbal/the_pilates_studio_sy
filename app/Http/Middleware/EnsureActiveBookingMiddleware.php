@@ -25,7 +25,7 @@ class EnsureActiveBookingMiddleware
             return $this->error(
                 ErrorCodeEnum::NO_ACTIVE_BOOKING,
                 ErrorCodeEnum::NO_ACTIVE_BOOKING->getMessage(),
-                ErrorCodeEnum::NO_ACTIVE_BOOKING->getStatusCode()
+                ErrorCodeEnum::NO_ACTIVE_BOOKING->getStatusCode(),
             );
         }
 
@@ -33,7 +33,7 @@ class EnsureActiveBookingMiddleware
             return $this->error(
                 ErrorCodeEnum::BOOKING_EXPIRED,
                 ErrorCodeEnum::BOOKING_EXPIRED->getMessage(),
-                ErrorCodeEnum::BOOKING_EXPIRED->getStatusCode()
+                ErrorCodeEnum::BOOKING_EXPIRED->getStatusCode(),
             );
         }
 

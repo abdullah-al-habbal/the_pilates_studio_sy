@@ -45,9 +45,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 $app = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
-        web: __DIR__.'/../routes/web/web.php',
-        api: __DIR__.'/../routes/api/api.php',
-        commands: __DIR__.'/../routes/console/console.php',
+        web: __DIR__ . '/../routes/web/web.php',
+        api: __DIR__ . '/../routes/api/api.php',
+        commands: __DIR__ . '/../routes/console/console.php',
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
@@ -140,8 +140,8 @@ $app = Application::configure(basePath: dirname(__DIR__))
 
                 return response()->json([
                     'success' => false,
-                    'code' => $modelSlug.'_NOT_FOUND',
-                    'message' => $modelBase.' not found',
+                    'code' => $modelSlug . '_NOT_FOUND',
+                    'message' => $modelBase . ' not found',
                     'timestamp' => Carbon::now()->toISOString(),
                     'status_code' => 404,
                 ], 404);

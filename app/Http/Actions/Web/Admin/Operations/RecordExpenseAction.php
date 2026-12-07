@@ -26,10 +26,10 @@ final readonly class RecordExpenseAction
 
             return $this->created(
                 data: $expense,
-                message: 'Expense recorded successfully.'
+                message: 'Expense recorded successfully.',
             );
         } catch (\Throwable $e) {
-            $this->logger->error('Operations - RecordExpense failed: '.$e->getMessage(), [
+            $this->logger->error('Operations - RecordExpense failed: ' . $e->getMessage(), [
                 'exception' => $e,
                 'category_name' => $request->category_name,
                 'currency_id' => $request->currency_id,

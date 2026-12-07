@@ -69,7 +69,7 @@ class NotificationStatsOverview extends BaseWidget
     {
         $rate = $this->data()['read_rate'];
 
-        return Stat::make(__('widgets.notifications.read_rate'), $rate.'%')
+        return Stat::make(__('widgets.notifications.read_rate'), $rate . '%')
             ->description(__('widgets.notifications.read_rate_desc'))
             ->descriptionIcon('heroicon-m-chart-bar')
             ->color($rate >= 70 ? 'success' : 'warning');

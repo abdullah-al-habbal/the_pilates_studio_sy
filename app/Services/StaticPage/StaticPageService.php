@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 class StaticPageService
 {
     public function __construct(
-        private readonly StaticPageEloquentRepository $repository
+        private readonly StaticPageEloquentRepository $repository,
     ) {}
 
     public function getAllForFooter(): Collection

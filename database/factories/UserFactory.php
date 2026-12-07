@@ -13,7 +13,7 @@ class UserFactory extends Factory
     {
         return [
             'fullname' => $this->faker->name(),
-            'phone_number' => '+971'.$this->faker->unique()->numerify('#########'),
+            'phone_number' => '+971' . $this->faker->unique()->numerify('#########'),
             'email' => $this->faker->unique()->safeEmail(),
             'password' => Hash::make('password'),
             'date_of_birth' => $this->faker->dateTimeBetween('-50 years', '-18 years')->format('Y-m-d'),

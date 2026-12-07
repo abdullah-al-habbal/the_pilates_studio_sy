@@ -17,7 +17,7 @@ use InvalidArgumentException;
 readonly class AppVersionService
 {
     public function __construct(
-        private MobileAppVersionEloquentRepository $repository
+        private MobileAppVersionEloquentRepository $repository,
     ) {}
 
     public function getCompatibility(
@@ -36,7 +36,7 @@ readonly class AppVersionService
 
             throw new DomainException(
                 'Mobile app version configuration is missing. Please contact support.',
-                503
+                503,
             );
         }
 
@@ -68,7 +68,7 @@ readonly class AppVersionService
         if (! $isValid) {
             throw new DomainException(
                 'Invalid mobile app version configuration detected. Please check logs for details.',
-                500
+                500,
             );
         }
     }

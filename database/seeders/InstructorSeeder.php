@@ -24,7 +24,7 @@ class InstructorSeeder extends Seeder
 
             Instructor::firstOrCreate(
                 ['name->en' => $data['name']['en']],
-                $data
+                $data,
             );
         }
     }

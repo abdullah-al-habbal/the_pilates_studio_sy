@@ -76,7 +76,7 @@ class BookingForm
                         ->createOptionAction(
                             fn ($action) => $action
                                 ->modalHeading(__('dashboard.resources.bookings.actions.create_customer'))
-                                ->modalWidth('md')
+                                ->modalWidth('md'),
                         )
                         ->createOptionUsing(function (array $data): int {
                             $password = filled($data['password'] ?? null) ? $data['password'] : '12345678';
@@ -115,8 +115,8 @@ class BookingForm
                             return Package::query()->where('is_active', true)->get()
                                 ->mapWithKeys(fn (Package $package) => [
                                     $package->id => $package->getTranslation('name', $locale)
-                                        .' ('.$package->total_credits.' credits, '
-                                        .($package->validity_days ? $package->validity_days.' days' : 'unlimited').')',
+                                        . ' (' . $package->total_credits . ' credits, '
+                                        . ($package->validity_days ? $package->validity_days . ' days' : 'unlimited') . ')',
                                 ]);
                         })
                         ->searchable()
@@ -171,7 +171,7 @@ class BookingForm
                         ->createOptionAction(
                             fn ($action) => $action
                                 ->modalHeading(__('dashboard.resources.bookings.actions.create_package'))
-                                ->modalWidth('md')
+                                ->modalWidth('md'),
                         )
                         ->createOptionUsing(function (array $data): int {
                             $prices = $data['prices'] ?? [];
@@ -229,14 +229,14 @@ class BookingForm
                                 if ($diff > 0) {
                                     Notification::make()
                                         ->title('Additional Payment Required')
-                                        ->body('Customer must pay an additional '.number_format($diff, 2)." {$currencyCode}. Do NOT edit Paid Amount directly—record this as a new transaction to preserve daily balance history.")
+                                        ->body('Customer must pay an additional ' . number_format($diff, 2) . " {$currencyCode}. Do NOT edit Paid Amount directly—record this as a new transaction to preserve daily balance history.")
                                         ->warning()
                                         ->persistent()
                                         ->send();
                                 } elseif ($diff < 0) {
                                     Notification::make()
                                         ->title('Refund Required')
-                                        ->body('Customer is owed a refund of '.number_format(abs($diff), 2)." {$currencyCode}. Create a Refund record to keep daily balance accurate.")
+                                        ->body('Customer is owed a refund of ' . number_format(abs($diff), 2) . " {$currencyCode}. Create a Refund record to keep daily balance accurate.")
                                         ->warning()
                                         ->persistent()
                                         ->send();
@@ -276,7 +276,7 @@ class BookingForm
                             }
                             $code = app(CurrencyService::class)->getCode($record->currency_id);
 
-                            return number_format($record->paid_amount ?? 0, 2).' '.$code;
+                            return number_format($record->paid_amount ?? 0, 2) . ' ' . $code;
                         }),
 
                     Placeholder::make('_new_price')
@@ -294,7 +294,7 @@ class BookingForm
                             $price = $package->getPriceForCurrency($record->currency_id) ?? 0;
                             $code = app(CurrencyService::class)->getCode($record->currency_id);
 
-                            return number_format($price, 2).' '.$code;
+                            return number_format($price, 2) . ' ' . $code;
                         }),
 
                     Placeholder::make('_price_diff')
@@ -315,9 +315,9 @@ class BookingForm
                             $code = app(CurrencyService::class)->getCode($record->currency_id);
 
                             if ($diff > 0) {
-                                return 'Customer owes: '.number_format($diff, 2)." {$code}";
+                                return 'Customer owes: ' . number_format($diff, 2) . " {$code}";
                             } elseif ($diff < 0) {
-                                return 'Refund customer: '.number_format(abs($diff), 2)." {$code}";
+                                return 'Refund customer: ' . number_format(abs($diff), 2) . " {$code}";
                             }
 
                             return 'No price difference';
@@ -331,15 +331,15 @@ class BookingForm
                 ->schema([
                     Placeholder::make('_credits_total')
                         ->label(__('dashboard.resources.bookings.fields.total_credits'))
-                        ->content(fn ($get) => $get('total_credits').' credits'),
+                        ->content(fn ($get) => $get('total_credits') . ' credits'),
 
                     Placeholder::make('_credits_remaining')
                         ->label(__('dashboard.resources.bookings.fields.remaining_credits'))
-                        ->content(fn ($get) => $get('remaining_credits').' credits'),
+                        ->content(fn ($get) => $get('remaining_credits') . ' credits'),
 
                     Placeholder::make('_credits_used')
                         ->label(__('dashboard.resources.bookings.fields.credits_used'))
-                        ->content(fn ($get) => ($get('total_credits') - $get('remaining_credits')).' credits'),
+                        ->content(fn ($get) => ($get('total_credits') - $get('remaining_credits')) . ' credits'),
 
                     Placeholder::make('_credits_usage')
                         ->label(__('dashboard.resources.bookings.fields.credits_usage'))

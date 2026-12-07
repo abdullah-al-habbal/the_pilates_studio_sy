@@ -18,7 +18,7 @@ use Illuminate\Http\Request;
 class PackageController extends BaseApiController
 {
     public function __construct(
-        private readonly PackageService $packageService
+        private readonly PackageService $packageService,
     ) {}
 
     #[Endpoint('Show Package', description: 'Retrieve a package that the authenticated user has booked.')]

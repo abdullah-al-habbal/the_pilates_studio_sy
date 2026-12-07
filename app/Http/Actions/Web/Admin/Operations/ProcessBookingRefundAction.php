@@ -16,7 +16,7 @@ final readonly class ProcessBookingRefundAction
     use ApiResponseTrait;
 
     public function __construct(
-        private ProcessBookingRefundHandler $handler
+        private ProcessBookingRefundHandler $handler,
     ) {}
 
     public function __invoke(ProcessBookingRefundRequest $request, int $bookingId): JsonResponse
@@ -32,10 +32,10 @@ final readonly class ProcessBookingRefundAction
 
             return $this->success(
                 data: $refund,
-                message: 'Refund processed successfully.'
+                message: 'Refund processed successfully.',
             );
         } catch (\Throwable $e) {
-            Log::error('Operations - ProcessBookingRefund failed: '.$e->getMessage(), [
+            Log::error('Operations - ProcessBookingRefund failed: ' . $e->getMessage(), [
                 'exception' => $e,
                 'booking_id' => $bookingId,
             ]);

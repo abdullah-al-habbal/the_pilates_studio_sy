@@ -18,14 +18,14 @@ final readonly class GetClientsAction
     use ApiResponseTrait;
 
     public function __construct(
-        private GetClientsHandler $handler
+        private GetClientsHandler $handler,
     ) {}
 
     public function __invoke(GetClientsRequest $request): JsonResponse
     {
         try {
             $paginator = $this->handler->handle(
-                $request->toCommand()
+                $request->toCommand(),
             );
 
             Log::info('Operations - GetClients', [
@@ -49,17 +49,17 @@ final readonly class GetClientsAction
                     meta: [
                         'next_cursor' => $paginator->nextCursor()?->encode(),
                         'has_more' => $paginator->hasMorePages(),
-                    ]
+                    ],
                 );
             }
 
             return $this->paginated(
                 $paginator,
                 ClientListItemResource::class,
-                message: 'Clients retrieved successfully.'
+                message: 'Clients retrieved successfully.',
             );
         } catch (\Throwable $e) {
-            Log::error('Operations - GetClients failed: '.$e->getMessage(), [
+            Log::error('Operations - GetClients failed: ' . $e->getMessage(), [
                 'exception' => $e,
                 'search' => $request->query('search'),
             ]);

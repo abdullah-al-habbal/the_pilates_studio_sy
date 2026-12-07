@@ -12,13 +12,13 @@ use Illuminate\Validation\ValidationException;
 final readonly class AssignPackageValidatorService
 {
     public function __construct(
-        private PricingService $pricingService
+        private PricingService $pricingService,
     ) {}
 
     public function validateAndComputeAmount(
         int $packageId,
         int $currencyId,
-        ?int $clientSentAmount = null
+        ?int $clientSentAmount = null,
     ): int {
         $package = Package::find($packageId);
 
@@ -41,7 +41,7 @@ final readonly class AssignPackageValidatorService
         if ($clientSentAmount !== null && $clientSentAmount !== $computedAmount) {
             $currency = Currency::findOrFail($currencyId);
             $symbol = $currency->symbol;
-            $formatted = number_format($computedAmount, $currency->decimal_places).' '.$symbol;
+            $formatted = number_format($computedAmount, $currency->decimal_places) . ' ' . $symbol;
 
             throw ValidationException::withMessages([
                 'paid_amount' => "The paid amount must equal the package price ({$formatted}).",

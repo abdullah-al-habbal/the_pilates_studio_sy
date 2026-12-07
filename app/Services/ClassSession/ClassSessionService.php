@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 class ClassSessionService
 {
     public function __construct(
-        private readonly ClassSessionEloquentRepository $repository
+        private readonly ClassSessionEloquentRepository $repository,
     ) {}
 
     public function getSessionsForWeek(string $startDate, string $endDate): Collection
@@ -31,7 +31,7 @@ class ClassSessionService
         ?string $dateBefore = null,
         ?string $startAfter = null,
         ?int $classId = null,
-        int $perPage = 20
+        int $perPage = 20,
     ): LengthAwarePaginator {
         return $this->repository->queryUpcomingSessions(
             date: $date,
@@ -39,7 +39,7 @@ class ClassSessionService
             dateBefore: $dateBefore,
             startAfter: $startAfter,
             classId: $classId,
-            perPage: $perPage
+            perPage: $perPage,
         );
     }
 
@@ -56,7 +56,7 @@ class ClassSessionService
             dateBefore: null,
             startAfter: null,
             classId: null,
-            perPage: $perPage
+            perPage: $perPage,
         );
     }
 

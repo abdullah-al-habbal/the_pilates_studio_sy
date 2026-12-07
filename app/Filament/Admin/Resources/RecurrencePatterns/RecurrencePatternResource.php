@@ -51,7 +51,7 @@ class RecurrencePatternResource extends Resource
 
     public static function getRecordTitle(?Model $record): string
     {
-        return $record?->name ?? $record?->title ?? ('Pattern #'.$record->id);
+        return $record?->name ?? $record?->title ?? ('Pattern #' . $record->id);
     }
 
     public static function getNavigationBadge(): ?string

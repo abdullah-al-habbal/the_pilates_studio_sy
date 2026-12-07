@@ -13,7 +13,7 @@ final class ClassSessionObserver
     {
         if ($session->bookingSessions()->exists()) {
             throw new InvalidArgumentException(
-                'Cannot delete this session: a customer has booked it. Cancel the booking first.'
+                'Cannot delete this session: a customer has booked it. Cancel the booking first.',
             );
         }
     }

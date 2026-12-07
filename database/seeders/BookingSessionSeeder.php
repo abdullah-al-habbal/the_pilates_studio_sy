@@ -47,7 +47,7 @@ class BookingSessionSeeder extends Seeder
             ->each(fn (ClassSession $session) => $this->insertSession(
                 $adamBooking->id,
                 $session->id,
-                BookingSessionStatusEnum::RESERVED
+                BookingSessionStatusEnum::RESERVED,
             ));
 
         $pastSession = ClassSession::where('status', ClassSessionStatusEnum::COMPLETED->value)
@@ -59,7 +59,7 @@ class BookingSessionSeeder extends Seeder
                 $adamBooking->id,
                 $pastSession->id,
                 BookingSessionStatusEnum::RESERVED,
-                AttendanceStatusEnum::ATTENDED
+                AttendanceStatusEnum::ATTENDED,
             );
         }
     }
@@ -80,7 +80,7 @@ class BookingSessionSeeder extends Seeder
                             $this->insertSession(
                                 $booking->id,
                                 $session->id,
-                                BookingSessionStatusEnum::RESERVED
+                                BookingSessionStatusEnum::RESERVED,
                             );
                         }
                     });
@@ -108,7 +108,7 @@ class BookingSessionSeeder extends Seeder
                         $booking->id,
                         $session->id,
                         BookingSessionStatusEnum::RESERVED,
-                        AttendanceStatusEnum::ATTENDED
+                        AttendanceStatusEnum::ATTENDED,
                     );
                 }
             });
@@ -118,7 +118,7 @@ class BookingSessionSeeder extends Seeder
         int $bookingId,
         int $classSessionId,
         BookingSessionStatusEnum $status,
-        ?AttendanceStatusEnum $attendanceStatus = null
+        ?AttendanceStatusEnum $attendanceStatus = null,
     ): void {
         if ($attendanceStatus !== null && $status !== BookingSessionStatusEnum::RESERVED) {
             throw new DomainException('Cannot attend a non-reserved session.');
@@ -133,7 +133,7 @@ class BookingSessionSeeder extends Seeder
                 [
                     'status' => $status->value,
                     'attendance_status' => $attendanceStatus?->value ?? AttendanceStatusEnum::MISSED->value,
-                ]
+                ],
             );
         });
     }

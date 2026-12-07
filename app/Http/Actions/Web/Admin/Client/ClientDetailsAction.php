@@ -15,7 +15,7 @@ final readonly class ClientDetailsAction
     use ApiResponseTrait;
 
     public function __construct(
-        private GetClientDetailsHandler $handler
+        private GetClientDetailsHandler $handler,
     ) {}
 
     public function __invoke(int $userId): JsonResponse
@@ -25,10 +25,10 @@ final readonly class ClientDetailsAction
 
             return $this->success(
                 data: new ClientDetailsResource($user),
-                message: 'Client details retrieved successfully.'
+                message: 'Client details retrieved successfully.',
             );
         } catch (\Throwable $e) {
-            Log::error('Operations - ClientDetails failed: '.$e->getMessage(), [
+            Log::error('Operations - ClientDetails failed: ' . $e->getMessage(), [
                 'exception' => $e,
                 'user_id' => $userId,
             ]);

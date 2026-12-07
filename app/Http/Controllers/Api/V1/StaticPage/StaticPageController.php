@@ -18,7 +18,7 @@ use Illuminate\Http\JsonResponse;
 class StaticPageController extends BaseApiController
 {
     public function __construct(
-        private readonly StaticPageService $staticPageService
+        private readonly StaticPageService $staticPageService,
     ) {}
 
     #[Endpoint('Get all static pages', description: 'Returns a list of all static pages.')]
@@ -29,7 +29,7 @@ class StaticPageController extends BaseApiController
         return $this->success(
             StaticPageResource::collection($pages),
             SuccessCodeEnum::SUCCESS,
-            SuccessCodeEnum::SUCCESS->getMessage()
+            SuccessCodeEnum::SUCCESS->getMessage(),
         );
     }
 
@@ -41,7 +41,7 @@ class StaticPageController extends BaseApiController
         return $this->success(
             new StaticPageResource($page),
             SuccessCodeEnum::SUCCESS,
-            SuccessCodeEnum::SUCCESS->getMessage()
+            SuccessCodeEnum::SUCCESS->getMessage(),
         );
     }
 }

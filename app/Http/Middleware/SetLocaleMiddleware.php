@@ -11,7 +11,7 @@ use Illuminate\Http\Request;
 class SetLocaleMiddleware
 {
     public function __construct(
-        private readonly LanguageEloquentRepository $languageRepository
+        private readonly LanguageEloquentRepository $languageRepository,
     ) {}
 
     public function handle(Request $request, Closure $next)

@@ -15,7 +15,7 @@ use Carbon\CarbonInterface;
 final readonly class ExchangeRateSnapshotService
 {
     public function __construct(
-        public CurrencyService $currencyService
+        public CurrencyService $currencyService,
     ) {}
 
     public function getHistoricalRate(int $currencyId, CarbonInterface $asOfDate): ?float

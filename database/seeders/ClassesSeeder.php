@@ -37,7 +37,7 @@ class ClassesSeeder extends Seeder
         if (! $weeklyId || ! $biweeklyId) {
             throw new SeederDependencyMissingException('RecurrencePattern seed dependency missing.');
         }
-        
+
         $startDate = now()->subMonths(7)->startOfDay();
         $endDate = now()->subMonth()->endOfMonth()->startOfDay();
 
@@ -114,7 +114,7 @@ class ClassesSeeder extends Seeder
                         'title->en' => $class['title']['en'],
                         'start_date' => $class['start_date'],
                     ],
-                    $class
+                    $class,
                 );
             }
 

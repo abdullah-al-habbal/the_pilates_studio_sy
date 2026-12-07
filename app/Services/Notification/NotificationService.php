@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Log;
 class NotificationService
 {
     public function __construct(
-        private readonly NotificationEloquentRepository $NotificationEloquentRepository
+        private readonly NotificationEloquentRepository $NotificationEloquentRepository,
     ) {}
 
     public function getUserNotifications(User $user, array $filters = []): LengthAwarePaginator

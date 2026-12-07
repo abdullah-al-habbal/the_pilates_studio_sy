@@ -13,7 +13,7 @@ final class CenterMerchandiseCategoryObserver
     {
         if ($category->merchandises()->exists()) {
             throw new InvalidArgumentException(
-                'Cannot delete this category because it contains merchandise items. Please remove or reassign all merchandise first.'
+                'Cannot delete this category because it contains merchandise items. Please remove or reassign all merchandise first.',
             );
         }
     }

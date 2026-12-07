@@ -14,8 +14,8 @@ Route::get('/sitemap.xml', function () {
     ])->header('Content-Type', 'text/xml');
 })->name('sitemap');
 
-require __DIR__.'/scheduler/index.php';
-require __DIR__.'/operations/index.php';
-require __DIR__.'/locale.php';
-require __DIR__.'/static-pages.php';
-require __DIR__.'/debug.php';
+require __DIR__ . '/scheduler/index.php';
+require __DIR__ . '/operations/index.php';
+require __DIR__ . '/locale.php';
+require __DIR__ . '/static-pages.php';
+require __DIR__ . '/debug.php';

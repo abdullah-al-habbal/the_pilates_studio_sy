@@ -12,7 +12,7 @@ use App\Repositories\Eloquent\UserSetting\UserSettingEloquentRepository;
 class UserSettingService
 {
     public function __construct(
-        private readonly UserSettingEloquentRepository $repository
+        private readonly UserSettingEloquentRepository $repository,
     ) {}
 
     public function getUserSettings(int $userId): UserSetting

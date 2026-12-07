@@ -73,7 +73,7 @@ class BookingInfolist
                                         }
                                         $currency = $record->currency;
 
-                                        return number_format($state, $currency->decimal_places).' '.$currency->symbol;
+                                        return number_format($state, $currency->decimal_places) . ' ' . $currency->symbol;
                                     })
                                     ->icon('heroicon-o-currency-dollar'),
                             ]),
@@ -82,7 +82,7 @@ class BookingInfolist
                             ->schema([
                                 TextEntry::make('credits_usage_percentage')
                                     ->label('Usage Progress')
-                                    ->state(fn (Booking $record) => $record->credits_usage_percentage.'% used')
+                                    ->state(fn (Booking $record) => $record->credits_usage_percentage . '% used')
                                     ->badge()
                                     ->color(fn (Booking $record) => $record->credits_progress_color),
 
@@ -140,7 +140,7 @@ class BookingInfolist
                                 $code = $currency?->code;
                                 $decimals = $currency?->decimal_places ?? 6;
 
-                                return number_format($state, $decimals).($code ? " {$code}" : '');
+                                return number_format($state, $decimals) . ($code ? " {$code}" : '');
                             })
                             ->icon('heroicon-o-currency-dollar'),
 

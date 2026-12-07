@@ -215,7 +215,7 @@ final class BookingCapacityTest extends TestCase
 
         $this->assertSame(
             BookingSessionStatusEnum::RESERVED->value,
-            $second->fresh()->status->value
+            $second->fresh()->status->value,
         );
     }
 
@@ -286,7 +286,7 @@ final class BookingCapacityTest extends TestCase
         $this->assertLessThan(
             $countIndex,
             $lockIndex,
-            'The class session must be locked before its reservations are counted.'
+            'The class session must be locked before its reservations are counted.',
         );
     }
 
@@ -312,7 +312,7 @@ final class BookingCapacityTest extends TestCase
         $this->assertStringContainsString('class_sessions', $locked[0]);
         $this->assertTrue(
             collect($locked)->contains(fn (string $sql) => str_contains($sql, 'bookings')),
-            'The booking row was never locked.'
+            'The booking row was never locked.',
         );
     }
 }

@@ -39,7 +39,7 @@ class ValidateFinancialConfig extends Command
             ->toArray();
 
         if (! empty($invalidRates)) {
-            $errors[] = 'Invalid exchange rates (<=0) for currencies: '.implode(', ', $invalidRates);
+            $errors[] = 'Invalid exchange rates (<=0) for currencies: ' . implode(', ', $invalidRates);
         }
 
         if (empty($errors)) {

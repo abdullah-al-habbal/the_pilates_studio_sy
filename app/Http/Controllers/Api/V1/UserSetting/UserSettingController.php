@@ -25,7 +25,7 @@ class UserSettingController extends Controller
     use ApiResponseTrait;
 
     public function __construct(
-        private readonly UserSettingService $userSettingService
+        private readonly UserSettingService $userSettingService,
     ) {}
 
     #[Endpoint('Show User Settings', description: 'Retrieve the authenticated user settings including preferred language.')]
@@ -37,13 +37,13 @@ class UserSettingController extends Controller
             return $this->success(
                 new UserSettingResource($settings),
                 SuccessCodeEnum::SUCCESS,
-                SuccessCodeEnum::SUCCESS->getMessage()
+                SuccessCodeEnum::SUCCESS->getMessage(),
             );
         } catch (\Exception $e) {
             return $this->error(
                 ErrorCodeEnum::BAD_REQUEST,
                 'Failed to retrieve settings',
-                ErrorCodeEnum::BAD_REQUEST->getStatusCode()
+                ErrorCodeEnum::BAD_REQUEST->getStatusCode(),
             );
         }
     }
@@ -54,19 +54,19 @@ class UserSettingController extends Controller
         try {
             $settings = $this->userSettingService->updateUserSettings(
                 $request->user()->id,
-                $request->validated()
+                $request->validated(),
             );
 
             return $this->updated(
                 new UserSettingResource($settings),
                 SuccessCodeEnum::SETTINGS_UPDATED,
-                SuccessCodeEnum::SETTINGS_UPDATED->getMessage()
+                SuccessCodeEnum::SETTINGS_UPDATED->getMessage(),
             );
         } catch (\Exception $e) {
             return $this->error(
                 ErrorCodeEnum::BAD_REQUEST,
                 'Failed to update settings',
-                ErrorCodeEnum::BAD_REQUEST->getStatusCode()
+                ErrorCodeEnum::BAD_REQUEST->getStatusCode(),
             );
         }
     }
@@ -77,12 +77,12 @@ class UserSettingController extends Controller
         try {
             $settings = $this->userSettingService->updateFcmToken(
                 $request->user()->id,
-                $request->token
+                $request->token,
             );
 
             return $this->success(data: ['token' => $settings->fcm_token], message: 'FCM token updated.');
         } catch (\Exception $e) {
-            return $this->error(ErrorCodeEnum::BAD_REQUEST, 'Failed to update FCM token: '.$e->getMessage());
+            return $this->error(ErrorCodeEnum::BAD_REQUEST, 'Failed to update FCM token: ' . $e->getMessage());
         }
     }
 }

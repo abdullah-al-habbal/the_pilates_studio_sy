@@ -22,7 +22,7 @@ class AdminSeeder extends Seeder
                 'date_of_birth' => '1990-01-01',
                 'email_verified_at' => now(),
                 'role' => UserRoleEnum::MAIN_ADMIN->value,
-            ]
+            ],
         );
 
         User::firstOrCreate(
@@ -34,7 +34,7 @@ class AdminSeeder extends Seeder
                 'date_of_birth' => '1990-01-01',
                 'email_verified_at' => now(),
                 'role' => UserRoleEnum::ADMIN->value,
-            ]
+            ],
         );
     }
 }

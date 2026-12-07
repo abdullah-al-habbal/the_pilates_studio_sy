@@ -33,7 +33,7 @@ class ClassesFactory extends Factory
             'recurrence_pattern_id' => null,
             'weekdays' => $this->faker->randomElements(
                 WeekdayEnum::values(),
-                $this->faker->numberBetween(1, 3)
+                $this->faker->numberBetween(1, 3),
             ),
 
             'title' => ['en' => $titleEn, 'ar' => $titleEn],
@@ -77,7 +77,7 @@ class ClassesFactory extends Factory
         return $this->state(fn () => [
             'weekdays' => array_map(
                 fn ($day) => $day instanceof WeekdayEnum ? $day->value : (string) $day,
-                $weekdays
+                $weekdays,
             ),
             'recurrence_pattern_id' => null,
         ]);

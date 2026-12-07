@@ -91,7 +91,7 @@ final class AttendanceBusinessDateTest extends TestCase
         $this->assertArrayNotHasKey(
             now()->toDateString(),
             $trend->all(),
-            'Attendance must not pile onto the day the admin entered it.'
+            'Attendance must not pile onto the day the admin entered it.',
         );
     }
 
@@ -142,13 +142,13 @@ final class AttendanceBusinessDateTest extends TestCase
         $this->assertSame(
             1,
             $this->repository->countMissedForMonth((int) $classDate->month, (int) $classDate->year),
-            'A backfilled miss belongs to the month the class ran.'
+            'A backfilled miss belongs to the month the class ran.',
         );
 
         $this->assertSame(
             0,
             $this->repository->countMissedForMonth((int) now()->month, (int) now()->year),
-            'It must not be counted into the month it was entered.'
+            'It must not be counted into the month it was entered.',
         );
     }
 }

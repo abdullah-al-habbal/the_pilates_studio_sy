@@ -20,7 +20,7 @@ use Illuminate\Http\Request;
 class ProfileController extends BaseApiController
 {
     public function __construct(
-        private readonly ProfileService $profileService
+        private readonly ProfileService $profileService,
     ) {}
 
     #[Endpoint('Show Profile', description: 'Get the authenticated user profile with preferred language settings.')]
@@ -31,7 +31,7 @@ class ProfileController extends BaseApiController
         return $this->success(
             new UserResource($user),
             SuccessCodeEnum::SUCCESS,
-            SuccessCodeEnum::SUCCESS->getMessage()
+            SuccessCodeEnum::SUCCESS->getMessage(),
         );
     }
 
@@ -43,7 +43,7 @@ class ProfileController extends BaseApiController
         return $this->success(
             new UserResource($user),
             SuccessCodeEnum::PROFILE_UPDATED,
-            SuccessCodeEnum::PROFILE_UPDATED->getMessage()
+            SuccessCodeEnum::PROFILE_UPDATED->getMessage(),
         );
     }
 

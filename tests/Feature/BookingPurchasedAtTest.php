@@ -16,6 +16,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
+
 final class BookingPurchasedAtTest extends TestCase
 {
     use RefreshDatabase;
@@ -58,7 +59,7 @@ final class BookingPurchasedAtTest extends TestCase
         $this->assertStringContainsStringIgnoringCase(
             'current_timestamp',
             (string) $column->Default,
-            'purchased_at must default to CURRENT_TIMESTAMP, mirroring merchandise_orders.ordered_at.'
+            'purchased_at must default to CURRENT_TIMESTAMP, mirroring merchandise_orders.ordered_at.',
         );
     }
 
@@ -94,7 +95,7 @@ final class BookingPurchasedAtTest extends TestCase
         $this->assertNotNull($booking->purchased_at);
         $this->assertTrue(
             $booking->purchased_at->diffInSeconds(now(), true) < 5,
-            'An omitted purchased_at should default to the moment of sale.'
+            'An omitted purchased_at should default to the moment of sale.',
         );
     }
 
@@ -124,7 +125,7 @@ final class BookingPurchasedAtTest extends TestCase
         $this->assertTrue($booking->purchased_at->equalTo($historical), 'purchased_at must be the paper date.');
         $this->assertTrue(
             $booking->created_at->diffInSeconds(now(), true) < 5,
-            'created_at must stay the data-entry timestamp.'
+            'created_at must stay the data-entry timestamp.',
         );
         $this->assertFalse($booking->created_at->equalTo($booking->purchased_at));
     }
@@ -187,9 +188,9 @@ final class BookingPurchasedAtTest extends TestCase
             $this->repository->getTotalRevenueByCurrency(
                 $this->currency->id,
                 now()->startOfDay(),
-                now()->endOfDay()
+                now()->endOfDay(),
             ),
-            'getTotalRevenueByCurrency was the site missed in the original file list (D-A13 §C1).'
+            'getTotalRevenueByCurrency was the site missed in the original file list (D-A13 §C1).',
         );
 
         $this->assertSame(
@@ -197,8 +198,8 @@ final class BookingPurchasedAtTest extends TestCase
             $this->repository->getTotalRevenueByCurrency(
                 $this->currency->id,
                 $historical->copy()->startOfMonth(),
-                $historical->copy()->endOfMonth()
-            )
+                $historical->copy()->endOfMonth(),
+            ),
         );
     }
 
@@ -209,7 +210,7 @@ final class BookingPurchasedAtTest extends TestCase
 
         $this->assertTrue(
             $booking->purchased_at->diffInSeconds($booking->created_at, true) < 5,
-            'For a live sale the business date and the audit date should coincide.'
+            'For a live sale the business date and the audit date should coincide.',
         );
     }
 

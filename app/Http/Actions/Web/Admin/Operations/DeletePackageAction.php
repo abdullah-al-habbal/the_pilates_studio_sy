@@ -14,7 +14,7 @@ final readonly class DeletePackageAction
     use ApiResponseTrait;
 
     public function __construct(
-        private DeletePackageHandler $handler
+        private DeletePackageHandler $handler,
     ) {}
 
     public function __invoke(int $packageId): JsonResponse
@@ -24,7 +24,7 @@ final readonly class DeletePackageAction
 
             return $this->success(null, 'Package deleted.');
         } catch (\Throwable $e) {
-            Log::error('DeletePackageAction failed: '.$e->getMessage(), ['exception' => $e]);
+            Log::error('DeletePackageAction failed: ' . $e->getMessage(), ['exception' => $e]);
 
             return $this->unprocessable($e->getMessage());
         }

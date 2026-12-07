@@ -22,7 +22,7 @@ abstract class BaseApiFormRequest extends FormRequest
     {
         $response = $this->unprocessable(
             'Validation failed.',
-            $validator->errors()
+            $validator->errors(),
         );
 
         throw new HttpResponseException($response);
@@ -31,7 +31,7 @@ abstract class BaseApiFormRequest extends FormRequest
     protected function failedAuthorization(): never
     {
         $response = $this->forbidden(
-            'This action is unauthorized.'
+            'This action is unauthorized.',
         );
 
         throw new HttpResponseException($response);

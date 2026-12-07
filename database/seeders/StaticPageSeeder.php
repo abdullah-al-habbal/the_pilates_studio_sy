@@ -21,7 +21,7 @@ class StaticPageSeeder extends Seeder
 
             StaticPage::updateOrCreate(
                 ['slug' => $page['slug']],
-                $page
+                $page,
             );
         }
     }

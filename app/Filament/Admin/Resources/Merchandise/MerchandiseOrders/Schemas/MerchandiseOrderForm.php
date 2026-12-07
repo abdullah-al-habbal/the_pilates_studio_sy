@@ -20,7 +20,6 @@ class MerchandiseOrderForm
     public static function configure(Schema $schema): Schema
     {
         return $schema->components([
-
             Section::make(__('dashboard.resources.merchandise_orders.sections.order_details'))
                 ->icon('heroicon-o-shopping-cart')
                 ->columns(2)
@@ -28,7 +27,7 @@ class MerchandiseOrderForm
                     Select::make('merchandise_id')
                         ->label(__('dashboard.resources.merchandise_orders.fields.merchandise'))
                         ->options(fn () => CenterMerchandise::all()->mapWithKeys(fn ($m) => [
-                            $m->id => $m->getTranslation('name', app()->getLocale()).' (Stock: '.$m->stock_quantity.')',
+                            $m->id => $m->getTranslation('name', app()->getLocale()) . ' (Stock: ' . $m->stock_quantity . ')',
                         ]))
                         ->required()
                         ->searchable()
@@ -53,14 +52,14 @@ class MerchandiseOrderForm
                         ->maxValue(
                             fn ($get): int => $get('merchandise_id')
                             ? (CenterMerchandise::find($get('merchandise_id'))?->stock_quantity ?? 1)
-                            : 1
+                            : 1,
                         )
                         ->helperText(
                             fn ($get): ?string => $get('merchandise_id')
                             ? __('dashboard.resources.merchandise_orders.helpers.max_stock', [
                                 'max' => CenterMerchandise::find($get('merchandise_id'))?->stock_quantity ?? 0,
                             ])
-                            : null
+                            : null,
                         )
                         ->live()
                         ->disabled(fn ($livewire) => $livewire->record !== null)
@@ -123,7 +122,7 @@ class MerchandiseOrderForm
                             }
                             $code = app(CurrencyService::class)->getCode($record->currency_id);
 
-                            return number_format($record->merchandise_unit_price_snapshot ?? 0, 2).' '.$code;
+                            return number_format($record->merchandise_unit_price_snapshot ?? 0, 2) . ' ' . $code;
                         })
                         ->visible(fn ($livewire) => $livewire->record !== null),
                 ]),
@@ -166,7 +165,7 @@ class MerchandiseOrderForm
                         ->createOptionAction(
                             fn ($action) => $action
                                 ->modalHeading(__('dashboard.resources.merchandise_orders.actions.create_customer'))
-                                ->modalWidth('md')
+                                ->modalWidth('md'),
                         )
                         ->createOptionUsing(function (array $data): int {
                             $data['password'] = bcrypt(filled($data['password'] ?? null) ? $data['password'] : '12345678');

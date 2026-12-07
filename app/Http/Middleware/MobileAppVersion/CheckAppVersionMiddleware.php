@@ -36,7 +36,7 @@ readonly class CheckAppVersionMiddleware
                 return $this->error(
                     ErrorCodeEnum::MISSING_REQUIRED_HEADERS,
                     'Missing required headers: X-App-Platform and X-App-Version are mandatory.',
-                    400
+                    400,
                 );
             }
 
@@ -47,7 +47,7 @@ readonly class CheckAppVersionMiddleware
                 return $this->error(
                     ErrorCodeEnum::INVALID_PLATFORM,
                     'Invalid X-App-Platform header. Must be "android" or "ios".',
-                    400
+                    400,
                 );
             }
 
@@ -61,7 +61,7 @@ readonly class CheckAppVersionMiddleware
                     $compat['message'] ?? 'A newer version of the app is required.',
                     426,
                     null,
-                    ['store_url' => $compat['store_url']]
+                    ['store_url' => $compat['store_url']],
                 );
             }
 
@@ -81,7 +81,7 @@ readonly class CheckAppVersionMiddleware
             return $this->error(
                 ErrorCodeEnum::SERVER_CONFIGURATION_ERROR,
                 $e->getMessage(),
-                $e->getCode() ?: 503
+                $e->getCode() ?: 503,
             );
         } catch (\Exception $e) {
             Log::error('Unexpected error in version check middleware', [
@@ -92,7 +92,7 @@ readonly class CheckAppVersionMiddleware
             return $this->error(
                 ErrorCodeEnum::INTERNAL_SERVER_ERROR,
                 'An unexpected error occurred. Please try again later.',
-                500
+                500,
             );
         }
     }

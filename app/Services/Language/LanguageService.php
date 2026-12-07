@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Collection;
 class LanguageService
 {
     public function __construct(
-        private readonly LanguageEloquentRepository $languageRepository
+        private readonly LanguageEloquentRepository $languageRepository,
     ) {}
 
     public function getActiveLanguages(): Collection
@@ -26,7 +26,7 @@ class LanguageService
 
         $user->settings()->updateOrCreate(
             ['user_id' => $user->id],
-            ['preferred_language_id' => $language->id]
+            ['preferred_language_id' => $language->id],
         );
 
         return [

@@ -22,7 +22,7 @@ use Illuminate\Http\Request;
 class AuthController extends BaseApiController
 {
     public function __construct(
-        private readonly AuthService $authService
+        private readonly AuthService $authService,
     ) {}
 
     public function register(RegisterRequest $request): JsonResponse
@@ -48,7 +48,7 @@ class AuthController extends BaseApiController
             return $this->error(
                 ErrorCodeEnum::INVALID_CREDENTIALS,
                 ErrorCodeEnum::INVALID_CREDENTIALS->getMessage(),
-                ErrorCodeEnum::INVALID_CREDENTIALS->getStatusCode()
+                ErrorCodeEnum::INVALID_CREDENTIALS->getStatusCode(),
             );
         }
 
@@ -56,7 +56,7 @@ class AuthController extends BaseApiController
             return $this->error(
                 ErrorCodeEnum::ACCOUNT_LOCKED,
                 'Your account has been deactivated.',
-                ErrorCodeEnum::ACCOUNT_LOCKED->getStatusCode()
+                ErrorCodeEnum::ACCOUNT_LOCKED->getStatusCode(),
             );
         }
 
@@ -104,7 +104,7 @@ class AuthController extends BaseApiController
         return $this->success(
             new RichUserResource($user),
             SuccessCodeEnum::SUCCESS,
-            SuccessCodeEnum::SUCCESS->getMessage()
+            SuccessCodeEnum::SUCCESS->getMessage(),
         );
     }
 }

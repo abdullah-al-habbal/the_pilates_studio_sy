@@ -10,7 +10,7 @@ use Illuminate\Support\Collection;
 class AppSettingService
 {
     public function __construct(
-        private readonly AppSettingEloquentRepository $repository
+        private readonly AppSettingEloquentRepository $repository,
     ) {}
 
     public function get(string $key, mixed $default = null): mixed

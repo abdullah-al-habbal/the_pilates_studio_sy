@@ -24,7 +24,7 @@ class CenterMerchandiseCategorySeeder extends Seeder
         foreach ($categories as $name) {
             CenterMerchandiseCategory::firstOrCreate(
                 ['name->en' => $name['en']],
-                ['name' => $name]
+                ['name' => $name],
             );
         }
     }

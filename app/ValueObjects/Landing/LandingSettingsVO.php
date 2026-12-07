@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\ValueObjects\Landing;
 
 use App\Services\AppSetting\AppSettingService;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -59,7 +60,7 @@ class LandingSettingsVO
         $siteTagline = $service->getTranslated('site_tagline');
         $siteDescription = $service->getTranslated('site_description');
         $logoUrl = $service->get('site_logo') ? Storage::disk('public')->url($service->get('site_logo')) : null;
-        $heroImage = $service->get('hero_image') ? Storage::disk('public')->url($service->get('hero_image')) : null;
+        $heroImage = self::resolveHeroImageUrl($service->get('hero_image'));
 
         return new self(
             siteName: $siteName,
@@ -120,6 +121,27 @@ class LandingSettingsVO
                 youtube: $service->get('social_youtube'),
             ),
         );
+    }
+
+    /**
+     * A configured hero image whose file is missing must not break the page:
+     * log a warning and render without it.
+     */
+    private static function resolveHeroImageUrl(?string $path): ?string
+    {
+        if (blank($path)) {
+            return null;
+        }
+
+        $disk = Storage::disk('public');
+
+        if (! $disk->exists($path)) {
+            Log::warning('Landing hero image file is missing; rendering without it.', ['path' => $path]);
+
+            return null;
+        }
+
+        return $disk->url($path);
     }
 
     public static function empty(): self

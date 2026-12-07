@@ -12,7 +12,7 @@ class ShowStaticPageAction
 {
     public function __construct(
         private readonly StaticPageService $staticPageService,
-        private readonly LandingDataService $landingDataService
+        private readonly LandingDataService $landingDataService,
     ) {}
 
     public function __invoke(string $slug): View

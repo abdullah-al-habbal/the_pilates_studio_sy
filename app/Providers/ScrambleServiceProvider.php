@@ -18,7 +18,7 @@ class ScrambleServiceProvider extends ServiceProvider
         Scramble::configure()
             ->withDocumentTransformers(function (OpenApi $openApi) {
                 $openApi->secure(
-                    SecurityScheme::http('bearer', 'Sanctum')
+                    SecurityScheme::http('bearer', 'Sanctum'),
                 );
             });
     }

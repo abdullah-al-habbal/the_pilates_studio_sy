@@ -31,6 +31,7 @@ final class SessionDateCalculatorTest extends TestCase
 
     /**
      * @param  list<Carbon>  $dates
+     *
      * @return list<string>
      */
     private function toStrings(array $dates): array
@@ -79,7 +80,7 @@ final class SessionDateCalculatorTest extends TestCase
         $this->assertSame('Thursday', Carbon::parse('2026-10-01')->format('l'));
 
         $thursdays = $this->toStrings(
-            $this->calculator->forWeekdays('2026-09-28', '2026-10-01', [WeekdayEnum::THURSDAY])
+            $this->calculator->forWeekdays('2026-09-28', '2026-10-01', [WeekdayEnum::THURSDAY]),
         );
 
         $this->assertSame(['2026-10-01'], $thursdays);
@@ -129,7 +130,7 @@ final class SessionDateCalculatorTest extends TestCase
     public function one_selected_weekday_produces_a_weekly_cadence(): void
     {
         $dates = $this->toStrings(
-            $this->calculator->forWeekdays('2026-08-01', '2026-10-01', [WeekdayEnum::SUNDAY])
+            $this->calculator->forWeekdays('2026-08-01', '2026-10-01', [WeekdayEnum::SUNDAY]),
         );
 
         $this->assertSame([
@@ -217,7 +218,7 @@ final class SessionDateCalculatorTest extends TestCase
             $this->assertNotSame(
                 $expected,
                 $actual,
-                "interval_days={$interval} unexpectedly reproduced the weekday schedule"
+                "interval_days={$interval} unexpectedly reproduced the weekday schedule",
             );
         }
     }

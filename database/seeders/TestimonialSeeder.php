@@ -24,7 +24,7 @@ class TestimonialSeeder extends Seeder
 
             Testimonial::firstOrCreate(
                 ['name->en' => $data['name']['en']],
-                $data
+                $data,
             );
         }
     }

@@ -18,7 +18,7 @@ use Illuminate\Http\JsonResponse;
 class ClassesController extends BaseApiController
 {
     public function __construct(
-        private readonly ClassesService $classesService
+        private readonly ClassesService $classesService,
     ) {}
 
     #[Endpoint('List classes', description: 'Returns a paginated list of active classes with filters.')]
@@ -30,11 +30,11 @@ class ClassesController extends BaseApiController
             startBefore: $request->start_before,
             categoryId: $request->category_id,
             instructorId: $request->instructor_id,
-            perPage: $request->per_page ?? 20
+            perPage: $request->per_page ?? 20,
         );
 
         return $this->success(
-            ClassesResource::collection($classes)->response()->getData(true)
+            ClassesResource::collection($classes)->response()->getData(true),
         );
     }
 

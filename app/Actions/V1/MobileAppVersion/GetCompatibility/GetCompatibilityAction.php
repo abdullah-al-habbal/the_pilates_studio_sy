@@ -45,7 +45,7 @@ final readonly class GetCompatibilityAction
                     $compat['message'] ?? 'A newer version of the app is required.',
                     426,
                     null,
-                    ['store_url' => $compat['store_url']]
+                    ['store_url' => $compat['store_url']],
                 );
             }
 
@@ -70,7 +70,7 @@ final readonly class GetCompatibilityAction
             return $this->error(
                 ErrorCodeEnum::SERVER_CONFIGURATION_ERROR,
                 $e->getMessage(),
-                $e->getCode() ?: 503
+                $e->getCode() ?: 503,
             );
         } catch (\Exception $e) {
             Log::error('Unexpected error in compatibility check', [
@@ -81,7 +81,7 @@ final readonly class GetCompatibilityAction
             return $this->error(
                 ErrorCodeEnum::INTERNAL_SERVER_ERROR,
                 'An unexpected error occurred. Please try again later.',
-                500
+                500,
             );
         }
     }

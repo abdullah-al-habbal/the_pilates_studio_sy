@@ -9,7 +9,7 @@ use App\Repositories\Eloquent\ClassSession\ClassSessionEloquentRepository;
 final readonly class GetSessionsDaysInMonthHandler
 {
     public function __construct(
-        private ClassSessionEloquentRepository $repository
+        private ClassSessionEloquentRepository $repository,
     ) {}
 
     /**

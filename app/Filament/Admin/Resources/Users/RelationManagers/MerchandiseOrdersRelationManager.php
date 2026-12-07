@@ -45,7 +45,7 @@ class MerchandiseOrdersRelationManager extends RelationManager
                     ->formatStateUsing(
                         fn ($state) => is_array($state)
                             ? ($state[app()->getLocale()] ?? $state['en'] ?? '')
-                            : $state
+                            : $state,
                     )
                     ->searchable(),
                 TextColumn::make('quantity')

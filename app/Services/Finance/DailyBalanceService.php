@@ -93,12 +93,12 @@ final class DailyBalanceService
                     $totalRevenueInBase = $this->snapshotService->convertToBase(
                         $totalRevenueRaw,
                         $currency->id,
-                        $snapshotRate
+                        $snapshotRate,
                     );
                     $trueBalanceInBase = $this->snapshotService->convertToBase(
                         $trueBalanceRaw,
                         $currency->id,
-                        $snapshotRate
+                        $snapshotRate,
                     );
                 }
             } elseif ($convertToBase && $currency->id === $baseCurrency->id) {

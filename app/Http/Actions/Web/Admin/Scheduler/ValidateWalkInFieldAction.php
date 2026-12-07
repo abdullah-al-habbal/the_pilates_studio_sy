@@ -16,7 +16,7 @@ final class ValidateWalkInFieldAction
     use ApiResponseTrait;
 
     public function __construct(
-        private readonly ValidateWalkInFieldHandler $handler
+        private readonly ValidateWalkInFieldHandler $handler,
     ) {}
 
     public function __invoke(ValidateWalkInFieldRequest $request): JsonResponse
@@ -28,7 +28,7 @@ final class ValidateWalkInFieldAction
 
         return $this->success(
             data: $data,
-            code: SuccessCodeEnum::SUCCESS
+            code: SuccessCodeEnum::SUCCESS,
         );
     }
 }

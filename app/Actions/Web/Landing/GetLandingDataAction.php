@@ -11,16 +11,14 @@ use Illuminate\Contracts\View\View;
 class GetLandingDataAction extends Controller
 {
     public function __construct(
-        private readonly LandingDataService $landingDataService
+        private readonly LandingDataService $landingDataService,
     ) {}
 
     public function execute(): View
     {
-        $landingData = $this->landingDataService->getLandingData();
+        $this->landingDataService->assertConfigured();
 
-        if (empty($landingData->settings->heroImage) || empty($landingData->settings->siteName)) {
-            abort(503, 'Landing page is not configured yet.');
-        }
+        $landingData = $this->landingDataService->getLandingData();
 
         return view('landing.index', compact('landingData'));
     }

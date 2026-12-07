@@ -10,7 +10,7 @@ use Illuminate\Support\Collection;
 final readonly class GetExpenseBreakdownHandler
 {
     public function __construct(
-        private ClubExpenseEloquentRepository $repository
+        private ClubExpenseEloquentRepository $repository,
     ) {}
 
     public function handle(string $date): Collection

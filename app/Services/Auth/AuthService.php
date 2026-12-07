@@ -55,7 +55,7 @@ class AuthService
 
     public function createToken(User $user, ?string $deviceName = null): string
     {
-        $tokenName = $deviceName ?? 'auth_token_'.Carbon::now()->timestamp;
+        $tokenName = $deviceName ?? 'auth_token_' . Carbon::now()->timestamp;
 
         return $user->createToken($tokenName)->plainTextToken;
     }
@@ -68,7 +68,7 @@ class AuthService
         SendOtpJob::dispatch($user, $otp);
 
         if (app()->environment('local') || config('app.debug') || config('auth.return_otp_in_response')) {
-            Log::info('OTP for user '.$user->email.': '.$otp);
+            Log::info('OTP for user ' . $user->email . ': ' . $otp);
         }
 
         return $otp;

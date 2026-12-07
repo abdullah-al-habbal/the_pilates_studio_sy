@@ -17,7 +17,7 @@ final readonly class GetDailyBalanceAction
     use ApiResponseTrait;
 
     public function __construct(
-        private DailyBalanceService $balanceService
+        private DailyBalanceService $balanceService,
     ) {}
 
     public function __invoke(GetDailyBalanceRequest $request): JsonResponse
@@ -37,12 +37,12 @@ final readonly class GetDailyBalanceAction
 
             return $this->success(
                 data: $summary->map(
-                    fn (CurrencySummaryData $item): array => $item->toArray()
+                    fn (CurrencySummaryData $item): array => $item->toArray(),
                 )->values()->all(),
-                message: 'Daily balance retrieved successfully.'
+                message: 'Daily balance retrieved successfully.',
             );
         } catch (\Throwable $e) {
-            Log::error('Operations - GetDailyBalance failed: '.$e->getMessage(), ['exception' => $e]);
+            Log::error('Operations - GetDailyBalance failed: ' . $e->getMessage(), ['exception' => $e]);
 
             return $this->error(message: 'Failed to retrieve daily balance.');
         }

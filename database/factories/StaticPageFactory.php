@@ -22,7 +22,7 @@ class StaticPageFactory extends Factory
             'slug' => $slug,
             'title' => ['en' => ucwords($title), 'ar' => ucwords($title)],
             'image' => $imagePath,
-            'content' => ['en' => '<p>'.$this->faker->paragraph().'</p>', 'ar' => ''],
+            'content' => ['en' => '<p>' . $this->faker->paragraph() . '</p>', 'ar' => ''],
         ];
     }
 }

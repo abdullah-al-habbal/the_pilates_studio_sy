@@ -18,7 +18,7 @@ class EnsureActivePackageMiddleware
     use ApiResponseTrait;
 
     public function __construct(
-        private readonly PackageService $packageService
+        private readonly PackageService $packageService,
     ) {}
 
     public function handle(Request $request, Closure $next): Response
@@ -27,7 +27,7 @@ class EnsureActivePackageMiddleware
             return $this->error(
                 ErrorCodeEnum::SERVER_CONFIGURATION_ERROR,
                 'No active package configured. Please contact support.',
-                503
+                503,
             );
         }
 

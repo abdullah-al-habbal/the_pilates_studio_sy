@@ -20,7 +20,7 @@ use Illuminate\Http\Request;
 class NotificationController extends BaseApiController
 {
     public function __construct(
-        private readonly NotificationService $notificationService
+        private readonly NotificationService $notificationService,
     ) {}
 
     #[Endpoint('List notifications', description: 'Returns a list of user notifications.')]
@@ -31,11 +31,11 @@ class NotificationController extends BaseApiController
 
         $notifications = $this->notificationService->getUserNotifications(
             $user,
-            $request->validated()
+            $request->validated(),
         );
 
         return $this->success(
-            NotificationResource::collection($notifications)->response()->getData(true)
+            NotificationResource::collection($notifications)->response()->getData(true),
         );
     }
 
@@ -66,7 +66,7 @@ class NotificationController extends BaseApiController
 
         return $this->success(
             new NotificationResource($notification->fresh()),
-            'Notification marked as read.'
+            'Notification marked as read.',
         );
     }
 

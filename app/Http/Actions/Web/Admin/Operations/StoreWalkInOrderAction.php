@@ -16,7 +16,7 @@ final readonly class StoreWalkInOrderAction
     use ApiResponseTrait;
 
     public function __construct(
-        private StoreWalkInOrderHandler $handler
+        private StoreWalkInOrderHandler $handler,
     ) {}
 
     public function __invoke(StoreWalkInOrderRequest $request): JsonResponse
@@ -36,10 +36,10 @@ final readonly class StoreWalkInOrderAction
 
             return $this->created(
                 data: $order,
-                message: 'Walk-in sale recorded successfully.'
+                message: 'Walk-in sale recorded successfully.',
             );
         } catch (\Throwable $e) {
-            Log::error('Operations - StoreWalkInOrder failed: '.$e->getMessage(), [
+            Log::error('Operations - StoreWalkInOrder failed: ' . $e->getMessage(), [
                 'exception' => $e,
                 'merchandise_id' => $request->merchandise_id,
                 'phone_number' => $request->phone_number,

@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 final readonly class CreatePackageHandler
 {
     public function __construct(
-        private CurrencyService $currencyService
+        private CurrencyService $currencyService,
     ) {}
 
     public function handle(

@@ -38,7 +38,7 @@ class BookingsTable
                             User::select('fullname')
                                 ->whereColumn('users.id', 'bookings.user_id')
                                 ->limit(1),
-                            $direction
+                            $direction,
                         );
                     }),
 
@@ -88,7 +88,7 @@ class BookingsTable
                         }
                         $currency = $record->currency;
 
-                        return number_format($record->paid_amount, $currency->decimal_places).' '.$currency->symbol;
+                        return number_format($record->paid_amount, $currency->decimal_places) . ' ' . $currency->symbol;
                     })
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),

@@ -17,7 +17,7 @@ final class ProcessNewWalkInAction
     use ApiResponseTrait;
 
     public function __construct(
-        private readonly ProcessNewWalkInHandler $handler
+        private readonly ProcessNewWalkInHandler $handler,
     ) {}
 
     public function __invoke(ProcessNewWalkInRequest $request, int $sessionId): JsonResponse
@@ -27,14 +27,14 @@ final class ProcessNewWalkInAction
 
             return $this->created(
                 code: SuccessCodeEnum::CREATED,
-                message: 'New walk‑in user added successfully.'
+                message: 'New walk‑in user added successfully.',
             );
         } catch (Throwable $e) {
             report($e);
 
             return $this->error(
                 code: ErrorCodeEnum::INTERNAL_SERVER_ERROR,
-                message: 'Failed to process new walk‑in.'
+                message: 'Failed to process new walk‑in.',
             );
         }
     }

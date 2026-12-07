@@ -14,7 +14,7 @@ class LandingPackageVO
         public readonly int $id,
         public readonly string $name,
         public readonly int $credits,
-        public readonly int $validityDays,
+        public readonly ?int $validityDays,
         public readonly int $price,
         public readonly string $currency,
         public readonly array $features,
@@ -32,7 +32,8 @@ class LandingPackageVO
             id: $package->id,
             name: $package->getTranslation('name', app()->getLocale()),
             credits: $package->total_credits,
-            validityDays: $package->validity_days,
+            // null and 0 both mean "no expiry" (see Booking creation: validity_days > 0 sets expires_at).
+            validityDays: $package->validity_days > 0 ? $package->validity_days : null,
             price: (int) $basePrice,
             currency: $currencyCode,
             features: $package->features ?? [],

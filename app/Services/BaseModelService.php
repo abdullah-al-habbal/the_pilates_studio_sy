@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 abstract class BaseModelService
 {
     public function __construct(
-        private readonly BaseEloquentRepository $repository
+        private readonly BaseEloquentRepository $repository,
     ) {}
 
     /**
@@ -22,6 +22,7 @@ abstract class BaseModelService
 
     /**
      * @param  string[]  $includes
+     *
      * @return TModel
      *
      * @throws ModelNotFoundException
@@ -32,7 +33,7 @@ abstract class BaseModelService
 
         if ($model === null) {
             throw new ModelNotFoundException(
-                sprintf('%s with ID %s not found.', $this->modelLabel(), $id)
+                sprintf('%s with ID %s not found.', $this->modelLabel(), $id),
             );
         }
 

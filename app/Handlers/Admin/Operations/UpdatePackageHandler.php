@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 final readonly class UpdatePackageHandler
 {
     public function __construct(
-        private CurrencyService $currencyService
+        private CurrencyService $currencyService,
     ) {}
 
     public function handle(
@@ -32,7 +32,7 @@ final readonly class UpdatePackageHandler
             ]);
             $package->prices()->updateOrCreate(
                 ['currency_id' => $baseCurrencyId],
-                ['amount' => $amount]
+                ['amount' => $amount],
             );
 
             return $package->load('prices');

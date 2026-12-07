@@ -34,10 +34,10 @@ final readonly class RejectExpenseAction
 
             return $this->success(
                 data: ['id' => $expense->id, 'status' => $expense->status->value],
-                message: 'Expense rejected successfully.'
+                message: 'Expense rejected successfully.',
             );
         } catch (\Throwable $e) {
-            Log::error('Operations - RejectExpense failed: '.$e->getMessage(), ['exception' => $e]);
+            Log::error('Operations - RejectExpense failed: ' . $e->getMessage(), ['exception' => $e]);
 
             return $this->error(message: 'Failed to reject expense.');
         }

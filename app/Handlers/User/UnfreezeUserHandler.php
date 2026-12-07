@@ -17,7 +17,7 @@ class UnfreezeUserHandler
 {
     public function __construct(
         private readonly CreateBookingFromPackageHandler $createBookingHandler,
-        private readonly CurrencyService $currencyService
+        private readonly CurrencyService $currencyService,
     ) {}
 
     public function handle(User $user): void

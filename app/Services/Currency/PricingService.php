@@ -9,7 +9,7 @@ use App\Models\Currency;
 final readonly class PricingService
 {
     public function __construct(
-        private CurrencyService $currencyService
+        private CurrencyService $currencyService,
     ) {}
 
     public function getBasePrice(object $priceable): ?int
@@ -32,7 +32,7 @@ final readonly class PricingService
 
         if ($exchangeRate <= 0.0) {
             throw new \InvalidArgumentException(
-                "Invalid exchange rate for currency: {$targetCurrency->code}"
+                "Invalid exchange rate for currency: {$targetCurrency->code}",
             );
         }
         $convertedInTargetUnits = $baseAmount * $exchangeRate;

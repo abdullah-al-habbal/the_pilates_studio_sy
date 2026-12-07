@@ -27,7 +27,7 @@ final class ClientDisplayStatusResolver
     {
         if ($user->relationLoaded('bookings')) {
             return $user->bookings->contains(
-                fn ($booking) => $booking->status === BookingStatusEnum::FROZEN
+                fn ($booking) => $booking->status === BookingStatusEnum::FROZEN,
             );
         }
 

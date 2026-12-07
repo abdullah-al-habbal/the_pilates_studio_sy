@@ -16,7 +16,7 @@ final class FcmLogSaver
         array $payload,
         string $token,
         string $notificationId,
-        ?string $messageId = null
+        ?string $messageId = null,
     ): void {
         $this->resolver->resolve([
             'notifiable_type' => $notifiable->getMorphClass(),

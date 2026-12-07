@@ -17,7 +17,7 @@ final class GetSessionDetailsAction
     use ApiResponseTrait;
 
     public function __construct(
-        private readonly GetSessionDetailsHandler $handler
+        private readonly GetSessionDetailsHandler $handler,
     ) {}
 
     public function __invoke(int $sessionId): JsonResponse
@@ -25,7 +25,7 @@ final class GetSessionDetailsAction
         try {
 
             $result = $this->handler->handle(
-                new GetSessionDetailsQuery(sessionId: $sessionId)
+                new GetSessionDetailsQuery(sessionId: $sessionId),
             );
 
             return $this->success(data: $result, code: SuccessCodeEnum::SUCCESS);
@@ -34,7 +34,7 @@ final class GetSessionDetailsAction
 
             return $this->error(
                 code: ErrorCodeEnum::INTERNAL_SERVER_ERROR,
-                message: 'Failed to retrieve session details.'
+                message: 'Failed to retrieve session details.',
             );
         }
     }

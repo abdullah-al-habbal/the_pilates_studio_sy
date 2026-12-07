@@ -125,7 +125,7 @@ class TopPerformersStatsOverview extends BaseWidget
 
         return Stat::make(
             __('widgets.top_performers.top_instructor'),
-            $d['name'].' ('.__('widgets.top_performers.classes_suffix', ['count' => $d['classes']]).')'
+            $d['name'] . ' (' . __('widgets.top_performers.classes_suffix', ['count' => $d['classes']]) . ')',
         )
             ->description(__('widgets.top_performers.top_instructor_desc', ['count' => $d['attendance']]))
             ->descriptionIcon('heroicon-m-user-circle')
@@ -138,7 +138,7 @@ class TopPerformersStatsOverview extends BaseWidget
 
         return Stat::make(
             __('widgets.top_performers.most_sessions'),
-            $d['title'].' ('.__('widgets.top_performers.sessions_suffix', ['count' => $d['count']]).')'
+            $d['title'] . ' (' . __('widgets.top_performers.sessions_suffix', ['count' => $d['count']]) . ')',
         )
             ->description(__('widgets.top_performers.most_sessions_desc'))
             ->descriptionIcon('heroicon-m-calendar-days')
@@ -151,7 +151,7 @@ class TopPerformersStatsOverview extends BaseWidget
 
         return Stat::make(
             __('widgets.top_performers.top_attendance'),
-            $d['title'].' ('.__('widgets.top_performers.attended_suffix', ['count' => $d['count']]).')'
+            $d['title'] . ' (' . __('widgets.top_performers.attended_suffix', ['count' => $d['count']]) . ')',
         )
             ->description(__('widgets.top_performers.top_attendance_desc'))
             ->descriptionIcon('heroicon-m-check-badge')
@@ -164,11 +164,11 @@ class TopPerformersStatsOverview extends BaseWidget
         $top = $categories[0] ?? null;
 
         $description = collect($categories)
-            ->map(fn ($c) => $c['name'].': '.$c['count'])
+            ->map(fn ($c) => $c['name'] . ': ' . $c['count'])
             ->implode(' · ');
 
         $label = $top
-            ? $top['name'].' ('.__('widgets.top_performers.classes_suffix', ['count' => $top['count']]).')'
+            ? $top['name'] . ' (' . __('widgets.top_performers.classes_suffix', ['count' => $top['count']]) . ')'
             : __('widgets.top_performers.na');
 
         return Stat::make(__('widgets.top_performers.top_categories'), $label)
@@ -183,7 +183,7 @@ class TopPerformersStatsOverview extends BaseWidget
 
         return Stat::make(
             __('widgets.top_performers.most_packages'),
-            $d['name'].' ('.__('widgets.top_performers.packages_suffix', ['count' => $d['count']]).')'
+            $d['name'] . ' (' . __('widgets.top_performers.packages_suffix', ['count' => $d['count']]) . ')',
         )
             ->description(__('widgets.top_performers.most_packages_desc'))
             ->descriptionIcon('heroicon-m-credit-card')
@@ -196,7 +196,7 @@ class TopPerformersStatsOverview extends BaseWidget
 
         return Stat::make(
             __('widgets.top_performers.most_active'),
-            $d['name'].' ('.__('widgets.top_performers.attended_suffix', ['count' => $d['count']]).')'
+            $d['name'] . ' (' . __('widgets.top_performers.attended_suffix', ['count' => $d['count']]) . ')',
         )
             ->description(__('widgets.top_performers.most_active_desc'))
             ->descriptionIcon('heroicon-m-star')

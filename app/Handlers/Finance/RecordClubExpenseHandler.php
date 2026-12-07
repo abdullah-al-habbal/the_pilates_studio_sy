@@ -15,7 +15,7 @@ class RecordClubExpenseHandler
         return DB::transaction(function () use ($data) {
             $category = ClubExpenseCategory::firstOrCreate(
                 ['name' => $data['category_name']],
-                ['name' => $data['category_name']]
+                ['name' => $data['category_name']],
             );
 
             return ClubExpense::create([

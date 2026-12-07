@@ -20,7 +20,7 @@ final class FcmTokenController extends BaseApiController
 
         $user->settings()->updateOrCreate(
             ['user_id' => $user->id],
-            ['fcm_token' => $request->validated('fcm_token')]
+            ['fcm_token' => $request->validated('fcm_token')],
         );
 
         return $this->success(null, SuccessCodeEnum::SUCCESS, 'FCM token stored successfully.');

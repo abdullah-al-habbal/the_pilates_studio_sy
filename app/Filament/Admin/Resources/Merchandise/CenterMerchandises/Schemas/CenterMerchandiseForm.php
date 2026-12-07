@@ -19,7 +19,6 @@ class CenterMerchandiseForm
     public static function configure(Schema $schema): Schema
     {
         return $schema->components([
-
             Section::make(__('dashboard.resources.center_merchandises.sections.information'))
                 ->icon('heroicon-o-shopping-bag')
                 ->columns(2)
@@ -66,7 +65,7 @@ class CenterMerchandiseForm
                             ->helperText(
                                 fn ($record): ?string => $record
                                 ? __('dashboard.resources.center_merchandises.helpers.stock_min', ['min' => $record->stock_quantity])
-                                : null
+                                : null,
                             ),
 
                         Select::make('category_id')
@@ -76,7 +75,7 @@ class CenterMerchandiseForm
                             ->searchable()
                             ->preload()
                             ->getOptionLabelFromRecordUsing(
-                                fn ($record) => $record->getTranslation('name', app()->getLocale())
+                                fn ($record) => $record->getTranslation('name', app()->getLocale()),
                             ),
                     ]),
                 ]),

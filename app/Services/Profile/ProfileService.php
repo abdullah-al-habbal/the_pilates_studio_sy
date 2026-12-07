@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 class ProfileService
 {
     public function __construct(
-        private readonly UserEloquentRepository $userRepository
+        private readonly UserEloquentRepository $userRepository,
     ) {}
 
     public function getProfileWithSettings(int $userId): User
