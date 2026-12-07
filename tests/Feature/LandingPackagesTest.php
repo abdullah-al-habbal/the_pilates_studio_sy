@@ -42,10 +42,11 @@ final class LandingPackagesTest extends TestCase
         $response->assertSee('Unlimited Pack');
         $response->assertSee('Zero Pack');
         $response->assertSee('Monthly Pack');
-        $response->assertSee(__('landing.no_expiry'));
-        $response->assertSee('30 ' . __('landing.days_unit'));
+        $response->assertSee('No expiry');
+        $response->assertDontSee('landing.no_expiry');
+        $response->assertSee('30 days');
         $this->assertDoesNotMatchRegularExpression(
-            '/(?<!\d)0 ' . preg_quote(__('landing.days_unit'), '/') . '/',
+            '/(?<!\d)0 days/',
             $response->getContent(),
         );
     }

@@ -78,7 +78,6 @@ return [
     'most_popular' => 'الأكثر شهرة',
     'credits_unit' => 'اعتمادات',
     'days_unit' => 'أيام',
-    'no_expiry' => 'بدون تاريخ انتهاء',
     'english' => 'الإنجليزية',
     'day_label' => ':day – :date',
     'open_app' => 'فتح في التطبيق',

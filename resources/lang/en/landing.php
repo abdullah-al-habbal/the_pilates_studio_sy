@@ -78,6 +78,7 @@ return [
     'most_popular' => 'Most Popular',
     'credits_unit' => 'credits',
     'days_unit' => 'days',
+    'no_expiry' => 'No expiry',
     'english' => 'English',
     'day_label' => ':day – :date',
     'open_app' => 'Open in App',
