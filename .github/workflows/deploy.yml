@@ -44,6 +44,40 @@ jobs:
             echo "FRESH=false" >> $GITHUB_ENV
           fi
 
+      # Hostinger has no Node/npm, so frontend assets are built here and uploaded
+      # after the git sync. A failure in any build step aborts before the server is touched.
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          # No Node version is pinned in the repo; Vite 7 needs ^20.19 or >=22.12.
+          node-version: 22
+          cache: npm
+
+      - name: 🏗️ Build frontend assets
+        run: |
+          set -Eeuo pipefail
+          npm ci
+          rm -rf public/build
+          npm run build
+
+      - name: Verify build output
+        run: |
+          node -e '
+          const fs = require("fs");
+          const manifest = JSON.parse(fs.readFileSync("public/build/manifest.json", "utf8"));
+          const refs = new Set();
+          for (const e of Object.values(manifest)) {
+            [e.file, ...(e.css || []), ...(e.assets || [])].filter(Boolean).forEach((f) => refs.add(f));
+          }
+          if (refs.size === 0) { console.error("manifest.json references no files"); process.exit(1); }
+          const missing = [...refs].filter((f) => !fs.existsSync("public/build/" + f));
+          if (missing.length) { console.error("Missing built files: " + missing.join(", ")); process.exit(1); }
+          console.log(refs.size + " manifest-referenced files present");
+          '
+
       - name: 🚀 Deploy via SSH (Git Pull & Build)
         uses: appleboy/ssh-action@v1
         with:
@@ -114,12 +148,13 @@ jobs:
             echo "📦 Installing PHP dependencies..."
             composer install $COMPOSER_FLAGS
 
-            echo "🏗️ Building frontend assets..."
-            if command -v npm &> /dev/null; then
-              npm ci
-              npm run build
-            else
-              echo "⚠️ npm not found, skipping frontend build."
+            # Frontend assets are built in GitHub Actions and uploaded by the next
+            # workflow step (this server has no Node). Until then the committed
+            # public/build (restored by git reset above) is served as a fallback.
+            echo "🏗️ Checking committed frontend fallback..."
+            if [ ! -s public/build/manifest.json ]; then
+              echo "❌ public/build/manifest.json is missing; @vite would fail"
+              exit 1
             fi
 
             # ── PHASE 4: Migrations ─────────────────────────────────────────
@@ -157,3 +192,59 @@ jobs:
             echo "✅ Health check passed"
 
             echo "🎉 Deployment to $ENVIRONMENT completed successfully"
+
+      # Runs after the git sync (git clean would delete untracked hashed assets).
+      # Order matters: new assets (no delete) -> manifest -> verify -> prune.
+      - name: 📦 Upload frontend assets
+        env:
+          SSH_HOST: ${{ secrets.HOSTINGER_SERVER_IP }}
+          SSH_USER: ${{ secrets.HOSTINGER_SSH_USERNAME }}
+          SSH_PORT: ${{ secrets.HOSTINGER_SSH_PORT }}
+          SSH_KEY: ${{ secrets.HOSTINGER_SSH_PRIVATE_KEY }}
+        run: |
+          set -Eeuo pipefail
+          KEY="$RUNNER_TEMP/deploy_key"
+          trap 'rm -f "$KEY"' EXIT
+          install -m 600 /dev/null "$KEY"
+          printf '%s\n' "$SSH_KEY" > "$KEY"
+
+          SSH_OPTS="-i $KEY -p $SSH_PORT -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts"
+          REMOTE="$SSH_USER@$SSH_HOST"
+          DEST="$TARGET/public/build"
+
+          echo "1/4 Uploading hashed assets (no deletion)..."
+          rsync -rz --chmod=D755,F644 -e "ssh $SSH_OPTS" public/build/assets/ "$REMOTE:$DEST/assets/"
+
+          echo "2/4 Uploading manifest.json..."
+          rsync -z --chmod=F644 -e "ssh $SSH_OPTS" public/build/manifest.json "$REMOTE:$DEST/manifest.json"
+
+          echo "3/4 Verifying manifest references, 4/4 pruning obsolete assets..."
+          ssh $SSH_OPTS "$REMOTE" "TARGET='$TARGET' bash -s" <<'REMOTE_SCRIPT'
+          set -Eeuo pipefail
+          PHP_BIN="$(command -v php8.4 || command -v php8.3 || command -v php || echo /usr/bin/php)"
+          cd "$TARGET/public/build"
+          PHP_CODE=$(cat <<'PHP'
+          $m = json_decode(file_get_contents('manifest.json'), true, 512, JSON_THROW_ON_ERROR);
+          $refs = [];
+          foreach ($m as $e) {
+              foreach (array_merge([$e['file'] ?? null], $e['css'] ?? [], $e['assets'] ?? []) as $f) {
+                  if ($f) { $refs[$f] = true; }
+              }
+          }
+          if (! $refs) { fwrite(STDERR, "manifest references no files\n"); exit(1); }
+          $missing = array_values(array_filter(array_keys($refs), fn ($f) => ! is_file($f)));
+          if ($missing) { fwrite(STDERR, 'missing on server: '.implode(', ', $missing)."\n"); exit(1); }
+          echo count($refs)." referenced files present\n";
+          if (($argv[1] ?? '') === 'prune') {
+              $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator('assets', FilesystemIterator::SKIP_DOTS));
+              foreach ($it as $file) {
+                  $p = $file->getPathname();
+                  if ($file->isFile() && ! isset($refs[$p])) { unlink($p); echo "removed $p\n"; }
+              }
+          }
+          PHP
+          )
+          "$PHP_BIN" -r "$PHP_CODE" verify
+          "$PHP_BIN" -r "$PHP_CODE" prune
+          REMOTE_SCRIPT
+          echo "✅ Frontend assets deployed"
