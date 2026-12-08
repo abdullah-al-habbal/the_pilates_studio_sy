@@ -17,7 +17,7 @@ Details: [finance/payment-ledger.md](finance/payment-ledger.md).
 | Check | Result |
 |---|---|
 | `php artisan test` (full) | see the latest run in the status report (updated each pass); 463+ tests |
-| `tests/Feature/Payments` | 107 passed, 529 assertions (also with `PAYMENTS_SPLIT_ENABLED=true`) |
+| `tests/Feature/Payments` | 107 passed, 529 assertions |
 | Browser E2E (Playwright-core + system Chrome, local dev DB, flag ON `:8001` / OFF `:8002`) | POS multi-currency assign, partial then full refund, refund in an unpaid currency, multi-currency expense (admin pending / main_admin approved), admin 403s, 4 parallel duplicate-key requests, Filament booking create (under/exact), flag-OFF legacy assign + refund: all as expected. Scripts are not in the repo. |
 | `./vendor/bin/pint --test` | passed (whole repo) |
 | `node --check` on `public/js/operations/**/*.js` | all OK |
@@ -29,7 +29,7 @@ Details: [finance/payment-ledger.md](finance/payment-ledger.md).
 | Item | Value |
 |---|---|
 | Local `.env` | `APP_ENV=local`, `APP_DEBUG=true`, `APP_URL=http://127.0.0.1:8000`, DB `pilates_studio_backend_dev_db` (MySQL) |
-| `PAYMENTS_SPLIT_ENABLED` | unset locally -> **false** (default, `config/payments.php`); not enabled on Dev or Production |
+| `PAYMENTS_SPLIT_ENABLED` | removed; `payments.split_enabled` is hard-coded **true** in `config/payments.php`, `.env` is ignored |
 | Test DB | `pilates_studio_test_db` (`phpunit.xml`) |
 | Dev server (hosted) | https://dev.pilatesstudiosy.com (server `.env`: `APP_ENV=local`, `APP_URL` has stray `/dev`; see known-gaps) |
 | Production (hosted) | https://pilatesstudiosy.com (debug off since 2026-12-07) |

@@ -20,7 +20,7 @@ One line per currency per payable (UNIQUE). Rows are never updated or deleted
 - `down()` of `2026_12_09_000200` refuses to run once non-legacy ledger rows exist (forward-only).
 
 ## Flag
-`PAYMENTS_SPLIT_ENABLED` (default false). Off: legacy single-currency flows still work and write one ledger line; explicit `payments` input is rejected.
+`payments.split_enabled` is hard-coded true (the `PAYMENTS_SPLIT_ENABLED` env var is no longer read). Legacy path (only reachable by overriding config in tests): legacy single-currency flows still work and write one ledger line; explicit `payments` input is rejected.
 
 ## Migrations (run in order)
 `2026_12_09_000100` widen rate precision, `000200` ledger tables + columns, `000300` legacy backfill (idempotent; missing rates -> `rate_incomplete`, never guessed).
@@ -60,20 +60,15 @@ displays server-computed results.
 `LedgerBaseValueService` converts each ledger line with its own rate, exact, one half-up rounding at the end. A currency with
 any rate-less line is reported as not convertible instead of silently dropping money. `DailyBalanceService` uses it.
 
-## Exact env config
-```
-# .env (local, Dev or Production — each set by hand on that machine)
-PAYMENTS_SPLIT_ENABLED=false   # default; legacy single-currency flows, explicit payments[] refused
-PAYMENTS_SPLIT_ENABLED=true    # split payments, multi-currency refunds, expense lines
-```
-After any change: `php artisan config:clear` (and `config:cache` on servers; a stale `bootstrap/cache/config.php`
-ignores `.env`). Rate input limit and decimals live in `config/payments.php`. The flag is NOT enabled on Dev or Production.
+## Config
+No env flag. After deploying, run `php artisan config:clear` (and `config:cache` on servers). Rate input limit and decimals live in `config/payments.php`.
+Seeded default rate: 1 USD = 15500 SYP (`CurrencySeeder`); existing rows keep their stored rate until changed through the audited rate flow.
 
 ## Local manual-test procedure (never reset existing data without a decision)
 1. Back up first if the DB matters: `mysqldump <db> > backup.sql`. Do not run `migrate:fresh` on a DB you want to keep.
 2. `php artisan migrate` (non-destructive; adds ledger tables and the idempotent backfill). Then
    `php artisan finance:verify-payments --legacy` -> expect "Ledger verified: no violations."
-3. Set `PAYMENTS_SPLIT_ENABLED=true` in `.env`, `php artisan config:clear`.
+3. Run `php artisan config:clear` (no `.env` flag needed).
 4. `composer run dev` (server on `http://127.0.0.1:8000`, vite on 5173) or `php artisan serve --port=8000` + `npm run dev`.
 5. Log in at `/admin/login` as `main_admin` (refunds) or `admin`. Ensure at least two active currencies with rates
    (Filament -> Currencies; each rate edit needs a reason and is audited).

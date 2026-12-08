@@ -50,14 +50,14 @@ class PackageFactory extends Factory
                     'name' => ['en' => 'US Dollar', 'ar' => 'دولار أمريكي'],
                     'symbol' => '$',
                     'decimal_places' => 2,
-                    'exchange_rate' => 13000,
+                    'exchange_rate' => 15500,
                     'is_active' => true,
                 ],
             );
 
             $package->prices()->create([
                 'currency_id' => $usdCurrency->id,
-                'amount' => (int) round(($package->total_credits * 5000) / 13000),
+                'amount' => (int) round(($package->total_credits * 5000) / 15500),
             ]);
         });
     }
