@@ -45,7 +45,7 @@ export async function openRefundModal({ kind, id, userId, onDone = null }) {
     Object.assign(state, {
         kind, id, userId, onDone,
         config: null, preview: null, split: null,
-        wholeAmount: "", fullRemaining: false, reason: "", legacyLines: {}, singleAmount: "",
+        wholeAmount: "", fullRemaining: false, closeBooking: true, reason: "", legacyLines: {}, singleAmount: "",
         idempotencyKey: newIdempotencyKey(), submitting: false,
     });
 
@@ -174,9 +174,14 @@ function splitHtml() {
 
 function footer() {
     return `
+        ${state.kind === "booking" ? `
+        <label class="flex items-start gap-2 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 px-4 py-3 text-xs text-amber-700 dark:text-amber-300">
+            <input type="checkbox" ${state.closeBooking ? "checked" : ""} onchange="window.RefundModal.close(this.checked)" class="mt-0.5 accent-primary-600">
+            <span>⚠ ${esc(t("close_booking"))}<span class="block text-amber-600/80">${esc(t("close_booking_hint"))}</span></span>
+        </label>` : `
         <div class="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 px-4 py-3 text-xs text-amber-700 dark:text-amber-300">
-            ⚠ ${esc(state.kind === "booking" ? t("cancel_warning_booking") : t("warning_merchandise"))}
-        </div>
+            ⚠ ${esc(t("warning_merchandise"))}
+        </div>`}
         <p id="rf-error" class="hidden text-sm font-medium text-rose-600 rounded-xl bg-rose-50 dark:bg-rose-900/20 px-4 py-3"></p>
         <button id="rf-submit" onclick="window.RefundModal.submit()" disabled
                 class="w-full bg-rose-600 text-white py-3 rounded-xl font-bold text-sm hover:bg-rose-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
@@ -293,6 +298,7 @@ async function submit() {
     const p = state.preview;
     const body = state.reason.trim() ? { reason: state.reason.trim() } : {};
     let mode = "value";
+    if (state.kind === "booking") body.close_booking = state.closeBooking;
 
     if (state.config.split_enabled === false) {
         mode = "single";
@@ -370,6 +376,9 @@ window.RefundModal = {
     },
     reason(value) {
         state.reason = value;
+    },
+    close(checked) {
+        state.closeBooking = Boolean(checked);
     },
     legacy(currencyId, value, max) {
         let n = String(value).replace(/\D/g, "");

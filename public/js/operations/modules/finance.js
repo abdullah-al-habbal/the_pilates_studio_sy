@@ -238,27 +238,23 @@ async function renderExpenseBreakdown(date = '') {
             container.innerHTML = '<p class="text-sm text-slate-400 italic text-center py-8">' + window.__('operations_ui.finance.no_expenses_date') + '</p>';
             return;
         }
-        const maxAmount = Math.max(...expenses.map(e => e.total_amount));
-        const currency = window.OperationsCurrencies?.[0];
-        const code = currency?.code;
-        if (!code) {
-            container.innerHTML = '<p class="text-sm text-rose-500">' + window.__('operations_ui.finance.currency_not_configured') + '</p>';
-            return;
-        }
-        const fmt = (amount) => new Intl.NumberFormat('en-US', { style: 'currency', currency: code, minimumFractionDigits: 0 }).format(amount);
+        // Amounts of different currencies are never added together: each category lists one amount per currency.
+        const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const fmt = (amount, code) => {
+            try {
+                return new Intl.NumberFormat('en-US', { style: 'currency', currency: code, minimumFractionDigits: 0 }).format(amount);
+            } catch (_) {
+                return `${Number(amount).toLocaleString('en-US')} ${esc(code)}`;
+            }
+        };
 
         let html = '<ul class="space-y-3">';
         expenses.forEach(e => {
-            const percent = maxAmount > 0 ? (e.total_amount / maxAmount) * 100 : 0;
+            const amounts = (e.by_currency ?? []).map(c => `<span class="block">${esc(fmt(c.amount, c.currency_code))}</span>`).join('');
             html += `
-                <li class="flex items-center justify-between">
-                    <div class="flex-1">
-                        <p class="text-sm font-medium text-slate-700 dark:text-slate-200">${e.category_name}</p>
-                        <div class="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-2 mt-1">
-                            <div class="bg-primary-500 h-2 rounded-full" style="width: ${percent}%"></div>
-                        </div>
-                    </div>
-                    <span class="ml-3 text-sm font-bold text-slate-800 dark:text-white">${fmt(e.total_amount)}</span>
+                <li class="flex items-start justify-between">
+                    <p class="text-sm font-medium text-slate-700 dark:text-slate-200">${esc(e.category_name)}</p>
+                    <span class="ml-3 text-sm font-bold text-slate-800 dark:text-white text-end">${amounts}</span>
                 </li>`;
         });
         html += '</ul>';

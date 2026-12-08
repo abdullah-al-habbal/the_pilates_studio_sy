@@ -5,6 +5,7 @@ import {
     showPackageAssignment,
     handleFreeze,
     handleUnfreeze,
+    handleCancelPending,
 } from "./packages.js";
 
 // Ledger lines of a purchase ("50 USD + 600,000 SYP"); falls back to the legacy single amount.
@@ -231,6 +232,24 @@ export async function showClientDetails(userId) {
                </div>`
             : null;
 
+        const pending = user.pending_package;
+        const pendingNotice = pending
+            ? `<div class="w-full md:max-w-md rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700 p-4 text-left">
+                   <p class="font-bold text-amber-800 dark:text-amber-300 text-sm">${window.__('operations_ui.clients.pending_title')}: ${escapeHtml(pending.name ?? '—')}</p>
+                   <p class="text-xs text-amber-700 dark:text-amber-400 mt-1">${escapeHtml(window.__('operations_ui.clients.pending_text').replace(':date', pending.requested_at ?? ''))}</p>
+                   <div class="flex gap-2 mt-3">
+                       <button onclick="window.showPackageAssignment(${user.id})"
+                               class="bg-primary-600 text-white px-4 py-2 rounded-lg font-bold text-xs hover:bg-primary-700 transition-colors btn-single-action">
+                           ${window.__('operations_ui.clients.pending_confirm')}
+                       </button>
+                       <button onclick="window.handleCancelPending(${pending.id}, ${user.id})"
+                               class="bg-rose-100 text-rose-700 px-4 py-2 rounded-lg font-bold text-xs hover:bg-rose-200 transition-colors btn-single-action">
+                           ${window.__('operations_ui.clients.pending_cancel')}
+                       </button>
+                   </div>
+               </div>`
+            : "";
+
         const actionButton = isFrozen
             ? `<button onclick="window.handleUnfreeze(${user.frozen_package.id}, ${user.id})"
                        class="bg-primary-600 text-white px-5 py-2.5 rounded-xl font-bold text-sm hover:scale-105 transition-all btn-single-action">
@@ -288,6 +307,7 @@ export async function showClientDetails(userId) {
                         </div>
                     </div>
                     <div class="flex flex-wrap items-start gap-2">${orderButton}${actionButton}</div>
+                    ${pendingNotice}
                 </div>
 
                 <!-- Package + Activity -->
@@ -363,12 +383,12 @@ export async function showClientDetails(userId) {
                                                         class="flex-1 bg-amber-100 text-amber-700 py-2 rounded-lg font-bold text-xs uppercase tracking-wider hover:bg-amber-200 transition-colors btn-single-action">
                                                         ${window.__('operations_ui.clients.freeze_button')}
                                                     </button>
-                                                    <button onclick="window.showRefundModal(${currentPackage.id}, ${paidAmountJs}, ${currencyIdJs}, ${user.id})"
+                                                    ${window.OperationsCanRefund ? `<button onclick="window.showRefundModal(${currentPackage.id}, ${paidAmountJs}, ${currencyIdJs}, ${user.id})"
                                                         ${refundBtnDisabled ? "disabled" : ""}
                                                         ${refundTitle}
                                                         class="flex-1 bg-rose-100 text-rose-700 py-2 rounded-lg font-bold text-xs uppercase tracking-wider ${refundCls} transition-colors btn-single-action">
                                                         ${window.__('operations_ui.clients.refund_button')}
-                                                    </button>
+                                                    </button>` : ""}
                                                 </div>`;
                                                 })()
                                     }
@@ -407,7 +427,7 @@ export async function showClientDetails(userId) {
                                 ? `<table class="w-full text-left text-sm"><tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                                     ${user.packages.map((b) => `
                                         <tr>
-                                            <td class="px-4 py-3 font-medium">${b.package_name ?? "—"}<div class="text-xs text-slate-400">${b.status}</div></td>
+                                            <td class="px-4 py-3 font-medium">${b.package_name ?? "—"}<div class="text-xs text-slate-400">${escapeHtml(b.status_label ?? b.status)}</div></td>
                                             <td class="px-4 py-3 text-slate-500">${b.remaining_credits}/${b.total_credits}</td>
                                             <td class="px-4 py-3 text-xs text-slate-400">${b.purchased_at ?? "—"} → ${b.expires_at ?? window.__('operations_ui.clients.never')}</td>
                                             <td class="px-4 py-3 text-right whitespace-nowrap">
@@ -441,7 +461,7 @@ export async function showClientDetails(userId) {
                                             <td class="px-4 py-3 text-slate-500">${o.quantity} ${window.__('operations_ui.clients.unit_singular')}</td>
                                             <td class="px-4 py-3 font-bold">${renderPaymentLines(o.payments, () => OperationsUI.formatCurrency(o.total_price ?? 0, o.currency_id))}</td>
                                             <td class="px-4 py-3 text-right text-xs text-slate-400">${o.ordered_at ?? ""}
-                                                ${o.id ? `<button onclick="window.showMerchandiseRefund(${o.id}, ${user.id})"
+                                                ${o.id && window.OperationsCanRefund ? `<button onclick="window.showMerchandiseRefund(${o.id}, ${user.id})"
                                                     class="block ml-auto mt-1 text-rose-600 font-bold hover:underline">${window.__('operations_ui.clients.refund_button')}</button>` : ""}
                                             </td>
                                         </tr>`,

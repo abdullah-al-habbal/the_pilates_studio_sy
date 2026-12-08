@@ -492,7 +492,7 @@ export async function handlePackageAssign(userId, packageId) {
         await OperationsAPI.assignPackage(userId, packageId, currencyId);
         OperationsUI.toast(window.__('operations_ui.packages.assign_success'), "success");
         OperationsUI.closeModal();
-        renderClients();
+        renderClients(document.getElementById("client-search")?.value ?? "");
     } catch (e) {
         OperationsUI.toast(e.message, "error");
     }
@@ -536,6 +536,28 @@ export async function handleUnfreeze(bookingId, userId) {
     try {
         await OperationsAPI.unfreezeBooking(bookingId);
         OperationsUI.toast(window.__('operations_ui.packages.package_unfrozen'), "success");
+        showClientDetails(userId);
+    } catch (e) {
+        OperationsUI.toast(e.message, "error");
+    }
+}
+
+export async function handleCancelPending(bookingId, userId) {
+    const result = await Swal.fire({
+        title: window.__('operations_ui.packages.cancel_pending_title'),
+        text: window.__('operations_ui.packages.cancel_pending_text'),
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonColor: "#e11d48",
+        cancelButtonColor: "#64748b",
+        confirmButtonText: window.__('operations_ui.packages.confirm_cancel_pending'),
+    });
+
+    if (!result.isConfirmed) return;
+
+    try {
+        await OperationsAPI.cancelPendingPurchase(bookingId);
+        OperationsUI.toast(window.__('operations_ui.packages.pending_cancelled'), "success");
         showClientDetails(userId);
     } catch (e) {
         OperationsUI.toast(e.message, "error");
@@ -1046,6 +1068,8 @@ async function submitLiveAssignment() {
         backfill.split = null;
         OperationsUI.toast(window.__('operations_ui.packages.assign_success'), "success");
         OperationsUI.closeModal();
+        // The client list behind the modal shows the package column: refresh it, keeping the search.
+        renderClients(document.getElementById("client-search")?.value ?? "");
         showClientDetails(backfill.userId);
     } catch (e) {
         if (split && e.code === RATE_STALE_CODE) {
@@ -1116,6 +1140,8 @@ window.backfillSubmit = async () => {
 
         OperationsUI.toast(bf("success"), "success");
         OperationsUI.closeModal();
+        // The client list behind the modal shows the package column: refresh it, keeping the search.
+        renderClients(document.getElementById("client-search")?.value ?? "");
         showClientDetails(backfill.userId);
     } catch (e) {
         // The modal stays open with every selection intact — a rejection is something the admin
@@ -1139,4 +1165,5 @@ window.showPackageAssignment = showPackageAssignment;
 window.handlePackageAssign = handlePackageAssign;
 window.handleFreeze = handleFreeze;
 window.handleUnfreeze = handleUnfreeze;
+window.handleCancelPending = handleCancelPending;
 window.updatePackageAmount = window.updatePackageAmount;

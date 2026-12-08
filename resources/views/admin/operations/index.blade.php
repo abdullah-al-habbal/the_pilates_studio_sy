@@ -4,6 +4,8 @@
 @section('content')
     <script>
         window.OperationsCurrencies = @json($activeCurrencies);
+        // UI hint only: the server still enforces main_admin on every refund endpoint.
+        window.OperationsCanRefund = @json(Gate::allows('finance.refund'));
     </script>
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
 

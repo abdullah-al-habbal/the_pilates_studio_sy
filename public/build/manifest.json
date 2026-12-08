@@ -1,11 +1,20 @@
 {
   "resources/css/app.css": {
-    "file": "assets/app-y7-KCZIU.css",
+    "file": "assets/app-Bf_hDpJW.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
     "names": [
       "app.css"
+    ]
+  },
+  "resources/css/operations.css": {
+    "file": "assets/operations-nLVIsNly.css",
+    "src": "resources/css/operations.css",
+    "isEntry": true,
+    "name": "operations",
+    "names": [
+      "operations.css"
     ]
   },
   "resources/js/app.js": {

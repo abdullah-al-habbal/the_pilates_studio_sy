@@ -1,0 +1,186 @@
+@import 'tailwindcss';
+
+/* Operations hub. Replaces the runtime cdn.tailwindcss.com script (Tailwind v3 Play CDN). */
+@source '../views/admin/operations';
+@source '../views/layouts/operations.blade.php';
+@source '../../public/js/operations';
+
+/* The hub toggles `.dark` on <html> (public/js/operations/modules/theme.js), not prefers-color-scheme. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+    --font-sans: 'Outfit', sans-serif;
+
+    --color-primary-50: #f0f9ff;
+    --color-primary-100: #e0f2fe;
+    --color-primary-200: #bae6fd;
+    --color-primary-300: #7dd3fc;
+    --color-primary-400: #38bdf8;
+    --color-primary-500: #0ea5e9;
+    --color-primary-600: #0284c7;
+    --color-primary-700: #0369a1;
+    --color-primary-800: #075985;
+    --color-primary-900: #0c4a6e;
+    --color-primary-950: #082f49;
+
+    --color-gold-50: #fdfcf7;
+    --color-gold-100: #fbf7e6;
+    --color-gold-200: #f5ea9d;
+    --color-gold-300: #f0dd55;
+    --color-gold-400: #eacc0d;
+    --color-gold-500: #d4b90c;
+    --color-gold-600: #ba9a0a;
+    --color-gold-700: #a07d09;
+    --color-gold-800: #866008;
+    --color-gold-900: #6c4307;
+    --color-gold-950: #522606;
+}
+
+/* Tailwind v4 changed these defaults; keep the v3 look the hub was designed against. */
+@layer base {
+    *,
+    ::after,
+    ::before,
+    ::backdrop,
+    ::file-selector-button {
+        border-color: var(--color-gray-200, currentColor);
+    }
+
+    button:not(:disabled),
+    [role='button']:not(:disabled) {
+        cursor: pointer;
+    }
+}
+
+.glass-card {
+    background: rgba(255, 255, 255, 0.7);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.dark .glass-card {
+    background: rgba(15, 23, 42, 0.7);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.gradient-bg {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+}
+
+@keyframes shimmer {
+    0% {
+        background-position: -800px 0;
+    }
+
+    100% {
+        background-position: 800px 0;
+    }
+}
+
+.shimmer-row td {
+    padding: .75rem 1rem;
+}
+
+.shimmer-cell {
+    height: 14px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, #e8e8e8 25%, #f5f5f5 50%, #e8e8e8 75%);
+    background-size: 800px 100%;
+    animation: shimmer 1.4s infinite linear;
+}
+
+.dark .shimmer-cell {
+    background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+    background-size: 800px 100%;
+}
+
+.shimmer-cell.w-15 {
+    width: 15%;
+}
+
+.shimmer-cell.w-20 {
+    width: 20%;
+}
+
+.shimmer-cell.w-30 {
+    width: 30%;
+}
+
+.shimmer-cell.w-50 {
+    width: 50%;
+}
+
+#tab-content-container {
+    min-width: 0;
+}
+
+.flatpickr-calendar {
+    font-family: 'Outfit', sans-serif;
+}
+
+html[dir="rtl"] .flatpickr-calendar,
+html[dir="rtl"] .flatpickr-months,
+html[dir="rtl"] .flatpickr-weekdays {
+    direction: rtl;
+}
+
+.dark .flatpickr-calendar,
+.dark .flatpickr-months .flatpickr-month,
+.dark .flatpickr-current-month .flatpickr-monthDropdown-months,
+.dark .flatpickr-current-month input.cur-year,
+.dark .flatpickr-time input,
+.dark .flatpickr-time .flatpickr-am-pm {
+    background: #0f172a;
+    color: #f8fafc;
+}
+
+.dark .flatpickr-day,
+.dark span.flatpickr-weekday,
+.dark .flatpickr-time .flatpickr-time-separator {
+    color: #cbd5e1;
+}
+
+.dark .flatpickr-day:hover,
+.dark .flatpickr-day:focus,
+.dark .flatpickr-time input:hover,
+.dark .flatpickr-time .flatpickr-am-pm:hover {
+    background: #1e293b;
+    border-color: #334155;
+}
+
+.dark .flatpickr-day.selected {
+    background: #0284c7;
+    border-color: #0284c7;
+    color: #fff;
+}
+
+.btn-spinner {
+    display: none;
+    width: 1em;
+    height: 1em;
+    border: .15em solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: spin .6s linear infinite;
+    margin-right: .4em;
+}
+
+.field {
+    width: 100%; margin-top: .35rem; padding: .65rem .85rem; border-radius: .75rem;
+    border: 1px solid rgb(203 213 225); background: transparent; outline: none;
+}
+.field:focus { border-color: rgb(14 165 233); box-shadow: 0 0 0 2px rgb(14 165 233 / .2); }
+.dark .field { border-color: rgb(51 65 85); }
+
+select { color-scheme: light; font-family: inherit; }
+.dark select { color-scheme: dark; }
+.dark select option { background-color: #0f172a; color: #f8fafc; }
+select option:checked, select option:hover { background-color: #0284c7; color: #fff; }
+html[dir="rtl"] [data-combo-clear] { right: auto !important; left: .5rem; }
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}

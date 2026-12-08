@@ -200,6 +200,13 @@ const OperationsAPI = {
         );
     },
 
+    cancelPendingPurchase(bookingId) {
+        return this.request(
+            `/admin/operations/bookings/${bookingId}/cancel-pending`,
+            "POST",
+        );
+    },
+
     unfreezeBooking(bookingId) {
         return this.request(
             `/admin/operations/bookings/${bookingId}/unfreeze`,

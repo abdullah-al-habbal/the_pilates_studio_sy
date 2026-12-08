@@ -38,7 +38,7 @@
                 </svg>
                 <span>{{ __('dashboard.operations_ui.sidebar.push_notifications') }}</span>
             </button>
-            @if(auth()->user()?->isMainAdmin())
+            @can('finance.approve-expenses')
                 <button data-tab="approvals"
                     class="w-full text-left px-4 py-3 rounded-xl transition-all flex items-center gap-3 hover:bg-slate-100 dark:hover:bg-slate-800">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -46,7 +46,7 @@
                     </svg>
                     <span>{{ __('dashboard.operations_ui.sidebar.expense_approvals') }}</span>
                 </button>
-            @endif
+            @endcan
         </nav>
     </div>
 </aside>
