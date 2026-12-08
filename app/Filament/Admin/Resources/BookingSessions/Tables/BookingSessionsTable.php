@@ -5,11 +5,10 @@
 namespace App\Filament\Admin\Resources\BookingSessions\Tables;
 
 use App\Enums\BookingSessionStatusEnum;
+use App\Filament\Admin\Support\BookingSessionActions;
 use App\Models\ClassSession;
 use App\Models\User;
 use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -171,12 +170,15 @@ class BookingSessionsTable
             ->recordActions([
                 ViewAction::make()
                     ->label(__('dashboard.actions.view')),
-                EditAction::make()
-                    ->label(__('dashboard.actions.edit')),
+                BookingSessionActions::attendance('attended'),
+                BookingSessionActions::attendance('missed'),
+                BookingSessionActions::swap(),
+                BookingSessionActions::cancel(),
+                BookingSessionActions::delete(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make()
+                    BookingSessionActions::deleteBulk()
                         ->label(__('dashboard.actions.delete_selected')),
                 ]),
             ])

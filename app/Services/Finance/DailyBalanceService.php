@@ -11,6 +11,7 @@ use App\Repositories\Eloquent\ClubExpense\ClubExpenseEloquentRepository;
 use App\Repositories\Eloquent\MerchandiseOrder\MerchandiseOrderEloquentRepository;
 use App\Repositories\Eloquent\Refund\RefundEloquentRepository;
 use App\Services\Currency\CurrencyService;
+use App\Support\Time\StudioTime;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -53,7 +54,7 @@ final class DailyBalanceService
         $creatorId = $this->resolveCreatorScope();
 
         $expenseTotals = $this->expenseRepo->getTotalsByCurrency($start, $end, $creatorId);
-        $refundTotals = $this->refundRepo->getTotalsByCurrency($start, $end);
+        $refundTotals = $this->refundRepo->getTotalsByCurrency($start, $end, $creatorId);
         $baseValues = $convertToBase ? $this->baseValues->forRange($start, $end, $creatorId) : [];
 
         $query = Currency::where('is_active', true)->orderBy('id');
@@ -86,6 +87,7 @@ final class DailyBalanceService
             $baseCurrencyCode = null;
             $totalRevenueInBase = null;
             $trueBalanceInBase = null;
+            $baseConversionExcluded = false;
 
             if ($convertToBase && $currency->id === $baseCurrency->id) {
                 $baseConversionApplied = true;
@@ -102,6 +104,8 @@ final class DailyBalanceService
                     $baseCurrencyCode = $baseCurrency->code;
                     $totalRevenueInBase = $values['revenue'];
                     $trueBalanceInBase = $values['revenue'] - $values['expenses'] - $values['refunds'];
+                } else {
+                    $baseConversionExcluded = true;
                 }
             }
 
@@ -120,6 +124,7 @@ final class DailyBalanceService
                 baseCurrencyCode: $baseCurrencyCode,
                 totalRevenueInBase: $totalRevenueInBase,
                 trueBalanceInBase: $trueBalanceInBase,
+                baseConversionExcluded: $baseConversionExcluded,
             );
         });
     }
@@ -136,7 +141,7 @@ final class DailyBalanceService
 
     private function resolveDateRange(?string $date): array
     {
-        $d = $date ? Carbon::parse($date) : Carbon::today();
+        $d = $date ? Carbon::parse($date) : Carbon::parse(StudioTime::now()->toDateString());
 
         return [$d->copy()->startOfDay(), $d->copy()->endOfDay()];
     }

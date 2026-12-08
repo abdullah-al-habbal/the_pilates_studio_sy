@@ -198,6 +198,26 @@ class BookingSessionEloquentRepository
         return $row->refresh();
     }
 
+    public function countReservedForBooking(int $bookingId): int
+    {
+        return $this->model
+            ->where('booking_id', $bookingId)
+            ->where('status', BookingSessionStatusEnum::RESERVED->value)
+            ->count();
+    }
+
+    /**
+     * Re-points the still-reserved sessions of one booking to another (freeze resume), so the
+     * credits they hold follow the booking that now carries them. Returns rows moved.
+     */
+    public function moveReservedToBooking(int $fromBookingId, int $toBookingId): int
+    {
+        return $this->model
+            ->where('booking_id', $fromBookingId)
+            ->where('status', BookingSessionStatusEnum::RESERVED->value)
+            ->update(['booking_id' => $toBookingId]);
+    }
+
     /**
      * Cancels a reservation and records who did it and why, in a single write.
      * 0 = user initiated, 1 = admin override (see the booking_sessions migration).

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support\Finance;
 
 use App\Enums\Finance\PaymentDirectionEnum;
+use App\Models\Booking;
 use App\Models\PaymentEntry;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
@@ -50,7 +51,7 @@ final class PaymentEntryPresenter
         /** @var Collection<int, PaymentEntry> $entries */
         $entries = PaymentEntry::query()
             ->where('payable_type', $type)
-            ->where('payable_id', $payable->getKey())
+            ->whereIn('payable_id', $payable instanceof Booking ? $payable->paymentChainIds() : [$payable->getKey()])
             ->where('direction', PaymentDirectionEnum::IN->value)
             ->orderBy('id')
             ->get();

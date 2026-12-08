@@ -4,6 +4,7 @@
 declare(strict_types=1);
 use App\Http\Actions\Web\Admin\Operations\BatchUpdateBookingSessionsAction;
 use App\Http\Actions\Web\Admin\Operations\CancelBookingSessionAction;
+use App\Http\Actions\Web\Admin\Operations\CancelPendingPurchaseAction;
 use App\Http\Actions\Web\Admin\Operations\FreezeBookingAction;
 use App\Http\Actions\Web\Admin\Operations\GetBackfillSessionsAction;
 use App\Http\Actions\Web\Admin\Operations\GetRefundPreviewAction;
@@ -23,6 +24,7 @@ Route::prefix('bookings')->name('bookings.')->group(function (): void {
 
     Route::put('/{bookingId}', UpdateBookingAction::class)->name('update');
     Route::post('/{bookingId}/freeze', FreezeBookingAction::class)->name('freeze');
+    Route::post('/{bookingId}/cancel-pending', CancelPendingPurchaseAction::class)->name('cancel-pending');
     Route::post('/{bookingId}/unfreeze', UnfreezeBookingAction::class)->name('unfreeze');
     Route::get('/{bookingId}/refund-preview', GetRefundPreviewAction::class)->name('refund.preview');
     Route::post('/{bookingId}/refund', ProcessBookingRefundAction::class)->name('refund');

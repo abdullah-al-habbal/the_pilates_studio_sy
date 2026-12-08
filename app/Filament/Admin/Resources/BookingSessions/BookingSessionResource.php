@@ -4,11 +4,8 @@
 
 namespace App\Filament\Admin\Resources\BookingSessions;
 
-use App\Filament\Admin\Resources\BookingSessions\Pages\CreateBookingSession;
-use App\Filament\Admin\Resources\BookingSessions\Pages\EditBookingSession;
 use App\Filament\Admin\Resources\BookingSessions\Pages\ListBookingSessions;
 use App\Filament\Admin\Resources\BookingSessions\Pages\ViewBookingSession;
-use App\Filament\Admin\Resources\BookingSessions\Schemas\BookingSessionForm;
 use App\Filament\Admin\Resources\BookingSessions\Schemas\BookingSessionInfolist;
 use App\Filament\Admin\Resources\BookingSessions\Tables\BookingSessionsTable;
 use App\Models\BookingSession;
@@ -71,11 +68,6 @@ class BookingSessionResource extends Resource
         return 'warning';
     }
 
-    public static function form(Schema $schema): Schema
-    {
-        return BookingSessionForm::configure($schema);
-    }
-
     public static function infolist(Schema $schema): Schema
     {
         return BookingSessionInfolist::configure($schema);
@@ -84,6 +76,16 @@ class BookingSessionResource extends Resource
     public static function table(Table $table): Table
     {
         return BookingSessionsTable::configure($table);
+    }
+
+    public static function canCreate(): bool
+    {
+        return false;
+    }
+
+    public static function canEdit(Model $record): bool
+    {
+        return false;
     }
 
     public static function getRelations(): array
@@ -95,9 +97,7 @@ class BookingSessionResource extends Resource
     {
         return [
             'index' => ListBookingSessions::route('/'),
-            'create' => CreateBookingSession::route('/create'),
             'view' => ViewBookingSession::route('/{record}'),
-            'edit' => EditBookingSession::route('/{record}/edit'),
         ];
     }
 
@@ -114,7 +114,7 @@ class BookingSessionResource extends Resource
                 },
                 'classSession' => function ($query) {
                     $query->select('id', 'class_id', 'date', 'start_time', 'end_time', 'total_spots', 'status')
-                        ->with('class:id,name');
+                        ->with('class:id,title');
                 },
             ]);
     }

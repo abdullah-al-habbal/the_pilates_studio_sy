@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Repositories\Eloquent\MerchandiseOrder\MerchandiseOrderEloquentRepository;
 use App\Services\Currency\PricingService;
 use App\Services\Finance\Payments\PurchasePaymentService;
+use App\Support\Finance\IdempotentWrite;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -26,14 +27,17 @@ class MerchandiseOrderService
 
     public function placeOrder(PlaceOrderDTO $dto): MerchandiseOrder
     {
-        if ($dto->purchaseKey !== null) {
-            $existing = MerchandiseOrder::query()->where('purchase_idempotency_key', $dto->purchaseKey)->first();
+        return IdempotentWrite::run(
+            $dto->purchaseKey,
+            fn (): MerchandiseOrder => $this->createOrder($dto),
+            fn (): ?MerchandiseOrder => MerchandiseOrder::query()->where('purchase_idempotency_key', $dto->purchaseKey)->first(),
+            fn (MerchandiseOrder $o): bool => (int) $o->created_by === (int) $dto->createdBy
+                && (int) $o->merchandise_id === (int) $dto->merchandiseId,
+        );
+    }
 
-            if ($existing !== null) {
-                return $existing;
-            }
-        }
-
+    private function createOrder(PlaceOrderDTO $dto): MerchandiseOrder
+    {
         $split = (bool) config('payments.split_enabled');
 
         if ($dto->payments !== null && ! $split) {

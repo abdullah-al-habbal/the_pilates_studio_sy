@@ -10,7 +10,7 @@ use App\Services\Finance\Payments\ExchangeRateService;
 use App\Services\Finance\Payments\RefundPaymentService;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Refund modal data for a store order: value paid, what is still refundable, original rates.
@@ -27,7 +27,7 @@ final readonly class GetMerchandiseRefundPreviewAction
 
     public function __invoke(int $orderId): JsonResponse
     {
-        if (! Auth::user()?->isMainAdmin()) {
+        if (! Gate::allows('finance.refund')) {
             return $this->forbidden('Only main admin can process refunds.');
         }
 

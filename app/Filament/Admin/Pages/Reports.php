@@ -24,7 +24,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 
 class Reports extends Page implements HasInfolists
 {
@@ -52,6 +52,9 @@ class Reports extends Page implements HasInfolists
 
     public array $selectedCurrencies = [];
 
+    /** @var array<string, bool> currency code => ticked; binds the filter checkboxes to page state */
+    public array $currencyChecks = [];
+
     private ?array $_stats = null;
 
     private ?Collection $_classes = null;
@@ -60,12 +63,25 @@ class Reports extends Page implements HasInfolists
 
     public static function canAccess(): bool
     {
-        return Auth::user()?->isMainAdmin() ?? false;
+        return Gate::allows('finance.view-reports');
     }
 
     public static function shouldRegisterNavigation(): bool
     {
-        return Auth::user()?->isMainAdmin() ?? false;
+        return Gate::allows('finance.view-reports');
+    }
+
+    /**
+     * Livewire runs this on the same request that ticks a box, before render. The previous
+     * afterStateUpdated callback ran after the report was built, so the report lagged one click
+     * behind and `+` on the filtered array dropped a re-ticked currency on an index clash.
+     */
+    public function updatedCurrencyChecks(): void
+    {
+        $this->selectedCurrencies = array_keys(array_filter($this->currencyChecks));
+        $this->resetReportCaches();
+        // Filament builds the schema while resolving the ticked field, i.e. before this hook ran.
+        unset($this->cachedSchemas['reportsInfolist']);
     }
 
     public function mount(): void
@@ -75,6 +91,7 @@ class Reports extends Page implements HasInfolists
         $this->year = now()->format('Y');
 
         $this->selectedCurrencies = Currency::where('is_active', true)->pluck('code')->toArray();
+        $this->currencyChecks = array_fill_keys($this->selectedCurrencies, true);
     }
 
     public static function getNavigationLabel(): string
@@ -258,6 +275,13 @@ class Reports extends Page implements HasInfolists
                         ]),
                 ]);
 
+            if ($currency->baseConversionExcluded) {
+                $sections[] = Section::make(__('dashboard.pages.reports.excluded_from_base_title', ['currency' => $currency->currencyCode, 'code' => $baseCurrency->code]))
+                    ->icon('heroicon-o-exclamation-triangle')
+                    ->iconColor('amber')
+                    ->description(__('dashboard.pages.reports.excluded_from_base', ['currency' => $currency->currencyCode, 'code' => $baseCurrency->code]));
+            }
+
             if ($hasBaseConversion && $currency->baseConversionApplied && $currency->currencyCode !== $baseCurrency->code) {
                 $sections[] = Section::make(__('dashboard.pages.reports.converted_to', ['code' => $baseCurrency->code]))
                     ->icon('heroicon-o-arrow-path')
@@ -293,14 +317,9 @@ class Reports extends Page implements HasInfolists
                 Grid::make(['default' => 2, 'sm' => 3, 'md' => 4])
                     ->schema(
                         Currency::where('is_active', true)->get()->map(
-                            fn (Currency $curr) => Checkbox::make("currency_{$curr->id}")
+                            fn (Currency $curr) => Checkbox::make("currencyChecks.{$curr->code}")
                                 ->label("{$curr->code} {$curr->symbol}")
-                                ->default(in_array($curr->code, $this->selectedCurrencies))
-                                ->live()
-                                ->afterStateUpdated(fn ($state) => $this->selectedCurrencies = array_filter(
-                                    $this->selectedCurrencies,
-                                    fn ($c) => $c !== $curr->code,
-                                ) + ($state ? [$curr->code] : [])),
+                                ->live(),
                         )->toArray(),
                     ),
             ]);
@@ -394,7 +413,7 @@ class Reports extends Page implements HasInfolists
                             return TextEntry::make('merch_' . $i)
                                 ->label($name)
                                 ->state(
-                                    number_format($item->revenue, $itemCurrency->decimal_places)
+                                    number_format((int) $item->revenue, $itemCurrency->decimal_places)
                                     . ' ' . $itemCurrency->symbol
                                     . " ({$itemCurrency->code})"
                                     . ' · '

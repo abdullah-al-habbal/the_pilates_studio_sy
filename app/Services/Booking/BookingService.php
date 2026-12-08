@@ -164,6 +164,12 @@ class BookingService
      */
     public function restoreCreditAfterCancellation(Booking $booking): void
     {
+        // A closed booking (refunded, cancelled, carried to a freeze-resume) already released every
+        // unused credit; giving one back here would resurrect credit that was refunded or moved.
+        if ($booking->status === BookingStatusEnum::CANCELLED) {
+            return;
+        }
+
         if ($booking->remaining_credits < $booking->total_credits) {
             $this->repository->refundCredit($booking->id);
         }

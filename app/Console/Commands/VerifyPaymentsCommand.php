@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Enums\BookingStatusEnum;
 use App\Enums\Finance\PaymentOriginEnum;
 use App\Models\Booking;
 use App\Models\ClubExpense;
@@ -29,10 +30,12 @@ final class VerifyPaymentsCommand extends Command
 
     public function handle(): int
     {
-        $this->verifyPurchases(Booking::query(), PaymentEntry::TYPE_BOOKING, 'booking');
+        // Freeze-chain links (any with a parent) carry a copy of the root's payment summary; the ledger lines live on the root.
+        $this->verifyPurchases(Booking::query()->whereNull('parent_booking_id'), PaymentEntry::TYPE_BOOKING, 'booking');
         $this->verifyPurchases(MerchandiseOrder::query(), PaymentEntry::TYPE_MERCHANDISE_ORDER, 'merchandise order');
         $this->verifyRefundCaps(Booking::query(), 'booking');
         $this->verifyRefundCaps(MerchandiseOrder::query(), 'merchandise order');
+        $this->verifyPendingPurchases();
         $this->verifyExpenses();
         $this->verifyEntryShape();
 
@@ -131,6 +134,34 @@ final class VerifyPaymentsCommand extends Command
 
                     if ($context->valueRemaining !== null && $context->valueRemaining->isNegative()) {
                         $this->violations[] = "{$label} #{$row->id} refunded value exceeds received value by " . ExactMath::format($context->valueRemaining->abs());
+                    }
+                }
+            });
+    }
+
+    /**
+     * A customer's unconfirmed mobile purchase is not money: no ledger lines, no credits, and an
+     * ACTIVE booking must never still say `pending`.
+     */
+    private function verifyPendingPurchases(): void
+    {
+        Booking::query()
+            ->where(fn ($q) => $q->where('status', BookingStatusEnum::PENDING_PAYMENT->value)
+                ->orWhere('payment_origin', PaymentOriginEnum::PENDING->value))
+            ->chunkById(200, function ($rows): void {
+                foreach ($rows as $row) {
+                    $isPending = $row->status === BookingStatusEnum::PENDING_PAYMENT;
+
+                    if ($isPending && PaymentEntry::query()->where('payable_type', PaymentEntry::TYPE_BOOKING)->where('payable_id', $row->id)->exists()) {
+                        $this->violations[] = "booking #{$row->id} is pending payment but has payment lines";
+                    }
+
+                    if ($isPending && $row->remaining_credits > 0) {
+                        $this->violations[] = "booking #{$row->id} is pending payment but holds {$row->remaining_credits} usable credit(s)";
+                    }
+
+                    if (! $isPending && $row->payment_origin === PaymentOriginEnum::PENDING->value && $row->status !== BookingStatusEnum::CANCELLED) {
+                        $this->violations[] = "booking #{$row->id} is {$row->status->value} but still marked as pending payment";
                     }
                 }
             });

@@ -92,12 +92,12 @@ class BookingEloquentRepository
 
     public function sumTotalCredits(): int
     {
-        return (int) Booking::sum('total_credits');
+        return (int) Booking::sum(DB::raw('total_credits - released_credits'));
     }
 
     public function sumUsedCredits(): int
     {
-        return (int) Booking::sum(DB::raw('total_credits - remaining_credits'));
+        return (int) Booking::sum(DB::raw('GREATEST(0, total_credits - remaining_credits - released_credits)'));
     }
 
     public function getRevenueByPackage(): Collection
@@ -226,7 +226,8 @@ class BookingEloquentRepository
         $booking = Booking::findOrFail($id);
         $booking->update([
             'status' => BookingStatusEnum::CANCELLED->value,
-            'remaining_credits' => $booking->total_credits,
+            'released_credits' => $booking->released_credits + $booking->remaining_credits,
+            'remaining_credits' => 0,
         ]);
     }
 

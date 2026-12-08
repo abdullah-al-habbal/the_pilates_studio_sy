@@ -37,7 +37,7 @@ final readonly class LedgerBaseValueService
         $this->accumulate($result, 'revenue', $this->bookings->getRevenueByCurrencyAndRate($start, $end, $creatorId));
         $this->accumulate($result, 'revenue', $this->orders->getRevenueByCurrencyAndRate($start, $end, $creatorId));
         $this->accumulate($result, 'expenses', $this->expenses->getTotalsByCurrencyAndRate($start, $end, $creatorId));
-        $this->accumulate($result, 'refunds', $this->refunds->getTotalsByCurrencyAndRate($start, $end));
+        $this->accumulate($result, 'refunds', $this->refunds->getTotalsByCurrencyAndRate($start, $end, $creatorId));
 
         return array_map(fn (array $row): array => [
             'revenue' => $this->round($row['revenue']),

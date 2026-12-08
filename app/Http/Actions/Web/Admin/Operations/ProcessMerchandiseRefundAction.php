@@ -9,9 +9,12 @@ use App\Handlers\Finance\IssueRefundHandler;
 use App\Http\Requests\Admin\Operations\ProcessBookingRefundRequest;
 use App\Models\MerchandiseOrder;
 use App\Traits\ApiResponseTrait;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Money refund for a store order (partial allowed, multi-currency). Stock is not touched:
@@ -27,7 +30,7 @@ final readonly class ProcessMerchandiseRefundAction
     {
         $actor = Auth::user();
 
-        if (! $actor?->isMainAdmin()) {
+        if (! Gate::allows('finance.refund')) {
             return $this->forbidden('Only main admin can process refunds.');
         }
 
@@ -51,18 +54,23 @@ final readonly class ProcessMerchandiseRefundAction
                 'reason' => $request->input('reason'),
                 'refunded_by' => $actor->id,
                 'rates_token' => $request->input('rates_token'),
+                'purchase_key' => $request->header('Idempotency-Key') ?: null,
             ]);
 
             return $this->success(data: $refund, message: 'Refund processed successfully.');
         } catch (FinancialRuleException $e) {
             return $this->unprocessable($e->getMessage(), ['payments' => [$e->getMessage()], ...$e->context], $e->errorCode);
+        } catch (ValidationException $e) {
+            return $this->validationError($e->errors());
+        } catch (ModelNotFoundException) {
+            return $this->notFound('Refund target not found.');
         } catch (\Throwable $e) {
             Log::error('Operations - ProcessMerchandiseRefund failed: ' . $e->getMessage(), [
                 'exception' => $e,
                 'order_id' => $orderId,
             ]);
 
-            return $this->unprocessable($e->getMessage());
+            return $this->error(message: 'Failed to process refund.');
         }
     }
 }

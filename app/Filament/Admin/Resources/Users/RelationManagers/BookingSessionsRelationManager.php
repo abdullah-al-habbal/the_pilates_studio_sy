@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Admin\Resources\Users\RelationManagers;
 
 use App\Enums\UserRoleEnum;
@@ -21,19 +23,24 @@ class BookingSessionsRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with('classSession.class:id,title'))
             ->columns([
-                TextColumn::make('classSchedule.class_name')
+                TextColumn::make('classSession.class.title')
                     ->label('Class'),
-                TextColumn::make('session_date')
-                    ->dateTime(),
+                TextColumn::make('classSession.date')
+                    ->label('Date')
+                    ->date(),
+                TextColumn::make('classSession.start_time')
+                    ->label('Start')
+                    ->time('g:i A'),
                 TextColumn::make('status')
                     ->badge(),
                 TextColumn::make('attendance_status')
                     ->badge()
-                    ->color(fn ($state) => match ($state) {
+                    ->color(fn ($state) => match ($state?->value ?? $state) {
                         'attended' => 'success',
                         'missed' => 'danger',
-                        default => 'secondary',
+                        default => 'gray',
                     }),
             ]);
     }

@@ -68,10 +68,10 @@ final readonly class BookingEditService
 
     private function assertEditable(Booking $booking): void
     {
-        if (in_array($booking->status, [BookingStatusEnum::CANCELLED, BookingStatusEnum::FROZEN], true)
+        if (in_array($booking->status, [BookingStatusEnum::CANCELLED, BookingStatusEnum::FROZEN, BookingStatusEnum::PENDING_PAYMENT], true)
             || Refund::query()->where('refundable_type', Booking::class)->where('refundable_id', $booking->id)->exists()) {
             throw ValidationException::withMessages([
-                'booking_id' => 'A cancelled, frozen or refunded package cannot be edited.',
+                'booking_id' => 'A pending, cancelled, frozen or refunded package cannot be edited.',
             ]);
         }
     }

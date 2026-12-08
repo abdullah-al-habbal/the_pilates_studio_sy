@@ -19,10 +19,12 @@ class RefundEloquentRepository
     public function getTotalsByCurrency(
         ?CarbonInterface $start = null,
         ?CarbonInterface $end = null,
+        ?int $creatorId = null,
     ): Collection {
         return PaymentEntry::query()
             ->where('payable_type', PaymentEntry::TYPE_REFUND)
             ->where('direction', 'out')
+            ->when($creatorId, fn ($q) => $q->whereIn('payable_id', Refund::query()->where('refunded_by', $creatorId)->select('id')))
             ->selectRaw('currency_id, SUM(amount) as total')
             ->when($start, fn ($q) => $q->where('occurred_at', '>=', $start))
             ->when($end, fn ($q) => $q->where('occurred_at', '<=', $end))
@@ -39,10 +41,12 @@ class RefundEloquentRepository
     public function getTotalsByCurrencyAndRate(
         ?CarbonInterface $start = null,
         ?CarbonInterface $end = null,
+        ?int $creatorId = null,
     ): Collection {
         return PaymentEntry::query()
             ->where('payable_type', PaymentEntry::TYPE_REFUND)
             ->where('direction', 'out')
+            ->when($creatorId, fn ($q) => $q->whereIn('payable_id', Refund::query()->where('refunded_by', $creatorId)->select('id')))
             ->selectRaw('currency_id, rate_applied as rate, SUM(amount) as total')
             ->when($start, fn ($q) => $q->where('occurred_at', '>=', $start))
             ->when($end, fn ($q) => $q->where('occurred_at', '<=', $end))

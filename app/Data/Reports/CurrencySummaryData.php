@@ -24,6 +24,8 @@ final readonly class CurrencySummaryData implements Arrayable, JsonSerializable
         public ?string $baseCurrencyCode,
         public ?int $totalRevenueInBase,
         public ?int $trueBalanceInBase,
+        /** Base conversion was requested but some ledger lines have no recorded rate, so this currency is NOT included in base totals. */
+        public bool $baseConversionExcluded = false,
     ) {}
 
     public static function fromArray(array $data): self
@@ -43,6 +45,7 @@ final readonly class CurrencySummaryData implements Arrayable, JsonSerializable
             baseCurrencyCode: $data['base_currency_code'] ?? null,
             totalRevenueInBase: $data['total_revenue_in_base'] ?? null,
             trueBalanceInBase: $data['true_balance_in_base'] ?? null,
+            baseConversionExcluded: (bool) ($data['base_conversion_excluded'] ?? false),
         );
     }
 
@@ -63,6 +66,7 @@ final readonly class CurrencySummaryData implements Arrayable, JsonSerializable
             'base_currency_code' => $this->baseCurrencyCode,
             'total_revenue_in_base' => $this->totalRevenueInBase,
             'true_balance_in_base' => $this->trueBalanceInBase,
+            'base_conversion_excluded' => $this->baseConversionExcluded,
         ];
     }
 

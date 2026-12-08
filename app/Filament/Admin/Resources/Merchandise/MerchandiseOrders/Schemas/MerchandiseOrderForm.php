@@ -93,7 +93,10 @@ class MerchandiseOrderForm
                         ->label('Paid Amount')
                         ->numeric()
                         ->minValue(0)
-                        ->helperText('Auto-calculated from price × quantity. Override if the customer paid a different amount.'),
+                        // Money is immutable after the order exists: changing it here would bypass the payment ledger.
+                        ->disabled(fn ($livewire): bool => ($livewire->record ?? null) !== null)
+                        ->dehydrated(fn ($livewire): bool => ($livewire->record ?? null) === null)
+                        ->helperText('Auto-calculated from price × quantity. Locked after the order is recorded; use a refund to return money.'),
 
                     Placeholder::make('_payment_summary')
                         ->label('Exact check (split payment)')

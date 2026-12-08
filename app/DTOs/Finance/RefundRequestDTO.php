@@ -20,5 +20,7 @@ final readonly class RefundRequestDTO
         public ?string $ratesToken = null,
         public ?string $purchaseKey = null,
         public ?int $legacyAmount = null,
+        /** Booking refunds: cancel the booking and release unused credits. Also happens when nothing refundable is left. */
+        public bool $closeBooking = true,
     ) {}
 }

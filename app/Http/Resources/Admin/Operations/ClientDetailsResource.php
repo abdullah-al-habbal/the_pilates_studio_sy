@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Resources\Admin\Operations;
 
+use App\Enums\BookingStatusEnum;
 use App\Models\PaymentEntry;
 use App\Support\Finance\PaymentEntryPresenter;
 use App\Support\Operations\BookingPackageMapper;
@@ -15,6 +16,12 @@ class ClientDetailsResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $pending = $this->bookings()
+            ->with('package')
+            ->where('status', BookingStatusEnum::PENDING_PAYMENT->value)
+            ->latest('id')
+            ->first();
+
         return [
             'id' => $this->id,
             'fullname' => $this->fullname,
@@ -26,6 +33,14 @@ class ClientDetailsResource extends JsonResource
             'active_package' => BookingPackageMapper::toArray($this->activeCreditBooking),
             'frozen_package' => BookingPackageMapper::toArray($this->frozenCreditBooking),
             'blocking_package' => BookingPackageMapper::toArray($this->blockingActiveBooking),
+            // A mobile purchase request waiting for staff to record the money (no credits, no revenue yet).
+            'pending_package' => $pending === null ? null : [
+                'id' => $pending->id,
+                'package_id' => $pending->package_id,
+                'name' => $pending->package?->getTranslation('name', app()->getLocale()),
+                'price_base_amount' => $pending->price_base_amount,
+                'requested_at' => $pending->purchased_at?->format('M d, Y H:i'),
+            ],
             'activity_snapshot' => [
                 'total_sessions_attended' => $this->bookingSessions()
                     ->where('booking_sessions.attendance_status', 'attended')

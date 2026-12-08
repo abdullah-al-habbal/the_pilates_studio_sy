@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Payments;
 
+use App\Filament\Admin\Pages\Reports;
 use App\Models\ClubExpense;
 use App\Services\Finance\DailyBalanceService;
 use App\Services\Finance\Payments\ExchangeRateService;
+use Filament\Facades\Filament;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
@@ -73,5 +76,54 @@ final class BaseConversionReportTest extends PaymentTestCase
         $this->assertFalse($summary['SYP']->baseConversionApplied, 'money without a known rate is never silently dropped from a base total');
         $this->assertNull($summary['SYP']->totalRevenueInBase);
         $this->assertSame(2250000, $summary['SYP']->totalRevenue, 'the per-currency total is still exact');
+        $this->assertTrue($summary['SYP']->baseConversionExcluded, 'the report must say this currency is missing from the base totals');
+        $this->assertFalse($summary['USD']->baseConversionExcluded);
+    }
+
+    #[Test]
+    public function the_reports_page_tells_the_admin_which_currency_is_missing_from_the_base_totals(): void
+    {
+        $this->assign([$this->line($this->syp, 2250000)])->assertCreated();
+        DB::table('payment_entries')->update(['rate_applied' => null, 'rate_incomplete' => true, 'rate_source' => 'legacy_missing']);
+
+        Filament::setCurrentPanel('admin');
+
+        Livewire::actingAs($this->mainAdmin)
+            ->test(Reports::class)
+            ->set('convertToBase', true)
+            ->assertSee('SYP is not in the')
+            ->assertSee('have no recorded exchange rate');
+    }
+
+    #[Test]
+    public function the_currency_filter_follows_each_tick_and_a_reticked_currency_comes_back(): void
+    {
+        $this->assign([$this->line($this->usd, 50), $this->line($this->syp, 1500000)])->assertCreated();
+
+        Filament::setCurrentPanel('admin');
+
+        $page = Livewire::actingAs($this->mainAdmin)->test(Reports::class);
+        $page->assertSee('SYP — Financial Summary')->assertSee('USD — Financial Summary');
+
+        // Same request as the tick: the report must not lag one click behind.
+        $page->set('currencyChecks.SYP', false)
+            ->assertSet('selectedCurrencies', fn (array $c): bool => ! in_array('SYP', $c, true) && in_array('USD', $c, true))
+            ->assertDontSee('SYP — Financial Summary');
+
+        // `+` on the filtered array used to drop a currency whose index was already taken.
+        $page->set('currencyChecks.SYP', true)
+            ->assertSet('selectedCurrencies', fn (array $c): bool => in_array('SYP', $c, true) && in_array('USD', $c, true))
+            ->assertSee('SYP — Financial Summary');
+    }
+
+    #[Test]
+    public function the_yearly_report_renders(): void
+    {
+        Filament::setCurrentPanel('admin');
+
+        Livewire::actingAs($this->mainAdmin)
+            ->test(Reports::class)
+            ->set('period', 'yearly')
+            ->assertSuccessful();
     }
 }

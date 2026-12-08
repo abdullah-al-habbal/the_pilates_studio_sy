@@ -12,6 +12,7 @@ use App\Http\Requests\Admin\Operations\StoreWalkInOrderRequest;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 final readonly class StoreWalkInOrderAction
 {
@@ -43,6 +44,8 @@ final readonly class StoreWalkInOrderAction
                 data: $order,
                 message: 'Walk-in sale recorded successfully.',
             );
+        } catch (ValidationException $e) {
+            return $this->validationError($e->errors());
         } catch (FinancialRuleException $e) {
             return $this->unprocessable($e->getMessage(), ['payments' => [$e->getMessage()], ...$e->context], $e->errorCode);
         } catch (\Throwable $e) {

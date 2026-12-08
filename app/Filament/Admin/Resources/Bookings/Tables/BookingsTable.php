@@ -4,11 +4,7 @@ namespace App\Filament\Admin\Resources\Bookings\Tables;
 
 use App\Enums\BookingStatusEnum;
 use App\Models\User;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Actions\ForceDeleteBulkAction;
-use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -134,13 +130,6 @@ class BookingsTable
             ->recordActions([
                 ViewAction::make(),
                 EditAction::make(),
-            ])
-            ->toolbarActions([
-                BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                    ForceDeleteBulkAction::make(),
-                    RestoreBulkAction::make(),
-                ]),
             ])
             ->emptyStateHeading(__('dashboard.resources.bookings.empty_state.heading'))
             ->emptyStateDescription(__('dashboard.resources.bookings.empty_state.description'))

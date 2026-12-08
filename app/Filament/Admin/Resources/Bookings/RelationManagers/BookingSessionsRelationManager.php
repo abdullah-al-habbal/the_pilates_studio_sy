@@ -1,56 +1,24 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Admin\Resources\Bookings\RelationManagers;
 
 use App\Enums\BookingSessionStatusEnum;
-use App\Enums\ClassSessionStatusEnum;
-use App\Models\ClassSession;
+use App\Filament\Admin\Support\BookingSessionActions;
 use Filament\Actions\BulkActionGroup;
-use Filament\Actions\CreateAction;
-use Filament\Actions\DeleteAction;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\EditAction;
-use Filament\Forms\Components\Select;
 use Filament\Resources\RelationManagers\RelationManager;
-use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Carbon;
 
 class BookingSessionsRelationManager extends RelationManager
 {
     protected static string $relationship = 'bookingSessions';
 
     protected static ?string $recordTitleAttribute = 'id';
-
-    public function form(Schema $schema): Schema
-    {
-        return $schema
-            ->components([
-                Select::make('class_session_id')
-                    ->label(__('dashboard.resources.booking_sessions.fields.class_session'))
-                    ->relationship(
-                        name: 'classSession',
-                        titleAttribute: 'date',
-                    )
-                    ->modifyQueryUsing(fn (Builder $query) => $query->where('status', ClassSessionStatusEnum::SCHEDULED->value))
-                    ->getOptionLabelFromRecordUsing(
-                        fn (ClassSession $record) => "{$record->date} " . Carbon::parse($record->start_time)->format('g:i A'),
-                    )
-                    ->searchable()
-                    ->preload()
-                    ->required(),
-
-                Select::make('status')
-                    ->label(__('dashboard.resources.booking_sessions.fields.status'))
-                    ->options(BookingSessionStatusEnum::options())
-                    ->default(BookingSessionStatusEnum::RESERVED->value)
-                    ->required(),
-            ]);
-    }
 
     public function table(Table $table): Table
     {
@@ -95,15 +63,18 @@ class BookingSessionsRelationManager extends RelationManager
                     ->options(BookingSessionStatusEnum::options()),
             ])
             ->headerActions([
-                CreateAction::make(),
+                BookingSessionActions::reserve(bookingId: fn (): int => $this->getOwnerRecord()->id),
             ])
             ->recordActions([
-                EditAction::make(),
-                DeleteAction::make(),
+                BookingSessionActions::attendance('attended'),
+                BookingSessionActions::attendance('missed'),
+                BookingSessionActions::swap(),
+                BookingSessionActions::cancel(),
+                BookingSessionActions::delete(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    BookingSessionActions::deleteBulk(),
                 ]),
             ])
             ->emptyStateHeading(__('dashboard.resources.booking_sessions.empty_state.heading'))

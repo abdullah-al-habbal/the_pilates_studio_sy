@@ -13,6 +13,8 @@ use App\Models\User;
 use App\Repositories\Eloquent\ClubExpense\ClubExpenseEloquentRepository;
 use App\Repositories\Eloquent\ClubExpenseCategory\ClubExpenseCategoryEloquentRepository;
 use App\Services\Finance\Payments\ExpensePaymentService;
+use App\Support\Finance\IdempotentWrite;
+use App\Support\Time\StudioTime;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -26,6 +28,16 @@ final readonly class RecordExpenseHandler
 
     public function handle(RecordExpenseCommand $command): ClubExpense
     {
+        return IdempotentWrite::run(
+            $command->purchaseKey,
+            fn (): ClubExpense => $this->record($command),
+            fn (): ?ClubExpense => ClubExpense::query()->where('purchase_idempotency_key', $command->purchaseKey)->first(),
+            fn (ClubExpense $e): bool => (int) $e->recorded_by === $command->recordedBy,
+        );
+    }
+
+    private function record(RecordExpenseCommand $command): ClubExpense
+    {
         return DB::transaction(function () use ($command) {
             $category = $this->categoryRepository->firstOrCreateByName($command->categoryName);
 
@@ -33,7 +45,7 @@ final readonly class RecordExpenseHandler
                 'category_id' => $category->id,
                 'notes' => $command->notes,
                 'recorded_by' => $command->recordedBy,
-                'expense_date' => ($command->expenseDate ?? Carbon::today())->toDateString(),
+                'expense_date' => ($command->expenseDate?->toDateString() ?? StudioTime::now()->toDateString()),
             ];
 
             $recorder = User::find($command->recordedBy);
@@ -42,14 +54,6 @@ final readonly class RecordExpenseHandler
                 $data['status'] = ClubExpenseStatusEnum::APPROVED;
                 $data['approved_by'] = $command->recordedBy;
                 $data['approved_at'] = Carbon::now();
-            }
-
-            if ($command->purchaseKey !== null) {
-                $existing = ClubExpense::query()->where('purchase_idempotency_key', $command->purchaseKey)->first();
-
-                if ($existing !== null) {
-                    return $existing;
-                }
             }
 
             if ($command->payments !== null && ! config('payments.split_enabled')) {

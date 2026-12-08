@@ -1,22 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 // filePath: app/Filament/Admin/Resources/Classes/RelationManagers/BookingSessionsRelationManager.php
 
 namespace App\Filament\Admin\Resources\Classes\RelationManagers;
 
-use App\Enums\BookingSessionStatusEnum;
-use Filament\Actions\AssociateAction;
+use App\Filament\Admin\Support\BookingSessionActions;
 use Filament\Actions\BulkActionGroup;
-use Filament\Actions\CreateAction;
-use Filament\Actions\DeleteAction;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\DissociateAction;
-use Filament\Actions\DissociateBulkAction;
-use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
-use Filament\Forms\Components\DateTimePicker;
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
@@ -26,20 +18,6 @@ use Filament\Tables\Table;
 class BookingSessionsRelationManager extends RelationManager
 {
     protected static string $relationship = 'bookingSessions';
-
-    public function form(Schema $schema): Schema
-    {
-        return $schema
-            ->components([
-                Select::make('booking_id')
-                    ->relationship('booking', 'id')
-                    ->required(),
-                TextInput::make('status')
-                    ->required()
-                    ->default(BookingSessionStatusEnum::RESERVED->value),
-                DateTimePicker::make('cancelled_at'),
-            ]);
-    }
 
     public function infolist(Schema $schema): Schema
     {
@@ -83,19 +61,18 @@ class BookingSessionsRelationManager extends RelationManager
             ])
             ->filters([])
             ->headerActions([
-                CreateAction::make(),
-                AssociateAction::make(),
+                BookingSessionActions::reserve(classSessionId: fn (): int => $this->getOwnerRecord()->id),
             ])
             ->recordActions([
                 ViewAction::make(),
-                EditAction::make(),
-                DissociateAction::make(),
-                DeleteAction::make(),
+                BookingSessionActions::attendance('attended'),
+                BookingSessionActions::attendance('missed'),
+                BookingSessionActions::cancel(),
+                BookingSessionActions::delete(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DissociateBulkAction::make(),
-                    DeleteBulkAction::make(),
+                    BookingSessionActions::deleteBulk(),
                 ]),
             ]);
     }

@@ -49,6 +49,8 @@ class BookingForm
                         ->searchable()
                         ->preload()
                         ->required()
+                        ->disabled(fn ($livewire): bool => ($livewire->record ?? null) !== null)
+                        ->dehydrated(fn ($livewire): bool => ($livewire->record ?? null) === null)
                         ->createOptionForm([
                             TextInput::make('fullname')
                                 ->label(__('dashboard.resources.users.fields.fullname'))
@@ -125,9 +127,11 @@ class BookingForm
                         ->preload()
                         ->required()
                         ->live()
+                        ->disabled(fn ($livewire): bool => ($livewire->record ?? null) !== null)
+                        ->dehydrated(fn ($livewire): bool => ($livewire->record ?? null) === null)
                         ->helperText(function ($livewire) {
                             if ($livewire->record ?? null) {
-                                return 'Changing the package recalculates expiry from the original purchase date and may require a price adjustment.';
+                                return 'Package, price, credits and status are read-only. Change them through refund, freeze or a new purchase.';
                             }
 
                             return null;
@@ -246,11 +250,17 @@ class BookingForm
                             }
                         }),
 
+                    DateTimePicker::make('purchased_at')
+                        ->label('Purchased at')
+                        ->withoutSeconds()
+                        ->required()
+                        ->visible(fn ($livewire): bool => ($livewire->record ?? null) !== null),
+
                     DateTimePicker::make('expires_at')
                         ->label(__('dashboard.resources.bookings.fields.expires_at'))
                         ->withoutSeconds()
                         ->nullable()
-                        ->disabled()
+                        ->disabled(fn ($livewire): bool => ($livewire->record ?? null) === null)
                         ->dehydrated()
                         ->hint(__('dashboard.resources.bookings.helpers.expiration_hint'))
                         ->hintIcon('heroicon-m-information-circle'),

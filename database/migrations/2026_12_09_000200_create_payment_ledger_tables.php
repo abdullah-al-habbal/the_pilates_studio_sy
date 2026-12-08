@@ -100,6 +100,14 @@ return new class extends Migration
 
     public function down(): void
     {
+        // Forward-only once real money was recorded: the ledger is the only record of multi-currency
+        // purchases (their legacy summary columns are NULL), and dropping it would destroy that history.
+        if (Schema::hasTable('payment_entries') && DB::table('payment_entries')->where('is_legacy', false)->exists()) {
+            throw new RuntimeException(
+                'Refusing to drop payment_entries: it holds payments recorded after the migration. Restore from a backup instead.',
+            );
+        }
+
         Schema::table('club_expenses', function (Blueprint $table): void {
             $table->dropUnique(['purchase_idempotency_key']);
             $table->dropColumn(['payment_origin', 'purchase_idempotency_key']);

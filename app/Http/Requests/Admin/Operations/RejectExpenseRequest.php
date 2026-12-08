@@ -15,6 +15,12 @@ class RejectExpenseRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        // The id travels in the URL; the UI never sends it in the body.
+        $this->merge(['expense' => $this->route('expense')]);
+    }
+
     public function rules(): array
     {
         return [

@@ -8,7 +8,7 @@ use App\Models\ExchangeRateAudit;
 use App\Models\RateOverrideAudit;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Rate-change and per-payment override audits. Admin and main_admin only.
@@ -19,7 +19,7 @@ final readonly class GetRateAuditsAction
 
     public function __invoke(): JsonResponse
     {
-        if (! Auth::user()?->isAdmin()) {
+        if (! Gate::allows('finance.view-rate-audits')) {
             return $this->forbidden('Only administrators can view rate audits.');
         }
 

@@ -64,16 +64,13 @@ class ClubExpenseEloquentRepository
     {
         return ClubExpense::query()
             ->where('expense_date', $date)
-            ->whereIn('status', [
-                ClubExpenseStatusEnum::PENDING->value,
-                ClubExpenseStatusEnum::APPROVED->value,
-            ])
+            // Approved only: the daily balance counts approved expenses, the breakdown must add up to it.
+            ->where('status', ClubExpenseStatusEnum::APPROVED->value)
             ->with(['category', 'paymentEntries'])
             ->get()
             ->groupBy('category_id')
             ->map(fn ($group) => [
                 'category_name' => $group->first()->category?->name,
-                'total_amount' => $group->flatMap->paymentEntries->sum('amount'),
                 'by_currency' => $group->flatMap->paymentEntries
                     ->groupBy('currency_id')
                     ->map(fn ($lines, $currencyId) => [

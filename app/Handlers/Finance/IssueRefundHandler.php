@@ -12,8 +12,11 @@ use App\Models\MerchandiseOrder;
 use App\Models\Refund;
 use App\Models\User;
 use App\Services\Finance\Payments\RefundPaymentService;
+use App\Support\Finance\IdempotentWrite;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
@@ -35,10 +38,27 @@ class IssueRefundHandler
      *   target_amount?: int|null,
      *   reason?: ?string,
      *   refunded_by: int,
-     *   rates_token?: ?string
+     *   rates_token?: ?string,
+     *   purchase_key?: ?string
      * } $data
      */
     public function handle(array $data): Refund
+    {
+        $key = $data['purchase_key'] ?? null;
+
+        return IdempotentWrite::run(
+            $key,
+            fn (): Refund => $this->process($data),
+            fn (): ?Refund => $this->refundPayments->findByKey($key),
+            fn (Refund $r): bool => (int) $r->refundable_id === (int) $data['refundable_id']
+                && $r->refundable_type === $data['refundable_type'] || Str::snake(class_basename((string) $r->refundable_type)) . 's' === $data['refundable_type'],
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function process(array $data): Refund
     {
         return DB::transaction(function () use ($data): Refund {
             $refundable = $this->resolveRefundable($data['refundable_type'], (int) $data['refundable_id']);
@@ -56,10 +76,21 @@ class IssueRefundHandler
                 lines: PaymentLineDTO::listFrom($data['lines'] ?? null),
                 reason: $data['reason'] ?? null,
                 ratesToken: $data['rates_token'] ?? null,
+                purchaseKey: $data['purchase_key'] ?? null,
                 legacyAmount: isset($data['amount']) ? (int) $data['amount'] : null,
             );
 
-            return $this->refundPayments->refund($refundable, $request, $actor, now(), $refundable instanceof Booking ? $refundable : null);
+            $refund = $this->refundPayments->refund($refundable, $request, $actor, now(), $refundable instanceof Booking ? $refundable : null);
+
+            Log::info('Refund issued', [
+                'refund_id' => $refund->id,
+                'refundable' => [$data['refundable_type'], $refundable->getKey()],
+                'actor_id' => $actor->id,
+                'amount' => $refund->amount,
+                'currency_id' => $refund->currency_id,
+            ]);
+
+            return $refund;
         });
     }
 

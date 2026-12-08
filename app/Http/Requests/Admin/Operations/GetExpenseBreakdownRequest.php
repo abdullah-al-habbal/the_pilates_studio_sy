@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Admin\Operations;
 
+use App\Support\Time\StudioTime;
 use Illuminate\Foundation\Http\FormRequest;
 
 final class GetExpenseBreakdownRequest extends FormRequest
@@ -22,6 +23,6 @@ final class GetExpenseBreakdownRequest extends FormRequest
 
     public function getDate(): string
     {
-        return $this->input('date', today()->toDateString());
+        return $this->input('date', StudioTime::now()->toDateString());
     }
 }

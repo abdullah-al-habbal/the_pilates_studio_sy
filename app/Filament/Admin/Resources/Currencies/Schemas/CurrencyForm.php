@@ -9,6 +9,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Facades\Gate;
 
 class CurrencyForm
 {
@@ -43,7 +44,7 @@ class CurrencyForm
                             ->minValue(0.0001)
                             ->step(0.0001)
                             ->live(onBlur: true)
-                            ->disabled(fn (): bool => ! (auth()->user()?->isAdmin() ?? false))
+                            ->disabled(fn (): bool => ! Gate::allows('finance.override-rates'))
                             ->helperText('Units of this currency per 1 base unit (max 4 decimals). Whole numbers keep every price payable in a single currency. Every change is audited.'),
                         Textarea::make('rate_change_reason')
                             ->label('Reason for the rate change')

@@ -8,7 +8,7 @@ use App\Enums\ClubExpenseStatusEnum;
 use App\Models\ClubExpense;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 
 final readonly class GetPendingExpensesAction
 {
@@ -16,7 +16,7 @@ final readonly class GetPendingExpensesAction
 
     public function __invoke(): JsonResponse
     {
-        if (! Auth::user()?->isMainAdmin()) {
+        if (! Gate::allows('finance.approve-expenses')) {
             return $this->forbidden('Only main admin can view pending approvals.');
         }
 

@@ -17,6 +17,8 @@ enum BookingStatusEnum: string implements HasColor, HasIcon, HasLabel
     case EXPIRED = 'expired';
     case CANCELLED = 'cancelled';
     case FROZEN = 'frozen';
+    /** Purchased through the mobile API, money not yet confirmed by staff. Holds no credits and no revenue. */
+    case PENDING_PAYMENT = 'pending_payment';
 
     public function getLabel(): ?string
     {
@@ -26,6 +28,7 @@ enum BookingStatusEnum: string implements HasColor, HasIcon, HasLabel
             self::EXPIRED => __('dashboard.resources.bookings.statuses.expired'),
             self::CANCELLED => __('dashboard.resources.bookings.statuses.cancelled'),
             self::FROZEN => __('dashboard.resources.bookings.statuses.frozen'),
+            self::PENDING_PAYMENT => __('dashboard.resources.bookings.statuses.pending_payment'),
         };
     }
 
@@ -37,6 +40,7 @@ enum BookingStatusEnum: string implements HasColor, HasIcon, HasLabel
             self::EXPIRED => 'danger',
             self::CANCELLED => 'gray',
             self::FROZEN => 'info',
+            self::PENDING_PAYMENT => 'warning',
         };
     }
 
@@ -47,6 +51,7 @@ enum BookingStatusEnum: string implements HasColor, HasIcon, HasLabel
             self::EXHAUSTED => 'heroicon-o-exclamation-triangle',
             self::EXPIRED => 'heroicon-o-x-circle',
             self::FROZEN => 'heroicon-o-lock-closed',
+            self::PENDING_PAYMENT => 'heroicon-o-clock',
             self::CANCELLED => 'heroicon-o-no-symbol',
         };
     }

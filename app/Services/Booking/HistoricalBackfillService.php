@@ -113,19 +113,18 @@ final readonly class HistoricalBackfillService
         // Back-dated purchase: recorded as a single ledger line at the rate the admin confirmed.
         $actor = $createdBy !== null ? User::find($createdBy) : null;
 
-        if ($actor !== null) {
-            $this->purchasePayments->recordUnvalidatedSingleLine(
-                $booking,
-                PaymentEntry::TYPE_BOOKING,
-                (int) $plan->package->prices()->where('currency_id', app(PricingService::class)->getBaseCurrencyId())->value('amount'),
-                (int) $plan->currencyId,
-                (int) $plan->paidAmount,
-                $actor,
-                $plan->purchasedAt,
-                rate: ExactMath::storedRate($plan->exchangeRateSnapshot),
-                overrideReason: $plan->exchangeRateWasOverridden ? 'Back-dated purchase: rate entered by the admin' : null,
-            );
-        }
+        // Always written, even without a known actor: a booking with money but no ledger line would vanish from reports.
+        $this->purchasePayments->recordUnvalidatedSingleLine(
+            $booking,
+            PaymentEntry::TYPE_BOOKING,
+            (int) $plan->package->prices()->where('currency_id', app(PricingService::class)->getBaseCurrencyId())->value('amount'),
+            (int) $plan->currencyId,
+            (int) $plan->paidAmount,
+            $actor,
+            $plan->purchasedAt,
+            rate: ExactMath::storedRate($plan->exchangeRateSnapshot),
+            overrideReason: $plan->exchangeRateWasOverridden ? 'Back-dated purchase: rate entered by the admin' : null,
+        );
 
         return $booking;
     }

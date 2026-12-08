@@ -8,6 +8,7 @@ use App\Models\Classes;
 use App\Models\ClassSession;
 use App\Models\Package;
 use App\Models\Testimonial;
+use App\Models\User;
 use App\Repositories\Eloquent\AppSetting\AppSettingEloquentRepository;
 use App\Repositories\Eloquent\Booking\BookingEloquentRepository;
 use App\Repositories\Eloquent\BookingSession\BookingSessionEloquentRepository;
@@ -39,6 +40,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
@@ -95,6 +97,19 @@ class ApplicationServiceProvider extends ServiceProvider
         $this->app->bind(LandingDataService::class);
     }
 
+    /**
+     * The single source of truth for who may do what with money. The rules are exactly the ones the
+     * actions used to check inline; every finance action, view and Filament page asks these gates.
+     */
+    private function configureFinancialAbilities(): void
+    {
+        Gate::define('finance.refund', fn (?User $user): bool => $user?->isMainAdmin() === true);
+        Gate::define('finance.approve-expenses', fn (?User $user): bool => $user?->isMainAdmin() === true);
+        Gate::define('finance.view-reports', fn (?User $user): bool => $user?->isMainAdmin() === true);
+        Gate::define('finance.override-rates', fn (?User $user): bool => $user?->isAdmin() === true);
+        Gate::define('finance.view-rate-audits', fn (?User $user): bool => $user?->isAdmin() === true);
+    }
+
     public function boot(): void
     {
         LanguageSwitch::configureUsing(function (LanguageSwitch $switch) {
@@ -106,6 +121,7 @@ class ApplicationServiceProvider extends ServiceProvider
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
+        $this->configureFinancialAbilities();
         $this->configureModelProtections();
         $this->configureDatabase();
         $this->configurePasswordDefaults();

@@ -10,6 +10,7 @@ use App\Http\Requests\Admin\Operations\RecordExpenseRequest;
 use App\Services\Log\LoggingService;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Validation\ValidationException;
 
 final readonly class RecordExpenseAction
 {
@@ -29,6 +30,8 @@ final readonly class RecordExpenseAction
                 data: $expense,
                 message: 'Expense recorded successfully.',
             );
+        } catch (ValidationException $e) {
+            return $this->validationError($e->errors());
         } catch (FinancialRuleException $e) {
             return $this->unprocessable($e->getMessage(), ['payments' => [$e->getMessage()], ...$e->context], $e->errorCode);
         } catch (\Throwable $e) {

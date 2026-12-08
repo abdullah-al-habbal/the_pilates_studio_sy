@@ -48,14 +48,27 @@ final class RefundPaymentService
         return [$refundable::class, $refundable->getTable()];
     }
 
+    public function findByKey(?string $key): ?Refund
+    {
+        return ($key === null || $key === '') ? null : Refund::query()->where('purchase_idempotency_key', $key)->first();
+    }
+
     public function context(Model $refundable): RefundContext
     {
         $type = self::typeOf($refundable);
-        $in = $this->ledger->entries($type, (int) $refundable->getKey(), PaymentDirectionEnum::IN);
+        // A freeze-resume chain is one purchase: the payment sits on the root booking, refunds on any link.
+        $payableIds = $refundable instanceof Booking ? $refundable->paymentChainIds() : [(int) $refundable->getKey()];
+
+        $in = PaymentEntry::query()
+            ->where('payable_type', $type)
+            ->whereIn('payable_id', $payableIds)
+            ->where('direction', PaymentDirectionEnum::IN->value)
+            ->orderBy('id')
+            ->get();
 
         $refundIds = Refund::query()
             ->whereIn('refundable_type', self::morphNames($refundable))
-            ->where('refundable_id', $refundable->getKey())
+            ->whereIn('refundable_id', $payableIds)
             ->pluck('id');
 
         $out = PaymentEntry::query()
@@ -168,8 +181,11 @@ final class RefundPaymentService
         CarbonInterface $at,
         ?Booking $booking = null,
     ): Refund {
+        if (($replayed = $this->findByKey($request->purchaseKey)) !== null) {
+            return $replayed;
+        }
+
         $context = $this->context($refundable);
-        $type = self::typeOf($refundable);
         $suggestion = $booking !== null ? $this->suggestion($booking, $context) : null;
 
         if ($context->isFree || ($context->entriesIn->isEmpty() && $refundable->getAttribute('payment_origin') === PaymentOriginEnum::FREE->value)) {

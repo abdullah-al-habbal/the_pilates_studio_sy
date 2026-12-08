@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use App\DTOs\Finance\PaymentLineDTO;
-
 namespace App\DTOs\Operations;
+
+use App\DTOs\Finance\PaymentLineDTO;
 
 final readonly class WalkInOrderDTO
 {

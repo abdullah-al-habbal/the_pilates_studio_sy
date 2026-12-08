@@ -31,6 +31,7 @@ class ProcessBookingRefundRequest extends FormRequest
             'lines.*.amount' => ['required_with:lines', 'integer', 'min:1'],
             'lines.*.rate' => ['nullable'],
             'lines.*.rate_reason' => ['nullable', 'string', 'max:500'],
+            'close_booking' => ['nullable', 'boolean'],
             'reason' => ['nullable', 'string', 'max:1000'],
             'rates_token' => ['nullable', 'string', 'size:64'],
         ];

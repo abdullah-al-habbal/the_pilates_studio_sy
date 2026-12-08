@@ -3,7 +3,7 @@
 namespace App\Filament\Admin\Resources\BookingSessions\Pages;
 
 use App\Filament\Admin\Resources\BookingSessions\BookingSessionResource;
-use Filament\Actions\CreateAction;
+use App\Filament\Admin\Support\BookingSessionActions;
 use Filament\Resources\Pages\ListRecords;
 
 class ListBookingSessions extends ListRecords
@@ -13,7 +13,7 @@ class ListBookingSessions extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make(),
+            BookingSessionActions::reserve(),
         ];
     }
 }

@@ -21,6 +21,7 @@ class BookingResource extends JsonResource
             'total_credits' => $this->total_credits,
             'remaining_credits' => $this->remaining_credits,
             'used_credits' => $this->used_credits,
+            'released_credits' => $this->released_credits,
             'credits_usage_percentage' => $this->credits_usage_percentage,
             'credits_progress_color' => $this->credits_progress_color,
             'expires_at' => $this->expires_at?->toISOString(),

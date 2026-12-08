@@ -10,7 +10,7 @@ use App\Services\Finance\Payments\ExchangeRateService;
 use App\Services\Finance\Payments\RefundPaymentService;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Everything the refund modal shows: sessions, value paid, remaining refundable value, the
@@ -27,7 +27,7 @@ final readonly class GetRefundPreviewAction
 
     public function __invoke(int $bookingId): JsonResponse
     {
-        if (! Auth::user()?->isMainAdmin()) {
+        if (! Gate::allows('finance.refund')) {
             return $this->forbidden('Only main admin can process refunds.');
         }
 

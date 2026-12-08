@@ -19,7 +19,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
-use InvalidArgumentException;
 
 /**
  * @property int $id
@@ -28,6 +27,7 @@ use InvalidArgumentException;
  * @property int|null $package_id
  * @property int $total_credits
  * @property int $remaining_credits
+ * @property int $released_credits Credits removed without being used (refund / carried by freeze-resume)
  * @property BookingStatusEnum $status
  * @property Carbon|null $expires_at
  * @property Carbon $purchased_at Business date — when the customer bought.
@@ -68,9 +68,12 @@ use InvalidArgumentException;
     'package_id',
     'total_credits',
     'remaining_credits',
+    'released_credits',
     'status',
     'expires_at',
     'purchased_at',
+    'payment_confirmed_at',
+    'payment_confirmed_by',
     'paid_amount',
     'currency_id',
     'source_type',
@@ -91,9 +94,11 @@ class Booking extends Model
         return [
             'total_credits' => 'integer',
             'remaining_credits' => 'integer',
+            'released_credits' => 'integer',
             'paid_amount' => 'integer',
             'expires_at' => 'datetime',
             'purchased_at' => 'datetime',
+            'payment_confirmed_at' => 'datetime',
             'frozen_at' => 'datetime',
             'unfrozen_at' => 'datetime',
             'status' => BookingStatusEnum::class,
@@ -136,36 +141,6 @@ class Booking extends Model
             });
     }
 
-    public function deductCredit(): void
-    {
-        if ($this->remaining_credits <= 0) {
-            throw new InvalidArgumentException(
-                'Cannot deduct credit: no credits remaining.',
-            );
-        }
-
-        $this->decrement('remaining_credits');
-
-        if ($this->remaining_credits <= 0) {
-            $this->update([
-                'status' => BookingStatusEnum::EXHAUSTED,
-            ]);
-        }
-    }
-
-    public function refundCredit(): void
-    {
-        if ($this->remaining_credits < $this->total_credits) {
-            $this->increment('remaining_credits');
-
-            if ($this->status === BookingStatusEnum::EXHAUSTED) {
-                $this->update([
-                    'status' => BookingStatusEnum::ACTIVE,
-                ]);
-            }
-        }
-    }
-
     public function isExpired(): bool
     {
         return $this->expires_at?->isPast() ?? false;
@@ -182,26 +157,10 @@ class Booking extends Model
         return $this->status === BookingStatusEnum::FROZEN;
     }
 
-    public function freeze(): void
-    {
-        $this->update([
-            'status' => BookingStatusEnum::FROZEN,
-            'frozen_at' => now(),
-        ]);
-    }
-
-    public function resume(): void
-    {
-        $this->update([
-            'status' => BookingStatusEnum::ACTIVE,
-            'unfrozen_at' => now(),
-        ]);
-    }
-
     protected function usedCredits(): Attribute
     {
         return Attribute::make(
-            get: fn (): int => $this->total_credits - $this->remaining_credits,
+            get: fn (): int => max(0, $this->total_credits - $this->remaining_credits - $this->released_credits),
         );
     }
 
@@ -331,6 +290,40 @@ class Booking extends Model
     public function resumeBookings(): HasMany
     {
         return $this->hasMany(Booking::class, 'parent_booking_id');
+    }
+
+    /**
+     * Ids of every booking in this booking's freeze chain (root first). The money of a freeze-resume
+     * chain lives in the ledger once, on the root booking; refunds may sit on any link. Anything that
+     * reads "what was paid / refunded for this package" must use all of them, never one row.
+     *
+     * @return list<int>
+     */
+    public function paymentChainIds(): array
+    {
+        $root = $this;
+        $seen = [$this->id => true];
+
+        while ($root->parent_booking_id !== null && ! isset($seen[$root->parent_booking_id])) {
+            $parent = static::withTrashed()->find($root->parent_booking_id);
+
+            if ($parent === null) {
+                break;
+            }
+
+            $root = $parent;
+            $seen[$root->id] = true;
+        }
+
+        $ids = [$root->id];
+        $cursor = $root->id;
+
+        while (($next = static::withTrashed()->where('parent_booking_id', $cursor)->value('id')) !== null && ! in_array($next, $ids, true)) {
+            $ids[] = (int) $next;
+            $cursor = (int) $next;
+        }
+
+        return $ids;
     }
 
     public function paymentEntries(): HasMany

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Admin\Operations;
 
+use App\Models\MerchandiseOrder;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -12,6 +13,20 @@ final class StoreWalkInOrderRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    /**
+     * A retried request (same key, same admin) already created its walk-in user: the uniqueness
+     * check would reject the retry for the very row it made. The handler replays the order.
+     */
+    private function isReplay(): bool
+    {
+        $key = $this->header('Idempotency-Key');
+
+        return filled($key) && MerchandiseOrder::query()
+            ->where('purchase_idempotency_key', $key)
+            ->where('created_by', $this->user()?->id)
+            ->exists();
     }
 
     public function rules(): array
@@ -31,13 +46,13 @@ final class StoreWalkInOrderRequest extends FormRequest
                 'required',
                 'string',
                 'max:20',
-                Rule::unique('users', 'phone_number')->whereNull('deleted_at'),
+                $this->isReplay() ? 'nullable' : Rule::unique('users', 'phone_number')->whereNull('deleted_at'),
             ],
             'email' => [
                 'nullable',
                 'email',
                 'max:255',
-                Rule::unique('users', 'email')->whereNull('deleted_at'),
+                $this->isReplay() ? 'nullable' : Rule::unique('users', 'email')->whereNull('deleted_at'),
             ],
         ];
     }

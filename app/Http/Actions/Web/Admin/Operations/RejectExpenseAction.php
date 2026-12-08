@@ -9,7 +9,9 @@ use App\Http\Requests\Admin\Operations\RejectExpenseRequest;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 final readonly class RejectExpenseAction
 {
@@ -21,7 +23,7 @@ final readonly class RejectExpenseAction
 
     public function __invoke(RejectExpenseRequest $request, int $expense): JsonResponse
     {
-        if (! Auth::user()?->isMainAdmin()) {
+        if (! Gate::allows('finance.approve-expenses')) {
             return $this->forbidden('Only main admin can reject expenses.');
         }
 
@@ -36,6 +38,8 @@ final readonly class RejectExpenseAction
                 data: ['id' => $expense->id, 'status' => $expense->status->value],
                 message: 'Expense rejected successfully.',
             );
+        } catch (ValidationException $e) {
+            return $this->validationError($e->errors(), 'Expense is not pending.');
         } catch (\Throwable $e) {
             Log::error('Operations - RejectExpense failed: ' . $e->getMessage(), ['exception' => $e]);
 

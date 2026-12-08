@@ -10,6 +10,8 @@ use App\Models\MerchandiseOrder;
 use App\Services\BookingSession\BookingSessionService;
 use App\Services\Merchandise\MerchandiseOrderService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 final readonly class StoreWalkInOrderHandler
 {
@@ -20,12 +22,26 @@ final readonly class StoreWalkInOrderHandler
 
     public function handle(WalkInOrderDTO $dto): MerchandiseOrder
     {
+        // A replay must not create a second walk-in user (or trip the unique phone) before the order
+        // service gets to recognise the key.
+        if ($dto->purchaseKey !== null && $dto->purchaseKey !== '') {
+            $existing = MerchandiseOrder::query()->where('purchase_idempotency_key', $dto->purchaseKey)->first();
+
+            if ($existing !== null) {
+                if ((int) $existing->created_by !== (int) $dto->createdBy || (int) $existing->merchandise_id !== (int) $dto->merchandiseId) {
+                    throw ValidationException::withMessages(['idempotency_key' => 'This idempotency key was already used for a different request.']);
+                }
+
+                return $existing;
+            }
+        }
+
         return DB::transaction(function () use ($dto): MerchandiseOrder {
             $user = $this->bookingSessionService->createWalkInUser([
                 'fullname' => $dto->fullname,
                 'phone_number' => $dto->phoneNumber,
                 'email' => $dto->email,
-                'password' => 'pilates',
+                'password' => Str::random(32),
             ]);
 
             return $this->orderService->placeOrder(new PlaceOrderDTO(

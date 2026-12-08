@@ -21,6 +21,7 @@ use Brick\Math\BigRational;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Server-side calculation behind the split-payment form: exact total, exact difference and the
@@ -113,7 +114,7 @@ final readonly class PreviewPaymentAction
      */
     private function refundTarget(array $data, array &$originalRates): BigRational
     {
-        if (! Auth::user()?->isMainAdmin()) {
+        if (! Gate::allows('finance.refund')) {
             throw new FinancialRuleException(FinancialRuleException::RATE_CHANGE_FORBIDDEN, 'Only main admin can process refunds.');
         }
 

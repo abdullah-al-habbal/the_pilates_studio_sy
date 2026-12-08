@@ -383,6 +383,31 @@ class BookingSessionService
         return $bookingSession->refresh();
     }
 
+    /**
+     * Deletes a reservation row and gives its credit back, so deleting from an admin table cannot
+     * silently burn a client's credit. Cancelled rows already restored theirs.
+     */
+    public function deleteReservation(BookingSession $bookingSession): void
+    {
+        DB::transaction(function () use ($bookingSession): void {
+            $booking = $this->bookingService->find($bookingSession->booking_id, true);
+            $row = BookingSession::query()->lockForUpdate()->find($bookingSession->id);
+
+            if ($row === null) {
+                return;
+            }
+
+            $holdsCredit = $row->isReserved();
+            $row->delete();
+
+            if ($holdsCredit) {
+                $this->bookingService->restoreCreditAfterCancellation($booking);
+            }
+
+            $this->logger->info('Booking session deleted', ['booking_session_id' => $row->id, 'credit_restored' => $holdsCredit]);
+        });
+    }
+
     private function notFound(int $bookingSessionId): ModelNotFoundException
     {
         return (new ModelNotFoundException)->setModel(BookingSession::class, [$bookingSessionId]);

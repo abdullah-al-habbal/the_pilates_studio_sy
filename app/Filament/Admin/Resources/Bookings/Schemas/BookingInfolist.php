@@ -95,7 +95,7 @@ class BookingInfolist
 
                                     TextEntry::make('used_credits')
                                         ->label(__('dashboard.resources.bookings.fields.credits_used'))
-                                        ->state(fn (Booking $record) => $record->total_credits - $record->remaining_credits)
+                                        ->state(fn (Booking $record) => $record->used_credits)
                                         ->numeric()
                                         ->weight(FontWeight::Bold)
                                         ->color('warning'),
