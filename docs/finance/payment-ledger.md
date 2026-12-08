@@ -8,10 +8,16 @@ One line per currency per payable (UNIQUE). Rows are never updated or deleted
 ## Rules
 - Rate = units of currency per 1 base unit; a line's value = amount / rate (exact `BigRational`, no float, no SQL division). Base rate is fixed at 1.
 - Purchase: lines must equal `price_base_amount` exactly (no rounding/tolerance/wallet). Mismatch -> `PAYMENT_TOTAL_MISMATCH` with the exact difference. Free purchases need no lines.
-- Refund: multi-currency, partial allowed, main_admin only. Suggestion (value paid x remaining / total credits) is informational. Default payout rate = original entry rate, else current; audited override. Any `rate_incomplete` entry -> `legacy_same_currency` mode (per-currency caps).
+- Refund: multi-currency, partial allowed (repeatable up to the remaining refundable value), main_admin only. A booking refund closes the booking (status `cancelled`, unused credits moved to `released_credits`) when the admin leaves "close booking" on (default) or when nothing refundable is left; with it off it is a money-only partial refund and the booking keeps status and credits. `refunds.closed_booking` records which. Suggestion (value paid x remaining / total credits) is informational. Default payout rate = original entry rate, else current; audited override. Any `rate_incomplete` entry -> `legacy_same_currency` mode (per-currency caps).
 - Expenses: lines are the expense; status controls totals.
 - Rates: `DECIMAL(20,8)` stored, input <= 4 decimals (`config/payments.php`). Changes audited in `exchange_rate_audits` (admin + main_admin). Overrides in `rate_override_audits`.
-- Stale rates rejected via `rates_token` (`PAYMENT_RATE_STALE`); retries via `Idempotency-Key`.
+- Stale rates rejected via `rates_token` (`PAYMENT_RATE_STALE`). `Idempotency-Key` is honoured by purchases, merchandise orders, expenses and refunds (replay returns the first row; a concurrent duplicate hitting the unique index is resolved by `App\Support\Finance\IdempotentWrite`).
+- Credits: `used_credits = total - remaining - released_credits`. `released_credits` = credits removed without being used (refund close, freeze-resume carry-over, admin cancel). Reserved-but-future sessions count as used (their credit is already deducted).
+- Authorization lives in five gates (`ApplicationServiceProvider::configureFinancialAbilities`): `finance.refund`, `finance.approve-expenses`, `finance.view-reports` (main_admin); `finance.override-rates`, `finance.view-rate-audits` (admin + main_admin). Endpoints enforce them; the refund buttons are hidden for non-main admins (`window.OperationsCanRefund`, a UI hint only). Pinned by `FinancialAuthorizationTest`.
+- Credits: `restoreCreditAfterCancellation` does nothing for a `cancelled` (closed) booking, so a late session cancellation can never resurrect refunded credit. Deleting a booking session from Filament goes through `BookingSessionService::deleteReservation` and gives the credit back. `php artisan bookings:reconcile-credits [--booking=ID]` is READ-ONLY: it lists live bookings where `remaining_credits != total - released - reserved sessions` (seeded, back-filled and expired bookings legitimately differ, so it never rewrites anything).
+- Reports: with "convert to base" on, a currency that has any rate-less ledger line is excluded from the base totals and a warning section names it (`CurrencySummaryData::baseConversionExcluded`).
+- Money is immutable after recording: Filament edit forms lock `paid_amount`; corrections are refunds or new purchases. The historical backfill always writes its ledger line.
+- `down()` of `2026_12_09_000200` refuses to run once non-legacy ledger rows exist (forward-only).
 
 ## Flag
 `PAYMENTS_SPLIT_ENABLED` (default false). Off: legacy single-currency flows still work and write one ledger line; explicit `payments` input is rejected.
@@ -78,3 +84,7 @@ Automated tests use the separate DB `pilates_studio_test_db` (`php artisan test`
 ## Deploy notes (do not do unprompted)
 Migrations run on deploy of `dev`/`production`; take a DB backup first, run `finance:verify-payments --legacy` after, leave the
 flag off until verified, then enable by hand in the server `.env`.
+
+## Mobile self-purchase caveat
+
+`POST /api/v1/bookings` creates a `pending_payment` booking: no credits, no ledger line, never revenue, and it does not block another purchase. The amount is always the server price. Staff confirm by recording the money (Assign Package for the same package confirms the pending row, stamping `payment_confirmed_at`) or cancel it; `bookings:cancel-stale-pending` (hourly, TTL `PENDING_PURCHASE_TTL_HOURS`, default 72) cancels old requests. Freeze/unfreeze: the ledger lives on the chain root (`Booking::paymentChainIds()`); a resumed booking copies the payment snapshots and carries no ledger lines of its own, so repeated cycles never duplicate money. Expenses are decided once (pending only). See `docs/ops/known-gaps.md`.

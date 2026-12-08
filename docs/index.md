@@ -6,5 +6,6 @@
 - Map: [repository](map/repository.md) · [domain](map/domain.md)
 - State: [current snapshot](STATE.md)
 - Finance: [payment ledger](finance/payment-ledger.md)
+- API: [mobile package purchase](api/mobile-bookings.md)
 - Ops: [commands](ops/commands.md) · [known gaps](ops/known-gaps.md) ·
   [Hostinger status](ops/hostinger.md)
