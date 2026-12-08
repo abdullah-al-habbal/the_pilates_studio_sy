@@ -6,8 +6,11 @@ namespace App\Repositories\Eloquent\Booking;
 
 use App\Enums\BookingStatusEnum;
 use App\Models\Booking;
+use App\Models\Package;
+use App\Models\PaymentEntry;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -18,13 +21,9 @@ class BookingEloquentRepository
         ?CarbonInterface $endDate = null,
         ?int $creatorId = null,
     ): Collection {
-        return Booking::query()
-            ->selectRaw('currency_id, SUM(paid_amount) as total, COUNT(*) as count')
-            ->whereNotNull('paid_amount')
-            ->when($creatorId, fn ($q) => $q->where('created_by', $creatorId))
-            ->when($startDate, fn ($q) => $q->where('purchased_at', '>=', $startDate))
-            ->when($endDate, fn ($q) => $q->where('purchased_at', '<=', $endDate))
-            ->groupBy('currency_id')
+        return $this->ledgerBookings($startDate, $endDate, $creatorId)
+            ->selectRaw('payment_entries.currency_id as currency_id, SUM(payment_entries.amount) as total, COUNT(*) as count')
+            ->groupBy('payment_entries.currency_id')
             ->get()
             ->map(fn ($item) => (object) [
                 'currency_id' => (int) $item->currency_id,
@@ -33,31 +32,36 @@ class BookingEloquentRepository
             ]);
     }
 
-    public function getRevenueWithExchangeSnapshot(
+    /**
+     * Revenue per currency AND applied rate, for exact base conversion (see LedgerBaseValueService).
+     *
+     * @return Collection<int, object{currency_id: int, rate: ?string, total: int}>
+     */
+    public function getRevenueByCurrencyAndRate(
         ?CarbonInterface $startDate = null,
         ?CarbonInterface $endDate = null,
         ?int $creatorId = null,
     ): Collection {
-        return Booking::query()
-            ->selectRaw('
-                currency_id,
-                SUM(paid_amount) as total,
-                COUNT(*) as count,
-                AVG(exchange_rate_snapshot) as avg_snapshot_rate
-            ')
-            ->whereNotNull('paid_amount')
-            ->whereNotNull('exchange_rate_snapshot')
-            ->when($creatorId, fn ($q) => $q->where('created_by', $creatorId))
-            ->when($startDate, fn ($q) => $q->where('purchased_at', '>=', $startDate))
-            ->when($endDate, fn ($q) => $q->where('purchased_at', '<=', $endDate))
-            ->groupBy('currency_id')
+        return $this->ledgerBookings($startDate, $endDate, $creatorId)
+            ->selectRaw('payment_entries.currency_id as currency_id, payment_entries.rate_applied as rate, SUM(payment_entries.amount) as total')
+            ->groupBy('payment_entries.currency_id', 'payment_entries.rate_applied')
             ->get()
-            ->map(fn ($item) => (object) [
-                'currency_id' => (int) $item->currency_id,
-                'total_revenue' => (int) $item->total,
-                'booking_count' => (int) $item->count,
-                'avg_exchange_rate_snapshot' => $item->avg_snapshot_rate ? (float) $item->avg_snapshot_rate : null,
-            ]);
+            ->map(fn ($row) => (object) ['currency_id' => (int) $row->currency_id, 'rate' => $row->rate, 'total' => (int) $row->total]);
+    }
+
+    /**
+     * Incoming ledger lines of live (not soft-deleted) bookings, filtered on the business date.
+     */
+    private function ledgerBookings(?CarbonInterface $startDate, ?CarbonInterface $endDate, ?int $creatorId): Builder
+    {
+        return PaymentEntry::query()
+            ->join('bookings as b', 'b.id', '=', 'payment_entries.payable_id')
+            ->where('payment_entries.payable_type', PaymentEntry::TYPE_BOOKING)
+            ->where('payment_entries.direction', 'in')
+            ->whereNull('b.deleted_at')
+            ->when($creatorId, fn ($q) => $q->where('b.created_by', $creatorId))
+            ->when($startDate, fn ($q) => $q->where('b.purchased_at', '>=', $startDate))
+            ->when($endDate, fn ($q) => $q->where('b.purchased_at', '<=', $endDate));
     }
 
     public function getTotalCount(?CarbonInterface $startDate = null, ?CarbonInterface $endDate = null, ?int $creatorId = null): int
@@ -98,16 +102,24 @@ class BookingEloquentRepository
 
     public function getRevenueByPackage(): Collection
     {
-        return Booking::with(['package' => fn ($q) => $q->withTrashed()])
-            ->selectRaw('package_id, currency_id, COUNT(*) as bookings_count, SUM(paid_amount) as total_revenue')
-            ->groupBy('package_id', 'currency_id')
+        return PaymentEntry::query()
+            ->join('bookings as b', 'b.id', '=', 'payment_entries.payable_id')
+            ->where('payment_entries.payable_type', PaymentEntry::TYPE_BOOKING)
+            ->where('payment_entries.direction', 'in')
+            ->whereNull('b.deleted_at')
+            ->selectRaw('b.package_id as package_id, payment_entries.currency_id as currency_id, COUNT(DISTINCT b.id) as bookings_count, SUM(payment_entries.amount) as total_revenue')
+            ->groupBy('b.package_id', 'payment_entries.currency_id')
             ->get()
-            ->map(fn ($item) => (object) [
-                'package_name' => $item->package?->getTranslation('name', app()->getLocale()) ?? 'Deleted Package',
-                'currency_id' => (int) $item->currency_id,
-                'revenue' => (int) ($item->total_revenue ?? 0),
-                'bookings_count' => (int) $item->bookings_count,
-            ]);
+            ->map(function ($item) {
+                $package = Package::withTrashed()->find($item->package_id);
+
+                return (object) [
+                    'package_name' => $package?->getTranslation('name', app()->getLocale()) ?? 'Deleted Package',
+                    'currency_id' => (int) $item->currency_id,
+                    'revenue' => (int) ($item->total_revenue ?? 0),
+                    'bookings_count' => (int) $item->bookings_count,
+                ];
+            });
     }
 
     public function find(int $id, bool $lockForUpdate = false, array $relations = []): ?Booking
@@ -228,10 +240,8 @@ class BookingEloquentRepository
         ?CarbonInterface $startDate = null,
         ?CarbonInterface $endDate = null,
     ): int {
-        return (int) Booking::query()
-            ->where('currency_id', $currencyId)
-            ->when($startDate, fn ($q) => $q->where('purchased_at', '>=', $startDate))
-            ->when($endDate, fn ($q) => $q->where('purchased_at', '<=', $endDate))
-            ->sum('paid_amount');
+        return (int) $this->ledgerBookings($startDate, $endDate, null)
+            ->where('payment_entries.currency_id', $currencyId)
+            ->sum('payment_entries.amount');
     }
 }

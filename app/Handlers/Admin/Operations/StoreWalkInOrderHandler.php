@@ -34,6 +34,9 @@ final readonly class StoreWalkInOrderHandler
                 quantity: $dto->quantity,
                 currencyId: $dto->currencyId,
                 createdBy: $dto->createdBy,
+                payments: $dto->payments,
+                ratesToken: $dto->ratesToken,
+                purchaseKey: $dto->purchaseKey,
             ));
         });
     }

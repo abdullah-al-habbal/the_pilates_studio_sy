@@ -1,4 +1,5 @@
 // /home/lenovo/work/projects/the_pilates_studio_sy/public/js/operations/modules/finance.js
+import { SplitPayment, loadPaymentConfig, paymentErrorMessage, RATE_STALE_CODE } from "./split-payment.js";
 let allCategories = [];
 
 function initCategoryDropdown() {
@@ -130,6 +131,32 @@ export function applyCurrencyFilter() {
     }
 }
 
+let expenseSplit = null;
+
+/** Multi-currency expense lines, only when the server runs in split mode. */
+async function initExpenseSplit() {
+    const holder = document.getElementById('expense-split');
+    if (!holder) return;
+
+    try {
+        const config = await loadPaymentConfig();
+        if (!config.split_enabled) return;
+
+        expenseSplit?.destroy();
+        expenseSplit = new SplitPayment(config, { purpose: 'expense', noTarget: true });
+        holder.classList.remove('hidden');
+        holder.innerHTML = expenseSplit.html();
+        document.getElementById('expense-legacy-amount')?.classList.add('hidden');
+        document.getElementById('expense-legacy-currency')?.classList.add('hidden');
+        // Hidden single-currency inputs must not block submit via native validation.
+        document.querySelector('#expense-form [name="amount"]')?.removeAttribute('required');
+        document.querySelector('#expense-form [name="currency_id"]')?.removeAttribute('required');
+        expenseSplit.mount();
+    } catch (e) {
+        console.warn('Payment config unavailable', e);
+    }
+}
+
 export function initFinanceTab() {
     const dateInput = document.getElementById('balance-date');
     if (!dateInput) return;
@@ -142,6 +169,7 @@ export function initFinanceTab() {
 
     renderBalance(dateInput.value);
     initCategoryDropdown();
+    initExpenseSplit();
     // render expense breakdown for the selected date
     renderExpenseBreakdown(dateInput.value);
 
@@ -153,10 +181,15 @@ export function initFinanceTab() {
         const currencyId = parseInt(formData.get('currency_id'), 10) || null;
         const amount = parseInt(formData.get('amount'), 10) || 0;
 
+        const split = expenseSplit;
+        if (split && !split.isValid()) {
+            OperationsUI.toast(window.__('operations_ui.split_payment.fix_before_submit'), 'error');
+            return;
+        }
+
         const payload = {
             category_name: formData.get('category_name'),
-            currency_id: currencyId,
-            amount: amount,
+            ...(split ? split.payload() : { currency_id: currencyId, amount: amount }),
             notes: formData.get('notes'),
             date: formData.get('date'),
         };
@@ -167,9 +200,10 @@ export function initFinanceTab() {
         }
 
         try {
-            await OperationsAPI.recordExpense(payload);
+            await OperationsAPI.recordExpense(payload, split ? { idempotencyKey: split.idempotencyKey } : null);
             OperationsUI.toast(window.__('operations_ui.finance.expense_recorded'), 'success');
             e.target.reset();
+            if (split) await initExpenseSplit(); // fresh lines + a new idempotency key for the next expense
             // re-enable category input and hide clear button if present
             const catInput = document.getElementById('category-input');
             if (catInput) {
@@ -181,7 +215,8 @@ export function initFinanceTab() {
             renderExpenseBreakdown(dateInput.value);
             if (window.updateGlobalStats) window.updateGlobalStats(dateInput.value);
         } catch (err) {
-            OperationsUI.toast(err.message, 'error');
+            if (split && err.code === RATE_STALE_CODE) await split.refreshRates().catch(() => {});
+            OperationsUI.toast(split ? paymentErrorMessage(err) : err.message, 'error');
         } finally {
             if (btn) {
                 btn.disabled = false;

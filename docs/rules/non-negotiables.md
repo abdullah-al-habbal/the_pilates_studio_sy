@@ -1,6 +1,6 @@
 # Non-negotiables
 
-- `declare(strict_types=1)` in every PHP file; PHP 8.4+, Laravel 12, Filament v5.
+- `declare(strict_types=1)` in every PHP file; PHP 8.4+, Laravel 13, Filament v5.
 - Run `./vendor/bin/pint` before committing (preset `laravel`, see `pint.json`).
 - Translatable models use Spatie Translatable (English/Arabic).
 - Money is stored as integers; display with the currency's `decimal_places` and code.

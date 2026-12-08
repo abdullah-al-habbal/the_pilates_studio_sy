@@ -16,3 +16,10 @@ Workflow: `.github/workflows/deploy.yml` (deploys to Hostinger over Git).
   `manifest.json`, then verifies every manifest file exists on the server, then prunes
   unreferenced assets. `public/build` stays tracked as a fallback (restored by `git reset`).
   Never rely on a server-side build.
+- Hosting status, cron/scheduler/queue plan and open tasks: [../ops/hostinger.md](../ops/hostinger.md).
+- Server `.env` files are untracked and never deployed or committed. Change them only by hand on the server,
+  back up first, then `php artisan config:clear && php artisan config:cache`. Secrets (mailbox password, `APP_KEY`,
+  DB passwords) are typed by the user, never by an agent, and never written to docs.
+- Server cron (scheduler, queue worker) is configured in hPanel, not by the workflow: see ops/hostinger.md.
+- Server `.env` must be `chmod 600`. Production must keep `APP_DEBUG=false`; otherwise the OTP is returned in API
+  responses and logged. Verify the *effective* value from the cached config, not just `.env`.

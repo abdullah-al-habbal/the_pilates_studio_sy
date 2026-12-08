@@ -1,10 +1,20 @@
 // public\js\operations\modules\clients.js
 import { renderShimmerRows } from "./tabs.js";
+import { openRefundModal } from "./refund-modal.js";
 import {
     showPackageAssignment,
     handleFreeze,
     handleUnfreeze,
 } from "./packages.js";
+
+// Ledger lines of a purchase ("50 USD + 600,000 SYP"); falls back to the legacy single amount.
+function renderPaymentLines(lines, fallback) {
+    if (!Array.isArray(lines) || lines.length === 0) return fallback();
+
+    return lines
+        .map((l) => `<span class="block tabular-nums">${escapeHtml(OperationsUI.formatCurrencyBlock(l.amount, l.decimal_places, l.currency_code))}</span>`)
+        .join("");
+}
 
 let clientSearchTimeout = null;
 let activeClientFilter = "";
@@ -331,16 +341,11 @@ export async function showClientDetails(userId) {
                                                 </button>`}
                                             </div>`
                                               : (() => {
-                                                    const paidAmount =
-                                                        currentPackage
-                                                            .paid_amount ??
-                                                        null;
-                                                    const currencyId =
-                                                        currentPackage
-                                                            .currency_id ??
-                                                        null;
+                                                    // Split payments leave paid_amount null, so "refundable" comes from the
+                                                    // ledger (has_recorded_payment) or a free purchase.
                                                     const refundBtnDisabled =
-                                                        paidAmount === null;
+                                                        !currentPackage.has_recorded_payment &&
+                                                        currentPackage.payment_origin !== "free";
                                                     const refundTitle =
                                                         refundBtnDisabled
                                                             ? 'title="Payment amount not recorded — refund unavailable"'
@@ -349,15 +354,8 @@ export async function showClientDetails(userId) {
                                                         refundBtnDisabled
                                                             ? "opacity-50 cursor-not-allowed"
                                                             : "hover:bg-rose-200";
-
-                                                    const paidAmountJs =
-                                                        paidAmount !== null
-                                                            ? paidAmount
-                                                            : "null";
-                                                    const currencyIdJs =
-                                                        currencyId !== null
-                                                            ? currencyId
-                                                            : "null";
+                                                    const paidAmountJs = currentPackage.paid_amount ?? "null";
+                                                    const currencyIdJs = currentPackage.currency_id ?? "null";
 
                                                     return `
                                                 <div class="flex flex-1 gap-2">
@@ -441,8 +439,11 @@ export async function showClientDetails(userId) {
                                         <tr>
                                             <td class="px-4 py-3">${escapeHtml(o.item_name ?? "—")}</td>
                                             <td class="px-4 py-3 text-slate-500">${o.quantity} ${window.__('operations_ui.clients.unit_singular')}</td>
-                                            <td class="px-4 py-3 font-bold">${OperationsUI.formatCurrency(o.total_price ?? 0, o.currency_id)}</td>
-                                            <td class="px-4 py-3 text-right text-xs text-slate-400">${o.ordered_at ?? ""}</td>
+                                            <td class="px-4 py-3 font-bold">${renderPaymentLines(o.payments, () => OperationsUI.formatCurrency(o.total_price ?? 0, o.currency_id))}</td>
+                                            <td class="px-4 py-3 text-right text-xs text-slate-400">${o.ordered_at ?? ""}
+                                                ${o.id ? `<button onclick="window.showMerchandiseRefund(${o.id}, ${user.id})"
+                                                    class="block ml-auto mt-1 text-rose-600 font-bold hover:underline">${window.__('operations_ui.clients.refund_button')}</button>` : ""}
+                                            </td>
                                         </tr>`,
                                         )
                                         .join("")}
@@ -474,110 +475,32 @@ export async function showClientDetails(userId) {
     }
 }
 
-export function showRefundModal(bookingId, maxAmount, currencyId, userId) {
-    if (maxAmount === null || maxAmount === undefined || maxAmount <= 0) {
-        OperationsUI.toast(
-            window.__('operations_ui.clients.refund_unavailable'),
-            "error",
-        );
-        return;
-    }
-
-    const currency = window.OperationsCurrencies?.find(
-        (c) => c.id == currencyId,
-    );
-    if (!currency) {
-        OperationsUI.toast(window.__('operations_ui.clients.currency_not_found'), "error");
-        return;
-    }
-    const code = currency.code;
-    const decimals = currency.decimal_places;
-    const amountStr = OperationsUI.formatCurrencyBlock(
-        maxAmount,
-        decimals,
-        code,
-    );
-
-    const content = `
-        <div class="space-y-4">
-            <p class="text-sm text-slate-600">
-                ${window.__('operations_ui.clients.original_payment_was')} <strong>${amountStr}</strong>.
-                ${window.__('operations_ui.clients.partial_refund_hint')}
-            </p>
-            <div class="space-y-1">
-                <label class="text-xs font-bold text-slate-500 uppercase">${window.__('operations_ui.clients.refund_amount_label')}</label>
-                <input
-                    type="number"
-                    id="refund-amount"
-                    placeholder="${window.__('operations_ui.clients.full_refund_hint')} (${amountStr})"
-                    min="1"
-                    step="1"
-                    max="${maxAmount}"
-                    class="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 rounded-xl border-transparent focus:ring-2 focus:ring-primary-500 outline-none"
-                >
-                <p class="text-xs text-slate-400">
-                    ${window.__('operations_ui.clients.minimum_label')} 1 &bull; ${window.__('operations_ui.clients.maximum_label')} ${amountStr}
-                </p>
-            </div>
-            <div class="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 px-4 py-3 text-xs text-amber-700 dark:text-amber-300">
-                ⚠ ${window.__('operations_ui.clients.confirm_cancel_hint')}
-            </div>
-            <button
-                onclick="window.submitRefund(${bookingId}, ${userId}, ${maxAmount})"
-                class="w-full bg-rose-600 text-white py-3 rounded-xl font-bold text-sm hover:bg-rose-700 transition-colors btn-single-action">
-                ${window.__('operations_ui.clients.confirm_refund_button')}
-            </button>
-        </div>`;
-    OperationsUI.openModal(window.__('operations_ui.clients.refund_modal_title'), content);
+export function showRefundModal(bookingId, _maxAmount, _currencyId, userId) {
+    return openRefundModal({
+        kind: "booking",
+        id: bookingId,
+        userId,
+        onDone: () => {
+            showClientDetails(userId);
+            renderClients(currentClientSearch, currentClientPage);
+        },
+    });
 }
 
-export async function submitRefund(bookingId, userId, maxAmount) {
-    const input = document.getElementById("refund-amount");
-    const rawVal = input?.value?.trim();
-
-    if (rawVal !== "" && rawVal !== null && rawVal !== undefined) {
-        if (!/^[0-9]+$/.test(rawVal)) {
-            OperationsUI.toast( 
-                window.__('operations_ui.clients.refund_not_whole_number'),
-                "error",
-            );
-            return;
-        }
-
-        const parsed = parseInt(rawVal, 10);
-        if (parsed < 1) {
-            OperationsUI.toast(
-                window.__('operations_ui.clients.refund_not_positive'),
-                "error",
-            );
-            return;
-        }
-        if (parsed > maxAmount) {
-            OperationsUI.toast(
-                `${window.__('operations_ui.clients.refund_exceeds_paid')} (${maxAmount}).`,
-                "error",
-            );
-            return;
-        }
-    }
-
-    const amount = rawVal !== "" ? parseInt(rawVal, 10) : undefined;
-    try {
-        await OperationsAPI.refundBooking(bookingId, amount);
-        OperationsUI.toast(
-            window.__('operations_ui.clients.refund_success'),
-            "success",
-        );
-        OperationsUI.closeModal();
-        showClientDetails(userId);
-        renderClients(currentClientSearch, currentClientPage);
-    } catch (e) {
-        OperationsUI.toast(e.message, "error");
-    }
+export function showMerchandiseRefund(orderId, userId) {
+    return openRefundModal({
+        kind: "merchandise",
+        id: orderId,
+        userId,
+        onDone: () => {
+            showClientDetails(userId);
+            if (typeof window.updateGlobalStats === "function") window.updateGlobalStats();
+        },
+    });
 }
 
 window.applyClientFilter = applyClientFilter;
 window.renderClients = renderClients;
 window.showClientDetails = showClientDetails;
 window.showRefundModal = showRefundModal;
-window.submitRefund = submitRefund;
+window.showMerchandiseRefund = showMerchandiseRefund;

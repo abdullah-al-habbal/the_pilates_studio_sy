@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Resources\Admin\Operations;
 
 use App\Enums\BookingStatusEnum;
+use App\Models\PaymentEntry;
+use App\Support\Finance\PaymentEntryPresenter;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -22,6 +24,7 @@ class ClientBookingHistoryResource extends JsonResource
             'expires_at' => $this->resource->expires_at?->toDateString(),
             'sessions_count' => (int) ($this->resource->booking_sessions_count ?? 0),
             'can_edit' => ! in_array($this->resource->status, [BookingStatusEnum::CANCELLED, BookingStatusEnum::FROZEN], true),
+            'payments' => PaymentEntryPresenter::incomingFor($this->resource, PaymentEntry::TYPE_BOOKING),
             'created_at' => $this->resource->created_at->toDateString(),
         ];
     }

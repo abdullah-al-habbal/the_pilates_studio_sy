@@ -1,5 +1,9 @@
 // filePath: /home/lenovo/work/projects/the_pilates_studio_sy/public/js/operations/modules/store.js
 import { updateGlobalStats } from "./tabs.js";
+import { SplitPayment, loadPaymentConfig, paymentErrorMessage, RATE_STALE_CODE } from "./split-payment.js";
+
+// Active quick-sale split-payment editor (null while the server runs single-currency mode).
+let saleSplit = null;
 
 const saleClientPicker = {
     users: [],
@@ -122,6 +126,25 @@ export async function showQuickSale(itemId) {
         return;
     }
 
+    saleSplit?.destroy();
+    saleSplit = null;
+    try {
+        const config = await loadPaymentConfig();
+        if (config.split_enabled) {
+            saleSplit = new SplitPayment(config, {
+                purpose: "merchandise",
+                params: () => ({
+                    merchandise_id: Number(document.getElementById("sale-merchandise-id")?.value),
+                    quantity: Math.max(1, parseInt(document.getElementById("sale-quantity")?.value || "1", 10) || 1),
+                }),
+                targetName: window.__("operations_ui.split_payment.total"),
+                onChange: () => updateSaleSubmit(),
+            });
+        }
+    } catch (e) {
+        console.warn("Payment config unavailable", e);
+    }
+
     const existingTab = () => `
         <div id="existing-customer-form" class="space-y-4">
             <div class="space-y-2">
@@ -188,8 +211,8 @@ export async function showQuickSale(itemId) {
             ${walkInTab()}
 
             <!-- Quantity & Currency -->
-            <div class="grid grid-cols-2 gap-4">
-                <div class="space-y-2">
+            <div class="grid ${saleSplit ? "grid-cols-1" : "grid-cols-2"} gap-4">
+                <div class="space-y-2 ${saleSplit ? "hidden" : ""}">
                     <label class="text-sm font-bold text-slate-600 dark:text-slate-400">${window.__('operations_ui.store.currency_label')}</label>
                     <select id="sale-currency-id" class="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 rounded-xl border-transparent focus:ring-2 focus:ring-primary-500 outline-none">
                         ${(window.OperationsCurrencies || [])
@@ -208,8 +231,9 @@ export async function showQuickSale(itemId) {
             </div>
 
             <div id="sale-preview-container">
-                ${renderSalePreview(item, currentQuantity, currentCurrencyId)}
+                ${saleSplit ? saleSplit.html() : renderSalePreview(item, currentQuantity, currentCurrencyId)}
             </div>
+            <p id="sale-split-error" class="hidden text-sm font-medium text-rose-600 rounded-xl bg-rose-50 dark:bg-rose-900/20 px-4 py-3"></p>
 
             <button id="sale-submit-btn" onclick="window.submitQuickSale()"
                 class="w-full bg-primary-600 text-white py-4 rounded-xl font-bold text-lg hover:shadow-lg hover:scale-[1.01] transition-all btn-single-action">
@@ -228,6 +252,11 @@ export async function showQuickSale(itemId) {
             currencySelect?.value || defaultCurrencyId,
             10,
         );
+        if (saleSplit) {
+            saleSplit.schedulePreview();
+
+            return;
+        }
         const previewContainer = document.getElementById(
             "sale-preview-container",
         );
@@ -243,9 +272,26 @@ export async function showQuickSale(itemId) {
     quantityInput?.addEventListener("input", refreshPreview);
     currencySelect?.addEventListener("change", refreshPreview);
 
-    refreshPreview();
+    if (saleSplit) {
+        saleSplit.mount();
+        updateSaleSubmit();
+    } else {
+        refreshPreview();
+    }
 
     _initSalePicker();
+}
+
+function updateSaleSubmit() {
+    const btn = document.getElementById("sale-submit-btn");
+    if (btn && saleSplit) btn.disabled = !saleSplit.isValid();
+}
+
+function showSaleSplitError(message) {
+    const el = document.getElementById("sale-split-error");
+    if (!el) return;
+    el.textContent = message ?? "";
+    el.classList.toggle("hidden", !message);
 }
 
 function _initSalePicker() {
@@ -481,16 +527,24 @@ export async function submitQuickSale() {
     const merchandiseId = document.getElementById("sale-merchandise-id").value;
     const quantityInput = document.getElementById("sale-quantity");
     const quantity = parseInt(quantityInput?.value || "0", 10);
-    const currencyId = document.getElementById("sale-currency-id").value;
+    const currencyId = document.getElementById("sale-currency-id")?.value;
+    const split = saleSplit;
     const isWalkIn = !document
         .getElementById("walkin-customer-form")
         .classList.contains("hidden");
 
     try {
-        if (!currencyId) {
+        if (!split && !currencyId) {
             OperationsUI.toast(window.__('operations_ui.store.select_currency'), "warning");
             return;
         }
+
+        if (split && !split.isValid()) {
+            showSaleSplitError(window.__("operations_ui.split_payment.fix_before_submit"));
+            return;
+        }
+        showSaleSplitError("");
+        const payment = split ? { ...split.payload(), idempotencyKey: split.idempotencyKey } : null;
 
         if (!Number.isInteger(quantity) || quantity < 1) {
             OperationsUI.toast(
@@ -523,6 +577,7 @@ export async function submitQuickSale() {
                 fullname,
                 phone,
                 email,
+                payment,
             );
         } else {
             const customerId = document.getElementById(
@@ -537,16 +592,25 @@ export async function submitQuickSale() {
                 merchandiseId,
                 quantity,
                 currencyId,
+                null,
+                payment,
             );
         }
 
+        split?.destroy();
+        saleSplit = null;
         OperationsUI.toast(window.__('operations_ui.store.sale_success'), "success");
         OperationsUI.closeModal();
         renderStore();
         updateGlobalStats();
     } catch (err) {
         console.error("Quick sale failed:", err);
-        OperationsUI.toast(err.message, "error");
+        if (saleSplit && err.code === RATE_STALE_CODE) {
+            await saleSplit.refreshRates().catch(() => {});
+        }
+        const message = saleSplit ? paymentErrorMessage(err) : err.message;
+        showSaleSplitError(saleSplit ? message : "");
+        OperationsUI.toast(message, "error");
     } finally {
         if (btn) {
             btn.disabled = false;

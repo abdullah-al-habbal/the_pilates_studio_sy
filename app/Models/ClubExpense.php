@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'category_id',
@@ -62,5 +63,10 @@ class ClubExpense extends Model
     public function rejectedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'rejected_by');
+    }
+
+    public function paymentEntries(): HasMany
+    {
+        return $this->hasMany(PaymentEntry::class, 'payable_id')->where('payable_type', PaymentEntry::TYPE_CLUB_EXPENSE);
     }
 }

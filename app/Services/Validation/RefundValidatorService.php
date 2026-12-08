@@ -10,6 +10,27 @@ use Illuminate\Validation\ValidationException;
 
 final readonly class RefundValidatorService
 {
+    /**
+     * Domain eligibility shared by every refund: active, not expired, credits left.
+     * Money constraints (remaining refundable value, exact payout) are enforced by RefundPaymentService.
+     */
+    public function assertBookingEligible(Booking $booking): void
+    {
+        if ($booking->status !== BookingStatusEnum::ACTIVE) {
+            throw ValidationException::withMessages(['booking' => 'Cannot refund a booking that is not active.']);
+        }
+
+        if ($booking->expires_at && $booking->expires_at->isPast()) {
+            throw ValidationException::withMessages(['booking' => 'Cannot refund an expired booking.']);
+        }
+
+        if ($booking->remaining_credits <= 0) {
+            throw ValidationException::withMessages([
+                'booking' => 'Cannot refund a booking that has no remaining credits. Please assign a new package instead.',
+            ]);
+        }
+    }
+
     public function assertRefundEligible(Booking $booking, ?int $requestedAmount): void
     {
         if ($booking->status !== BookingStatusEnum::ACTIVE) {

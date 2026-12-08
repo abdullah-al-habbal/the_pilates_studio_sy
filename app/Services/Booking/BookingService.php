@@ -94,7 +94,7 @@ class BookingService
             // alone would not have stopped that, since it gives atomicity, not mutual exclusion.
             $this->assertNoActiveBooking($command->user, lock: true);
 
-            return $this->repository->create([
+            $booking = $this->repository->create([
                 'user_id' => $command->user->id,
                 'created_by' => $command->createdBy,
                 'package_id' => $command->package->id,
@@ -107,6 +107,13 @@ class BookingService
                 'paid_amount' => $command->paidAmount,
                 'exchange_rate_snapshot' => $command->exchangeRateSnapshot,
             ]);
+
+            // Payment recording runs inside this transaction: a rejected payment rolls the booking back.
+            if ($command->afterCreate !== null) {
+                ($command->afterCreate)($booking);
+            }
+
+            return $booking;
         });
     }
 

@@ -3,13 +3,34 @@
 namespace Database\Factories;
 
 use App\Enums\BookingStatusEnum;
+use App\Enums\Finance\PaymentDirectionEnum;
+use App\Models\Booking;
 use App\Models\Currency;
 use App\Models\Package;
+use App\Models\PaymentEntry;
 use App\Models\User;
+use Database\Factories\Concerns\MirrorsToLedger;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 class BookingFactory extends Factory
 {
+    use MirrorsToLedger;
+
+    public function configure(): static
+    {
+        return $this->afterCreating(function (Booking $booking): void {
+            static::mirrorToLedger(
+                PaymentEntry::TYPE_BOOKING,
+                PaymentDirectionEnum::IN,
+                $booking->id,
+                $booking->paid_amount,
+                $booking->currency_id,
+                $booking->purchased_at,
+                $booking->created_by,
+            );
+        });
+    }
+
     public function definition(): array
     {
         $package = Package::inRandomOrder()->first() ?? Package::factory()->create();

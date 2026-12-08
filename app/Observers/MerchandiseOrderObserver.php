@@ -26,7 +26,8 @@ final class MerchandiseOrderObserver
 
         $order->merchandise_name_snapshot = $merchandise->getTranslations('name');
 
-        $price = $merchandise->getPriceForCurrency($order->currency_id)
+        // Multi-currency orders carry no single currency: the unit price snapshot is the base price.
+        $price = ($order->currency_id !== null ? $merchandise->getPriceForCurrency($order->currency_id) : null)
             ?? $merchandise->getBasePrice();
 
         $order->merchandise_unit_price_snapshot = $price;

@@ -1,6 +1,7 @@
 // public\js\operations\modules\packages.js
 import { renderClients, showClientDetails } from "./clients.js";
 import { localDateValue } from "./pickers.js";
+import { SplitPayment, loadPaymentConfig, paymentErrorMessage, RATE_STALE_CODE } from "./split-payment.js";
 
 const bf = (key) => window.__(`operations_ui.historical_backfill.${key}`);
 
@@ -29,6 +30,7 @@ const backfill = {
     options: null,
     known: new Map(),
     requestToken: 0,
+    split: null,
 };
 
 function resetBackfill(userId) {
@@ -53,6 +55,7 @@ function resetBackfill(userId) {
         filters: { date: "", instructorId: "", categoryId: "" },
         known: new Map(),
         requestToken: 0,
+        split: null,
     });
 }
 
@@ -683,6 +686,8 @@ function renderConfirmStep() {
 
         ${backfill.active ? renderHistoricalFields() : ""}
 
+        ${!backfill.active && backfill.split ? `<div class="mb-5">${backfill.split.html()}</div>` : ""}
+
         <div id="bf-step1-error" class="hidden mb-4 rounded-xl bg-rose-50 dark:bg-rose-900/20 border border-rose-200 px-4 py-3 text-sm text-rose-700 dark:text-rose-300"></div>
 
         <div class="flex justify-between pt-2">
@@ -695,6 +700,8 @@ function renderConfirmStep() {
                 ${backfill.active ? bf("next_button") : window.__('operations_ui.packages.assign_button')}
             </button>
         </div>`);
+
+    if (!backfill.active && backfill.split) backfill.split.mount();
 }
 
 function filterSelect(id, label, items, selected, handler) {
@@ -887,10 +894,32 @@ window.backfillFilterCategory = (value) => window.backfillFilterChanged("categor
 
 // ------------------------------------------------------- historical: handlers
 
-window.confirmPackageAssignment = (packageId) => {
+window.confirmPackageAssignment = async (packageId) => {
     backfill.package = backfill.packages.find((p) => Number(p.id) === Number(packageId)) ?? null;
 
     if (! backfill.package) return;
+
+    // Split payments are server-flagged: ask once per assignment so the form always matches the
+    // server's current mode and carries a fresh rates token.
+    backfill.split?.destroy();
+    backfill.split = null;
+    try {
+        const config = await loadPaymentConfig();
+        if (config.split_enabled) {
+            const base = (config.currencies || []).find((c) => c.is_base);
+            const price = Number(backfill.package.base_price || 0);
+            backfill.split = new SplitPayment(config, {
+                purpose: "package",
+                params: () => ({ package_id: backfill.package.id }),
+                targetLabel: `${window.__("operations_ui.split_payment.price")}: ${price} ${base?.code ?? ""}`,
+                targetName: window.__("operations_ui.split_payment.price"),
+                allowEmpty: price === 0,
+            });
+        }
+    } catch (e) {
+        // Rates unavailable: fall back to the single-currency form rather than blocking the sale.
+        console.warn("Payment config unavailable", e);
+    }
 
     // Read the currency NOW. The per-card select lives in the grid, and openModal replaces
     // innerHTML wholesale — by the time Approve is pressed that element no longer exists.
@@ -984,19 +1013,46 @@ async function submitLiveAssignment() {
         button.innerHTML = `<span class="btn-spinner"></span>${bf("submitting")}`;
     }
 
+    const split = backfill.split;
+    const showError = (message) => {
+        const box = document.getElementById("bf-step1-error");
+        if (box) {
+            box.textContent = message;
+            box.classList.remove("hidden");
+        } else {
+            OperationsUI.toast(message, "error");
+        }
+    };
+
+    if (split && !split.isValid()) {
+        showError(window.__("operations_ui.split_payment.fix_before_submit"));
+        if (button) {
+            button.disabled = false;
+            button.textContent = window.__('operations_ui.packages.assign_button');
+        }
+
+        return;
+    }
+
     try {
-        await OperationsAPI.assignPackage(backfill.userId, backfill.package.id, backfill.currencyId);
+        await OperationsAPI.assignPackage(
+            backfill.userId,
+            backfill.package.id,
+            backfill.currencyId,
+            null,
+            split ? { ...split.payload(), idempotencyKey: split.idempotencyKey } : null,
+        );
+        split?.destroy();
+        backfill.split = null;
         OperationsUI.toast(window.__('operations_ui.packages.assign_success'), "success");
         OperationsUI.closeModal();
         showClientDetails(backfill.userId);
     } catch (e) {
-        const box = document.getElementById("bf-step1-error");
-        if (box) {
-            box.textContent = e.message;
-            box.classList.remove("hidden");
-        } else {
-            OperationsUI.toast(e.message, "error");
+        if (split && e.code === RATE_STALE_CODE) {
+            // Rates moved while the form was open: refresh, keep the lines, ask for a re-check.
+            await split.refreshRates().catch(() => {});
         }
+        showError(paymentErrorMessage(e));
     } finally {
         if (button) {
             button.disabled = false;

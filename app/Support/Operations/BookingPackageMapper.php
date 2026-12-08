@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Support\Operations;
 
 use App\Models\Booking;
+use App\Models\PaymentEntry;
+use App\Support\Finance\PaymentEntryPresenter;
 
 final class BookingPackageMapper
 {
@@ -27,6 +29,11 @@ final class BookingPackageMapper
                 : null,
             'paid_amount' => $booking->paid_amount,
             'currency_id' => $booking->currency_id,
+            'payments' => $payments = PaymentEntryPresenter::incomingFor($booking, PaymentEntry::TYPE_BOOKING),
+            'price_base_amount' => $booking->price_base_amount,
+            'payment_origin' => $booking->payment_origin,
+            // Refundable when the ledger holds money for it (split payments leave paid_amount null).
+            'has_recorded_payment' => $payments !== [] || $booking->paid_amount !== null,
         ];
     }
 }

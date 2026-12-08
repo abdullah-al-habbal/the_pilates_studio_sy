@@ -1,6 +1,6 @@
 // public/js/operations/api.js
 const OperationsAPI = {
-    async request(url, method = "GET", body = null, timeoutMs = 10_000) {
+    async request(url, method = "GET", body = null, timeoutMs = 10_000, extraHeaders = {}) {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -9,6 +9,7 @@ const OperationsAPI = {
             Accept: "application/json",
             "X-CSRF-TOKEN": document.querySelector('meta[name="csrf-token"]')
                 .content,
+            ...extraHeaders,
         };
 
         const config = { method, headers, signal: controller.signal };
@@ -27,6 +28,9 @@ const OperationsAPI = {
                 // across, callers can only ever show one flattened sentence and cannot attach a
                 // message to the input that caused it.
                 error.errors = data.errors ?? null;
+                // Stable machine code from the financial rules (PAYMENT_RATE_STALE, PAYMENT_TOTAL_MISMATCH, ...).
+                error.code = data.code ?? null;
+                error.data = data;
                 error.status = response.status;
                 throw error;
             }
@@ -71,16 +75,42 @@ const OperationsAPI = {
         return this.request("/admin/operations/packages");
     },
 
-    assignPackage(userId, packageId, currencyId, backfill = null) {
+    getPaymentRates() {
+        return this.request("/admin/operations/finance/rates");
+    },
+
+    previewPayment(body) {
+        return this.request("/admin/operations/finance/payments/preview", "POST", body);
+    },
+
+    getRateAudits() {
+        return this.request("/admin/operations/finance/rate-audits");
+    },
+
+    getRefundPreview(bookingId) {
+        return this.request(`/admin/operations/bookings/${bookingId}/refund-preview`);
+    },
+
+    getMerchandiseRefundPreview(orderId) {
+        return this.request(`/admin/operations/store/orders/${orderId}/refund-preview`);
+    },
+
+    // `payment` = { payments, rates_token, idempotencyKey } from SplitPayment (split mode only).
+    assignPackage(userId, packageId, currencyId, backfill = null, payment = null) {
+        const split = payment && payment.payments;
+
         return this.request(
             `/admin/operations/packages/${packageId}/assign`,
             "POST",
             {
                 user_id: userId,
-                currency_id: parseInt(currencyId, 10),
+                ...(split ? {} : { currency_id: parseInt(currencyId, 10) }),
+                ...(split ? { payments: payment.payments, rates_token: payment.rates_token } : {}),
                 // Only a historical entry sends these; their absence is what marks a live sale.
                 ...(backfill ?? {}),
             },
+            10_000,
+            payment?.idempotencyKey ? { "Idempotency-Key": payment.idempotencyKey } : {},
         );
     },
 
@@ -88,14 +118,18 @@ const OperationsAPI = {
         return this.request("/admin/operations/store/items");
     },
 
-    placeOrder(customerId, merchandiseId, quantity, currencyId, orderedAt = null) {
+    placeOrder(customerId, merchandiseId, quantity, currencyId, orderedAt = null, payment = null) {
+        const split = payment && payment.payments;
+
         return this.request("/admin/operations/store/orders", "POST", {
             customer_id: customerId,
             merchandise_id: merchandiseId,
             quantity: parseInt(quantity, 10),
-            currency_id: parseInt(currencyId, 10),
+            ...(split
+                ? { payments: payment.payments, rates_token: payment.rates_token }
+                : { currency_id: parseInt(currencyId, 10) }),
             ...(orderedAt ? { ordered_at: orderedAt } : {}),
-        });
+        }, 10_000, payment?.idempotencyKey ? { "Idempotency-Key": payment.idempotencyKey } : {});
     },
 
     storeWalkInOrder(
@@ -105,15 +139,20 @@ const OperationsAPI = {
         fullname,
         phoneNumber,
         email = null,
+        payment = null,
     ) {
+        const split = payment && payment.payments;
+
         return this.request("/admin/operations/store/walk-in-order", "POST", {
             merchandise_id: merchandiseId,
             quantity: parseInt(quantity, 10),
-            currency_id: parseInt(currencyId, 10),
+            ...(split
+                ? { payments: payment.payments, rates_token: payment.rates_token }
+                : { currency_id: parseInt(currencyId, 10) }),
             fullname,
             phone_number: phoneNumber,
             email,
-        });
+        }, 10_000, payment?.idempotencyKey ? { "Idempotency-Key": payment.idempotencyKey } : {});
     },
 
     getDailyBalance(date = "", currencies = [], convertToBase = false) {
@@ -129,8 +168,10 @@ const OperationsAPI = {
         return this.request(url);
     },
 
-    recordExpense(data) {
-        return this.request("/admin/operations/finance/expenses", "POST", data);
+    // `payment` = { idempotencyKey } for split expenses (data then carries payments + rates_token).
+    recordExpense(data, payment = null) {
+        return this.request("/admin/operations/finance/expenses", "POST", data, 10_000,
+            payment?.idempotencyKey ? { "Idempotency-Key": payment.idempotencyKey } : {});
     },
 
     getBookingSessions(bookingId) {
@@ -166,18 +207,15 @@ const OperationsAPI = {
         );
     },
 
-    refundBooking(bookingId, amount) {
-        const parsedAmount =
-            amount == null || amount === ""
-                ? null
-                : parseInt(String(amount), 10);
-        return this.request(
-            `/admin/operations/bookings/${bookingId}/refund`,
-            "POST",
-            {
-                amount: Number.isNaN(parsedAmount) ? null : parsedAmount,
-            },
-        );
+    // Multi-currency refund: `body` = { target:{kind,amount}, lines, reason, rates_token }.
+    refundBookingSplit(bookingId, body, idempotencyKey) {
+        return this.request(`/admin/operations/bookings/${bookingId}/refund`, "POST", body, 10_000,
+            idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {});
+    },
+
+    refundMerchandiseOrder(orderId, body, idempotencyKey) {
+        return this.request(`/admin/operations/store/orders/${orderId}/refund`, "POST", body, 10_000,
+            idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {});
     },
 
     updatePackage(packageId, data) {

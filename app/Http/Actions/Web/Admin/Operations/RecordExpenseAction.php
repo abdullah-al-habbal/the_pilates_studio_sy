@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Actions\Web\Admin\Operations;
 
+use App\Exceptions\FinancialRuleException;
 use App\Handlers\Admin\Operations\RecordExpenseHandler;
 use App\Http\Requests\Admin\Operations\RecordExpenseRequest;
 use App\Services\Log\LoggingService;
@@ -28,6 +29,8 @@ final readonly class RecordExpenseAction
                 data: $expense,
                 message: 'Expense recorded successfully.',
             );
+        } catch (FinancialRuleException $e) {
+            return $this->unprocessable($e->getMessage(), ['payments' => [$e->getMessage()], ...$e->context], $e->errorCode);
         } catch (\Throwable $e) {
             $this->logger->error('Operations - RecordExpense failed: ' . $e->getMessage(), [
                 'exception' => $e,

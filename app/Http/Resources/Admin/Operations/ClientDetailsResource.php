@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Resources\Admin\Operations;
 
+use App\Models\PaymentEntry;
+use App\Support\Finance\PaymentEntryPresenter;
 use App\Support\Operations\BookingPackageMapper;
 use App\Support\Operations\ClientDisplayStatusResolver;
 use Illuminate\Http\Request;
@@ -46,11 +48,14 @@ class ClientDetailsResource extends JsonResource
                 ->limit(5)
                 ->get()
                 ->map(fn ($order) => [
+                    'id' => $order->id,
                     'item_name' => $order->merchandise?->getTranslation('name', app()->getLocale())
                         ?? $this->snapshotName($order->merchandise_name_snapshot),
                     'quantity' => $order->quantity,
                     'total_price' => $order->paid_amount,
                     'currency_id' => $order->currency_id,
+                    'payments' => PaymentEntryPresenter::incomingFor($order, PaymentEntry::TYPE_MERCHANDISE_ORDER),
+                    'price_base_amount' => $order->price_base_amount,
                     'ordered_at' => $order->ordered_at?->format('M d, Y'),
                 ]),
         ];

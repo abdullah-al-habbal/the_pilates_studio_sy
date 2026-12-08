@@ -37,10 +37,17 @@ class PlaceOrderRequest extends FormRequest
             // Optional back-dating for data entry; defaults to the server time. Never in the future.
             'ordered_at' => ['nullable', 'date', 'after:2000-01-01', 'before_or_equal:now'],
             'currency_id' => [
-                'required',
+                'required_without:payments',
+                'nullable',
                 'integer',
                 Rule::exists('currencies', 'id')->where('is_active', true),
             ],
+            'payments' => ['nullable', 'array', 'max:50'],
+            'payments.*.currency_id' => ['required_with:payments', 'integer'],
+            'payments.*.amount' => ['required_with:payments', 'integer', 'min:1'],
+            'payments.*.rate' => ['nullable'],
+            'payments.*.rate_reason' => ['nullable', 'string', 'max:500'],
+            'rates_token' => ['nullable', 'string', 'size:64'],
         ];
     }
 

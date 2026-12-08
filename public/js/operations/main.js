@@ -12,6 +12,8 @@ import { observeComboSelects } from './modules/combo.js';
 import './modules/create-client.js';
 import './modules/booking-sessions.js';
 import './modules/client-order.js';
+import './modules/split-payment.js';
+import './modules/refund-modal.js';
 
 document.addEventListener('DOMContentLoaded', () => {
     initTheme();

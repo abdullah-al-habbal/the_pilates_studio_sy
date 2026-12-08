@@ -9,6 +9,8 @@ use App\Models\Booking;
 use App\Models\Package;
 use App\Models\User;
 use App\Services\Currency\CurrencyService;
+use App\Services\Currency\PricingService;
+use App\Support\Finance\PaymentFormSupport;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Placeholder;
@@ -259,6 +261,42 @@ class BookingForm
                     Hidden::make('currency_id')
                         ->default(fn () => app(CurrencyService::class)->getBaseCurrency()->id),
                     Hidden::make('status')->default(BookingStatusEnum::ACTIVE->value),
+                ]),
+
+            Section::make('Payment')
+                ->icon('heroicon-o-banknotes')
+                ->visible(fn ($livewire): bool => ($livewire->record ?? null) === null && (bool) config('payments.split_enabled'))
+                ->schema([
+                    Placeholder::make('_payment_summary')
+                        ->label('Exact check')
+                        ->content(function ($get): string {
+                            $package = $get('package_id') ? Package::find($get('package_id')) : null;
+                            $price = $package ? app(PricingService::class)->getBasePrice($package) : null;
+
+                            return PaymentFormSupport::summary($price, $get('payments'));
+                        }),
+                    Repeater::make('payments')
+                        ->label('Payment lines (any active currencies, whole units, total must equal the base price)')
+                        ->schema([
+                            Select::make('currency_id')
+                                ->label('Currency')
+                                ->options(fn () => PaymentFormSupport::currencyOptions())
+                                ->required()
+                                ->distinct()
+                                ->live(),
+                            TextInput::make('amount')
+                                ->label('Amount (whole units)')
+                                ->numeric()
+                                ->integer()
+                                ->minValue(1)
+                                ->required()
+                                ->live(onBlur: true),
+                        ])
+                        ->columns(2)
+                        ->live()
+                        ->defaultItems(1)
+                        ->addActionLabel('Add currency')
+                        ->dehydrated(true),
                 ]),
 
             // NEW: Price Impact Section (Edit only)

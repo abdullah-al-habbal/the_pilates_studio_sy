@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Handlers\Admin\Operations;
 
+use App\DTOs\Finance\RefundRequestDTO;
 use App\Enums\BookingStatusEnum;
-use App\Models\Booking;
+use App\Exceptions\FinancialRuleException;
 use App\Models\Refund;
+use App\Models\User;
 use App\Repositories\Eloquent\Booking\BookingEloquentRepository;
-use App\Repositories\Eloquent\Refund\RefundEloquentRepository;
+use App\Services\Finance\Payments\RefundPaymentService;
 use App\Services\Validation\RefundValidatorService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Auth;
@@ -19,37 +21,39 @@ final readonly class ProcessBookingRefundHandler
     public function __construct(
         private RefundValidatorService $refundValidator,
         private BookingEloquentRepository $bookingRepository,
-        private RefundEloquentRepository $refundRepository,
+        private RefundPaymentService $refundPayments,
     ) {}
 
-    public function handle(int $bookingId, ?int $amount): Refund
+    /**
+     * @param  int|null  $amount  legacy single-currency amount (same currency, original rate); ignored when $request carries lines
+     */
+    public function handle(int $bookingId, ?int $amount, ?RefundRequestDTO $request = null): Refund
     {
-        return DB::transaction(function () use ($bookingId, $amount): Refund {
+        $explicit = $request !== null && ($request->lines !== null || $request->targetKind !== null);
+
+        if ($explicit && ! config('payments.split_enabled')) {
+            throw new FinancialRuleException(FinancialRuleException::LINES_NOT_ALLOWED, 'Multi-currency refunds are not enabled.');
+        }
+
+        return DB::transaction(function () use ($bookingId, $amount, $request): Refund {
             $booking = $this->bookingRepository->find($bookingId, lockForUpdate: true);
 
             if (! $booking) {
                 throw new ModelNotFoundException('Booking not found.');
             }
 
-            $this->refundValidator->assertRefundEligible($booking, $amount);
+            $this->refundValidator->assertBookingEligible($booking);
 
-            $refundAmount = $amount ?? $booking->paid_amount;
+            /** @var User $actor */
+            $actor = Auth::user();
 
-            $snapshot = $booking->exchange_rate_snapshot;
-            $exchangeRateSnapshot = $snapshot !== null && $snapshot > 0
-                ? $snapshot
-                : ($booking->currency?->exchange_rate ?? 1.0);
-
-            $refund = $this->refundRepository->create([
-                'refundable_type' => Booking::class,
-                'refundable_id' => $booking->id,
-                'user_id' => $booking->user_id,
-                'currency_id' => $booking->currency_id,
-                'amount' => $refundAmount,
-                'exchange_rate_snapshot' => $exchangeRateSnapshot,
-                'refunded_by' => Auth::id(),
-                'refunded_at' => now(),
-            ]);
+            $refund = $this->refundPayments->refund(
+                $booking,
+                $request ?? new RefundRequestDTO(legacyAmount: $amount),
+                $actor,
+                now(),
+                $booking,
+            );
 
             $booking->update([
                 'status' => BookingStatusEnum::CANCELLED,

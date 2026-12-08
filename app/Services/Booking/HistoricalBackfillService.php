@@ -10,9 +10,14 @@ use App\Enums\BookingSessionStatusEnum;
 use App\Enums\BookingSourceTypeEnum;
 use App\Models\Booking;
 use App\Models\ClassSession;
+use App\Models\PaymentEntry;
+use App\Models\User;
 use App\Repositories\Eloquent\Booking\BookingEloquentRepository;
 use App\Repositories\Eloquent\BookingSession\BookingSessionEloquentRepository;
 use App\Repositories\Eloquent\ClassSession\ClassSessionEloquentRepository;
+use App\Services\Currency\PricingService;
+use App\Services\Finance\Payments\ExactMath;
+use App\Services\Finance\Payments\PurchasePaymentService;
 use App\Services\Log\LoggingService;
 use App\Support\Booking\ActiveBookingConstraint;
 use Carbon\Carbon;
@@ -29,6 +34,7 @@ final readonly class HistoricalBackfillService
         private BookingSessionEloquentRepository $bookingSessionRepository,
         private ClassSessionEloquentRepository $classSessionRepository,
         private LoggingService $logger,
+        private PurchasePaymentService $purchasePayments,
     ) {}
 
     public function backfill(HistoricalBackfillPlan $plan, ?int $createdBy = null): Booking
@@ -89,7 +95,7 @@ final readonly class HistoricalBackfillService
 
     private function createBooking(HistoricalBackfillPlan $plan, ?int $createdBy): Booking
     {
-        return $this->bookingRepository->create([
+        $booking = $this->bookingRepository->create([
             'user_id' => $plan->user->id,
             'created_by' => $createdBy,
             'package_id' => $plan->package->id,
@@ -103,6 +109,25 @@ final readonly class HistoricalBackfillService
             'paid_amount' => $plan->paidAmount,
             'exchange_rate_snapshot' => $plan->exchangeRateSnapshot,
         ]);
+
+        // Back-dated purchase: recorded as a single ledger line at the rate the admin confirmed.
+        $actor = $createdBy !== null ? User::find($createdBy) : null;
+
+        if ($actor !== null) {
+            $this->purchasePayments->recordUnvalidatedSingleLine(
+                $booking,
+                PaymentEntry::TYPE_BOOKING,
+                (int) $plan->package->prices()->where('currency_id', app(PricingService::class)->getBaseCurrencyId())->value('amount'),
+                (int) $plan->currencyId,
+                (int) $plan->paidAmount,
+                $actor,
+                $plan->purchasedAt,
+                rate: ExactMath::storedRate($plan->exchangeRateSnapshot),
+                overrideReason: $plan->exchangeRateWasOverridden ? 'Back-dated purchase: rate entered by the admin' : null,
+            );
+        }
+
+        return $booking;
     }
 
     private function createSessions(

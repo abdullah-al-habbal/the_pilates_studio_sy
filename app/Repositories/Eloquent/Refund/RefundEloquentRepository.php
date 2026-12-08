@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories\Eloquent\Refund;
 
+use App\Models\PaymentEntry;
 use App\Models\Refund;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -19,12 +20,34 @@ class RefundEloquentRepository
         ?CarbonInterface $start = null,
         ?CarbonInterface $end = null,
     ): Collection {
-        return Refund::query()
+        return PaymentEntry::query()
+            ->where('payable_type', PaymentEntry::TYPE_REFUND)
+            ->where('direction', 'out')
             ->selectRaw('currency_id, SUM(amount) as total')
-            ->when($start, fn ($q) => $q->where('refunded_at', '>=', $start))
-            ->when($end, fn ($q) => $q->where('refunded_at', '<=', $end))
+            ->when($start, fn ($q) => $q->where('occurred_at', '>=', $start))
+            ->when($end, fn ($q) => $q->where('occurred_at', '<=', $end))
             ->groupBy('currency_id')
             ->get()
             ->keyBy('currency_id');
+    }
+
+    /**
+     * Refund payout lines per currency AND applied rate (null rate = legacy line, not convertible).
+     *
+     * @return Collection<int, object{currency_id: int, rate: ?string, total: int}>
+     */
+    public function getTotalsByCurrencyAndRate(
+        ?CarbonInterface $start = null,
+        ?CarbonInterface $end = null,
+    ): Collection {
+        return PaymentEntry::query()
+            ->where('payable_type', PaymentEntry::TYPE_REFUND)
+            ->where('direction', 'out')
+            ->selectRaw('currency_id, rate_applied as rate, SUM(amount) as total')
+            ->when($start, fn ($q) => $q->where('occurred_at', '>=', $start))
+            ->when($end, fn ($q) => $q->where('occurred_at', '<=', $end))
+            ->groupBy('currency_id', 'rate_applied')
+            ->get()
+            ->map(fn ($row) => (object) ['currency_id' => (int) $row->currency_id, 'rate' => $row->rate, 'total' => (int) $row->total]);
     }
 }

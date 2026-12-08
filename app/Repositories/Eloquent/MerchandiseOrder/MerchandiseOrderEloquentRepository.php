@@ -6,7 +6,9 @@ namespace App\Repositories\Eloquent\MerchandiseOrder;
 
 use App\Models\CenterMerchandise;
 use App\Models\MerchandiseOrder;
+use App\Models\PaymentEntry;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -36,13 +38,9 @@ class MerchandiseOrderEloquentRepository
         ?CarbonInterface $endDate = null,
         ?int $creatorId = null,
     ): Collection {
-        return MerchandiseOrder::query()
-            ->selectRaw('currency_id, SUM(paid_amount) as total, COUNT(*) as count')
-            ->whereNotNull('paid_amount')
-            ->when($creatorId, fn ($q) => $q->where('created_by', $creatorId))
-            ->when($startDate, fn ($q) => $q->where('ordered_at', '>=', $startDate))
-            ->when($endDate, fn ($q) => $q->where('ordered_at', '<=', $endDate))
-            ->groupBy('currency_id')
+        return $this->ledgerOrders($startDate, $endDate, $creatorId)
+            ->selectRaw('payment_entries.currency_id as currency_id, SUM(payment_entries.amount) as total, COUNT(*) as count')
+            ->groupBy('payment_entries.currency_id')
             ->get()
             ->map(fn ($item) => (object) [
                 'currency_id' => (int) $item->currency_id,
@@ -51,31 +49,36 @@ class MerchandiseOrderEloquentRepository
             ]);
     }
 
-    public function getRevenueWithExchangeSnapshot(
+    /**
+     * Revenue per currency AND applied rate, for exact base conversion (see LedgerBaseValueService).
+     *
+     * @return Collection<int, object{currency_id: int, rate: ?string, total: int}>
+     */
+    public function getRevenueByCurrencyAndRate(
         ?CarbonInterface $startDate = null,
         ?CarbonInterface $endDate = null,
         ?int $creatorId = null,
     ): Collection {
-        return MerchandiseOrder::query()
-            ->selectRaw('
-                currency_id,
-                SUM(paid_amount) as total,
-                COUNT(*) as count,
-                AVG(exchange_rate_snapshot) as avg_snapshot_rate
-            ')
-            ->whereNotNull('paid_amount')
-            ->whereNotNull('exchange_rate_snapshot')
-            ->when($creatorId, fn ($q) => $q->where('created_by', $creatorId))
-            ->when($startDate, fn ($q) => $q->where('ordered_at', '>=', $startDate))
-            ->when($endDate, fn ($q) => $q->where('ordered_at', '<=', $endDate))
-            ->groupBy('currency_id')
+        return $this->ledgerOrders($startDate, $endDate, $creatorId)
+            ->selectRaw('payment_entries.currency_id as currency_id, payment_entries.rate_applied as rate, SUM(payment_entries.amount) as total')
+            ->groupBy('payment_entries.currency_id', 'payment_entries.rate_applied')
             ->get()
-            ->map(fn ($item) => (object) [
-                'currency_id' => (int) $item->currency_id,
-                'total_revenue' => (int) $item->total,
-                'order_count' => (int) $item->count,
-                'avg_exchange_rate_snapshot' => $item->avg_snapshot_rate ? (float) $item->avg_snapshot_rate : null,
-            ]);
+            ->map(fn ($row) => (object) ['currency_id' => (int) $row->currency_id, 'rate' => $row->rate, 'total' => (int) $row->total]);
+    }
+
+    /**
+     * Incoming ledger lines of live (not soft-deleted) merchandise orders.
+     */
+    private function ledgerOrders(?CarbonInterface $startDate, ?CarbonInterface $endDate, ?int $creatorId): Builder
+    {
+        return PaymentEntry::query()
+            ->join('merchandise_orders as o', 'o.id', '=', 'payment_entries.payable_id')
+            ->where('payment_entries.payable_type', PaymentEntry::TYPE_MERCHANDISE_ORDER)
+            ->where('payment_entries.direction', 'in')
+            ->whereNull('o.deleted_at')
+            ->when($creatorId, fn ($q) => $q->where('o.created_by', $creatorId))
+            ->when($startDate, fn ($q) => $q->where('o.ordered_at', '>=', $startDate))
+            ->when($endDate, fn ($q) => $q->where('o.ordered_at', '<=', $endDate));
     }
 
     public function getTotalCount(?CarbonInterface $startDate = null, ?CarbonInterface $endDate = null, ?int $creatorId = null): int
@@ -92,20 +95,23 @@ class MerchandiseOrderEloquentRepository
         ?CarbonInterface $startDate = null,
         ?CarbonInterface $endDate = null,
     ): Collection {
-        return MerchandiseOrder::query()
+        return $this->ledgerOrders($startDate, $endDate, null)
             ->select([
-                'merchandise_orders.merchandise_id',
-                'merchandise_orders.currency_id',
-                DB::raw('SUM(merchandise_orders.quantity) as quantity'),
-                DB::raw('SUM(merchandise_orders.paid_amount) as revenue'),
+                'o.merchandise_id as merchandise_id',
+                'payment_entries.currency_id as currency_id',
+                DB::raw('SUM(payment_entries.amount) as revenue'),
+                DB::raw('COUNT(DISTINCT o.id) as orders_count'),
             ])
-            ->when($startDate, fn ($q) => $q->where('merchandise_orders.ordered_at', '>=', $startDate))
-            ->when($endDate, fn ($q) => $q->where('merchandise_orders.ordered_at', '<=', $endDate))
-            ->groupBy('merchandise_orders.merchandise_id', 'merchandise_orders.currency_id')
+            ->groupBy('o.merchandise_id', 'payment_entries.currency_id')
             ->orderByDesc('revenue')
             ->limit($limit)
             ->get()
             ->map(function ($item) {
+                $item->quantity = (int) MerchandiseOrder::query()
+                    ->where('merchandise_id', $item->merchandise_id)
+                    ->whereHas('paymentEntries', fn ($q) => $q->where('currency_id', $item->currency_id))
+                    ->sum('quantity');
+
                 $merch = CenterMerchandise::find($item->merchandise_id);
                 $item->name = $merch?->name ?? [];
 

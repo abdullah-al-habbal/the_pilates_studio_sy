@@ -18,5 +18,6 @@ final readonly class CreateBookingCommand
         public ?int $paidAmount = null,
         public ?float $exchangeRateSnapshot = null,
         public ?int $createdBy = null,
+        public ?\Closure $afterCreate = null,
     ) {}
 }

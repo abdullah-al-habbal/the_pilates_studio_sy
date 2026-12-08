@@ -332,4 +332,9 @@ class Booking extends Model
     {
         return $this->hasMany(Booking::class, 'parent_booking_id');
     }
+
+    public function paymentEntries(): HasMany
+    {
+        return $this->hasMany(PaymentEntry::class, 'payable_id')->where('payable_type', PaymentEntry::TYPE_BOOKING);
+    }
 }

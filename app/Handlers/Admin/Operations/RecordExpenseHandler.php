@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Handlers\Admin\Operations;
 
 use App\Commands\Admin\Operations\RecordExpenseCommand;
+use App\DTOs\Finance\PaymentLineDTO;
 use App\Enums\ClubExpenseStatusEnum;
+use App\Exceptions\FinancialRuleException;
 use App\Models\ClubExpense;
 use App\Models\User;
 use App\Repositories\Eloquent\ClubExpense\ClubExpenseEloquentRepository;
 use App\Repositories\Eloquent\ClubExpenseCategory\ClubExpenseCategoryEloquentRepository;
+use App\Services\Finance\Payments\ExpensePaymentService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -18,6 +21,7 @@ final readonly class RecordExpenseHandler
     public function __construct(
         private ClubExpenseEloquentRepository $repository,
         private ClubExpenseCategoryEloquentRepository $categoryRepository,
+        private ExpensePaymentService $payments,
     ) {}
 
     public function handle(RecordExpenseCommand $command): ClubExpense
@@ -27,8 +31,6 @@ final readonly class RecordExpenseHandler
 
             $data = [
                 'category_id' => $category->id,
-                'currency_id' => $command->currencyId,
-                'amount' => $command->amount,
                 'notes' => $command->notes,
                 'recorded_by' => $command->recordedBy,
                 'expense_date' => ($command->expenseDate ?? Carbon::today())->toDateString(),
@@ -42,7 +44,34 @@ final readonly class RecordExpenseHandler
                 $data['approved_at'] = Carbon::now();
             }
 
-            return $this->repository->create($data);
+            if ($command->purchaseKey !== null) {
+                $existing = ClubExpense::query()->where('purchase_idempotency_key', $command->purchaseKey)->first();
+
+                if ($existing !== null) {
+                    return $existing;
+                }
+            }
+
+            if ($command->payments !== null && ! config('payments.split_enabled')) {
+                throw new FinancialRuleException(FinancialRuleException::LINES_NOT_ALLOWED, 'Split payments are not enabled.');
+            }
+
+            $expense = $this->repository->create($data);
+
+            // Payout lines are written now: the money has already left. Legacy single-currency
+            // requests become one line at the current rate.
+            $lines = $command->payments ?? [new PaymentLineDTO((int) $command->currencyId, (int) $command->amount)];
+
+            $this->payments->record(
+                $expense,
+                $lines,
+                $recorder ?? User::findOrFail($command->recordedBy),
+                Carbon::parse($data['expense_date'])->startOfDay(),
+                $command->ratesToken,
+                $command->purchaseKey,
+            );
+
+            return $expense->refresh();
         });
     }
 }

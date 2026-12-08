@@ -5,10 +5,12 @@ detail in `docs/` and link to it.
 
 ## Reading order
 
-1. `CLAUDE.md`: commands and the imported rules
-2. `docs/map/repository.md`: where code lives
-3. `docs/map/domain.md`: bookings, refunds, currency model
-4. `docs/ops/known-gaps.md`: traps to avoid
+1. `docs/STATE.md`: what is true right now
+2. `CLAUDE.md`: commands and the imported rules
+3. `docs/map/repository.md`: where code lives
+4. `docs/map/domain.md`: bookings, refunds, currency model
+5. `docs/ops/known-gaps.md`: traps to avoid
+6. `docs/ops/hostinger.md`: live infrastructure state and pending tasks
 
 ## Docs
 
@@ -19,7 +21,10 @@ detail in `docs/` and link to it.
 | Deploy, `[fresh-migrate]` | `docs/rules/deployment.md` |
 | Commit and branch sync | `docs/rules/release-sync.md` |
 | Tests | `docs/rules/testing.md` |
+| Current project state (timestamped snapshot) | `docs/STATE.md` |
+| Payment ledger, split payments, refunds, `PAYMENTS_SPLIT_ENABLED` | `docs/finance/payment-ledger.md` |
 | Commands, schedule | `docs/ops/commands.md` |
+| Hostinger status, cron, queue, email, open ops tasks | `docs/ops/hostinger.md` |
 
 ## Graph
 

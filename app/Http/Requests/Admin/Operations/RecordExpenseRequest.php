@@ -19,8 +19,14 @@ final class RecordExpenseRequest extends FormRequest
     {
         return [
             'category_name' => ['required', 'string', 'max:255'],
-            'currency_id' => ['required', 'integer', 'exists:currencies,id'],
-            'amount' => ['required', 'integer', 'min:1'],
+            'currency_id' => ['required_without:payments', 'nullable', 'integer', 'exists:currencies,id'],
+            'amount' => ['required_without:payments', 'nullable', 'integer', 'min:1'],
+            'payments' => ['nullable', 'array', 'max:50'],
+            'payments.*.currency_id' => ['required_with:payments', 'integer'],
+            'payments.*.amount' => ['required_with:payments', 'integer', 'min:1'],
+            'payments.*.rate' => ['nullable'],
+            'payments.*.rate_reason' => ['nullable', 'string', 'max:500'],
+            'rates_token' => ['nullable', 'string', 'size:64'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'date' => ['nullable', 'date'],
         ];

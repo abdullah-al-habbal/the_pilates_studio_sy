@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Resources\Admin\Operations;
 
+use App\Models\PaymentEntry;
+use App\Support\Finance\PaymentEntryPresenter;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -21,6 +23,7 @@ class ClientActivePackageResource extends JsonResource
             'status' => $this->resource->status,
             'paid_amount' => $this->resource->paid_amount,
             'currency_id' => $this->resource->currency_id,
+            'payments' => PaymentEntryPresenter::incomingFor($this->resource, PaymentEntry::TYPE_BOOKING),
         ];
     }
 }

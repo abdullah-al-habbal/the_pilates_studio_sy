@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Actions\Web\Admin\Operations;
 
+use App\Exceptions\FinancialRuleException;
 use App\Handlers\Admin\Operations\AssignPackageHandler;
 use App\Http\Requests\Admin\Operations\AssignPackageRequest;
 use App\Traits\ApiResponseTrait;
@@ -35,6 +36,8 @@ final readonly class AssignPackageAction
             );
         } catch (ValidationException $e) {
             throw $e;
+        } catch (FinancialRuleException $e) {
+            return $this->unprocessable($e->getMessage(), ['payments' => [$e->getMessage()], ...$e->context], $e->errorCode);
         } catch (\Throwable $e) {
             Log::error('Operations - AssignPackage failed: ' . $e->getMessage(), [
                 'exception' => $e,

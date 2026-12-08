@@ -18,4 +18,9 @@ Artisan commands:
 | `finance:backfill-exchange-snapshots` | backfill missing snapshots | manual |
 | `finance:verify-daily-balance` | verify daily totals | manual |
 | `config:validate-financial` | validate financial config | manual |
-| `logs:cleanup` | prune logs (`CleanupLogsCommand`) | see known-gaps |
+| `finance:verify-payments [--legacy]` | read-only ledger integrity report | manual |
+| `logs:cleanup` | prune logs (`CleanupLogsCommand`) | not scheduled, see known-gaps |
+
+Production/Dev servers have **no cron configured yet** (scheduler and queue worker pending); proposed entries are in [hostinger.md](hostinger.md).
+
+Production email (OTP via SMTP) and the verification/test procedure: [hostinger.md](hostinger.md).

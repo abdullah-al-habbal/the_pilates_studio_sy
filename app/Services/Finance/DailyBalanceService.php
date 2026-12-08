@@ -10,6 +10,7 @@ use App\Repositories\Eloquent\Booking\BookingEloquentRepository;
 use App\Repositories\Eloquent\ClubExpense\ClubExpenseEloquentRepository;
 use App\Repositories\Eloquent\MerchandiseOrder\MerchandiseOrderEloquentRepository;
 use App\Repositories\Eloquent\Refund\RefundEloquentRepository;
+use App\Services\Currency\CurrencyService;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -22,7 +23,8 @@ final class DailyBalanceService
         private readonly MerchandiseOrderEloquentRepository $orderRepo,
         private readonly ClubExpenseEloquentRepository $expenseRepo,
         private readonly RefundEloquentRepository $refundRepo,
-        private readonly ExchangeRateSnapshotService $snapshotService,
+        private readonly CurrencyService $currencyService,
+        private readonly LedgerBaseValueService $baseValues,
     ) {}
 
     /**
@@ -46,12 +48,13 @@ final class DailyBalanceService
     ): Collection {
         $start = Carbon::parse($start)->startOfDay();
         $end = Carbon::parse($end)->endOfDay();
-        $baseCurrency = $this->snapshotService->currencyService->getBaseCurrency();
+        $baseCurrency = $this->currencyService->getBaseCurrency();
 
         $creatorId = $this->resolveCreatorScope();
 
         $expenseTotals = $this->expenseRepo->getTotalsByCurrency($start, $end, $creatorId);
         $refundTotals = $this->refundRepo->getTotalsByCurrency($start, $end);
+        $baseValues = $convertToBase ? $this->baseValues->forRange($start, $end, $creatorId) : [];
 
         $query = Currency::where('is_active', true)->orderBy('id');
         if (! empty($currencies)) {
@@ -63,6 +66,7 @@ final class DailyBalanceService
             $end,
             $expenseTotals,
             $refundTotals,
+            $baseValues,
             $convertToBase,
             $baseCurrency,
             $creatorId,
@@ -83,29 +87,22 @@ final class DailyBalanceService
             $totalRevenueInBase = null;
             $trueBalanceInBase = null;
 
-            if ($convertToBase && $currency->id !== $baseCurrency->id) {
-                $snapshotRate = $this->snapshotService->getHistoricalRate($currency->id, $start);
-
-                if ($snapshotRate !== null && $snapshotRate > 0) {
-                    $baseConversionApplied = true;
-                    $baseCurrencyCode = $baseCurrency->code;
-
-                    $totalRevenueInBase = $this->snapshotService->convertToBase(
-                        $totalRevenueRaw,
-                        $currency->id,
-                        $snapshotRate,
-                    );
-                    $trueBalanceInBase = $this->snapshotService->convertToBase(
-                        $trueBalanceRaw,
-                        $currency->id,
-                        $snapshotRate,
-                    );
-                }
-            } elseif ($convertToBase && $currency->id === $baseCurrency->id) {
+            if ($convertToBase && $currency->id === $baseCurrency->id) {
                 $baseConversionApplied = true;
                 $baseCurrencyCode = $baseCurrency->code;
                 $totalRevenueInBase = $totalRevenueRaw;
                 $trueBalanceInBase = $trueBalanceRaw;
+            } elseif ($convertToBase) {
+                // Exact per-line conversion with each payment's own rate. A currency holding any line
+                // without a known rate is not converted at all rather than reported with money missing.
+                $values = $baseValues[$currency->id] ?? ['revenue' => 0, 'expenses' => 0, 'refunds' => 0, 'convertible' => true];
+
+                if ($values['convertible']) {
+                    $baseConversionApplied = true;
+                    $baseCurrencyCode = $baseCurrency->code;
+                    $totalRevenueInBase = $values['revenue'];
+                    $trueBalanceInBase = $values['revenue'] - $values['expenses'] - $values['refunds'];
+                }
             }
 
             return new CurrencySummaryData(

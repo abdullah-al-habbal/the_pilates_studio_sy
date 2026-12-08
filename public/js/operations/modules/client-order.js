@@ -5,6 +5,7 @@
 // immediately (the server computes the total) — same rules as the Store tab's Quick Sale.
 import { showClientDetails } from "./clients.js";
 import { updateGlobalStats } from "./tabs.js";
+import { SplitPayment, loadPaymentConfig, paymentErrorMessage, RATE_STALE_CODE } from "./split-payment.js";
 
 const state = {
     userId: null,
@@ -13,6 +14,7 @@ const state = {
     selected: null,
     query: "",
     submitting: false,
+    split: null,
 };
 
 const INPUT_CLS =
@@ -181,9 +183,28 @@ export function selectQuickOrderItem(itemId) {
     renderOrderForm();
 }
 
-function renderOrderForm() {
+async function renderOrderForm() {
     const item = state.selected;
     const currencyId = defaultCurrencyId();
+
+    state.split?.destroy();
+    state.split = null;
+    try {
+        const config = await loadPaymentConfig();
+        if (config.split_enabled) {
+            state.split = new SplitPayment(config, {
+                purpose: "merchandise",
+                params: () => ({
+                    merchandise_id: Number(state.selected?.id),
+                    quantity: Math.max(1, Number(document.getElementById("qo-quantity")?.value) || 1),
+                }),
+                targetName: window.__("operations_ui.split_payment.total"),
+                onChange: () => refreshButton(),
+            });
+        }
+    } catch (e) {
+        console.warn("Payment config unavailable", e);
+    }
 
     OperationsUI.openModal(
         modalTitle(),
@@ -201,8 +222,8 @@ function renderOrderForm() {
                         class="text-xs font-bold text-primary-600 hover:underline">${esc(t("change_item"))}</button>
             </div>
 
-            <div class="grid grid-cols-2 gap-4">
-                <div class="space-y-2">
+            <div class="grid ${state.split ? "grid-cols-1" : "grid-cols-2"} gap-4">
+                <div class="space-y-2 ${state.split ? "hidden" : ""}">
                     <label class="text-sm font-bold text-slate-600 dark:text-slate-400">${esc(t("currency_label"))}</label>
                     <select id="qo-currency" class="${INPUT_CLS}">
                         ${(window.OperationsCurrencies || [])
@@ -227,7 +248,7 @@ function renderOrderForm() {
 
             <p id="qo-error" class="hidden text-sm font-medium text-rose-600 rounded-xl bg-rose-50 dark:bg-rose-900/20 px-4 py-3"></p>
 
-            <div id="qo-preview"></div>
+            <div id="qo-preview">${state.split ? state.split.html() : ""}</div>
 
             <p class="text-xs text-slate-400">${esc(t("pay_note"))}</p>
 
@@ -243,7 +264,13 @@ function renderOrderForm() {
     qty?.addEventListener("input", refreshPreview);
     cur?.addEventListener("change", refreshPreview);
     document.getElementById("qo-ordered-at")?.addEventListener("input", refreshPreview);
+    if (state.split) state.split.mount();
     refreshPreview();
+}
+
+function refreshButton() {
+    const btn = document.getElementById("qo-submit");
+    if (btn && !state.submitting) btn.disabled = Boolean(validate(readForm())) || (state.split ? !state.split.isValid() : false);
 }
 
 /** Current local time as a datetime-local value (YYYY-MM-DDTHH:mm). */
@@ -255,7 +282,7 @@ function nowLocalValue() {
 
 function readForm() {
     const quantity = Number(document.getElementById("qo-quantity")?.value);
-    const currencyId = Number(document.getElementById("qo-currency")?.value);
+    const currencyId = state.split ? 0 : Number(document.getElementById("qo-currency")?.value);
     const orderedAt = document.getElementById("qo-ordered-at")?.value || null;
     return { quantity, currencyId, orderedAt };
 }
@@ -271,7 +298,7 @@ function showError(message) {
 function validate({ quantity, currencyId, orderedAt }) {
     const item = state.selected;
     if (!item) return t("select_item_required");
-    if (!currencyId) return t("select_currency");
+    if (!state.split && !currencyId) return t("select_currency");
     if (!Number.isInteger(quantity) || quantity < 1) return t("quantity_invalid");
     if (orderedAt && orderedAt > nowLocalValue()) return t("purchase_date_future");
     if (quantity > Number(item.stock_quantity)) {
@@ -289,6 +316,15 @@ function refreshPreview() {
     const form = readForm();
     const error = validate(form);
     showError(error);
+
+    if (state.split) {
+        // Split mode: the editor owns the amount display (server-calculated); only re-check totals.
+        state.split.schedulePreview();
+        if (btn && !state.submitting) btn.disabled = true;
+
+        return;
+    }
+
     if (btn && !state.submitting) btn.disabled = Boolean(error);
 
     const quantity = Number.isInteger(form.quantity) && form.quantity > 0 ? form.quantity : 1;
@@ -340,6 +376,11 @@ export async function submitQuickOrder() {
         return;
     }
 
+    if (state.split && !state.split.isValid()) {
+        showError(window.__("operations_ui.split_payment.fix_before_submit"));
+        return;
+    }
+
     const btn = document.getElementById("qo-submit");
     const label = btn?.textContent;
     state.submitting = true;
@@ -349,7 +390,13 @@ export async function submitQuickOrder() {
     }
 
     try {
-        await OperationsAPI.placeOrder(state.userId, state.selected.id, form.quantity, form.currencyId, form.orderedAt);
+        const split = state.split;
+        await OperationsAPI.placeOrder(
+            state.userId, state.selected.id, form.quantity, form.currencyId, form.orderedAt,
+            split ? { ...split.payload(), idempotencyKey: split.idempotencyKey } : null,
+        );
+        split?.destroy();
+        state.split = null;
 
         OperationsUI.toast(esc(t("sale_success")), "success");
         updateGlobalStats();
@@ -361,7 +408,10 @@ export async function submitQuickOrder() {
     } catch (e) {
         console.error("Quick order failed:", e);
         state.submitting = false;
-        const message = describeError(e);
+        if (state.split && e?.code === RATE_STALE_CODE) {
+            await state.split.refreshRates().catch(() => {});
+        }
+        const message = state.split ? paymentErrorMessage(e) : describeError(e);
         showError(message);
         OperationsUI.toast(esc(message), "error");
         if (btn) {

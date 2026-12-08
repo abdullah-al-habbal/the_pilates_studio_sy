@@ -8,8 +8,11 @@ use App\Models\CenterMerchandise;
 use App\Models\Currency;
 use App\Models\User;
 use App\Services\Currency\CurrencyService;
+use App\Services\Currency\PricingService;
+use App\Support\Finance\PaymentFormSupport;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
@@ -91,6 +94,42 @@ class MerchandiseOrderForm
                         ->numeric()
                         ->minValue(0)
                         ->helperText('Auto-calculated from price × quantity. Override if the customer paid a different amount.'),
+
+                    Placeholder::make('_payment_summary')
+                        ->label('Exact check (split payment)')
+                        ->content(function ($get): string {
+                            $item = $get('merchandise_id') ? CenterMerchandise::find($get('merchandise_id')) : null;
+                            $unit = $item ? app(PricingService::class)->getBasePrice($item) : null;
+                            $price = $unit === null ? null : $unit * max(1, (int) $get('quantity'));
+
+                            return PaymentFormSupport::summary($price, $get('payments'));
+                        })
+                        ->visible(fn ($livewire): bool => ($livewire->record ?? null) === null && (bool) config('payments.split_enabled'))
+                        ->columnSpanFull(),
+
+                    Repeater::make('payments')
+                        ->label('Payment lines (optional: leave empty to pay in the selected currency alone)')
+                        ->schema([
+                            Select::make('currency_id')
+                                ->label('Currency')
+                                ->options(fn () => PaymentFormSupport::currencyOptions())
+                                ->required()
+                                ->distinct()
+                                ->live(),
+                            TextInput::make('amount')
+                                ->label('Amount (whole units)')
+                                ->numeric()
+                                ->integer()
+                                ->minValue(1)
+                                ->required()
+                                ->live(onBlur: true),
+                        ])
+                        ->columns(2)
+                        ->live()
+                        ->defaultItems(0)
+                        ->addActionLabel('Add currency')
+                        ->visible(fn ($livewire): bool => ($livewire->record ?? null) === null && (bool) config('payments.split_enabled'))
+                        ->columnSpanFull(),
 
                     DateTimePicker::make('ordered_at')
                         ->label(__('dashboard.resources.merchandise_orders.fields.ordered_at') ?? 'Order Date')

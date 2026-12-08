@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Payments;
+
+use App\Models\ClubExpense;
+use App\Services\Finance\DailyBalanceService;
+use App\Services\Finance\Payments\ExchangeRateService;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\Test;
+
+/**
+ * "Convert to base" in reports uses each ledger line's own rate, exactly, never one float rate per currency.
+ */
+final class BaseConversionReportTest extends PaymentTestCase
+{
+    private function summary(): Collection
+    {
+        $this->actingAs($this->mainAdmin);
+
+        return app(DailyBalanceService::class)->getSummary(now()->toDateString(), null, true)->keyBy('currencyCode');
+    }
+
+    #[Test]
+    public function a_split_purchase_converts_to_exactly_its_base_price(): void
+    {
+        $this->assign([$this->line($this->usd, 50), $this->line($this->syp, 1500000)])->assertCreated();
+
+        $summary = $this->summary();
+
+        $this->assertTrue($summary['SYP']->baseConversionApplied);
+        $this->assertSame(100, $summary['SYP']->totalRevenueInBase, '1,500,000 SYP at 15,000 = 100 USD');
+        $this->assertSame(50, $summary['USD']->totalRevenueInBase);
+    }
+
+    #[Test]
+    public function a_later_rate_change_does_not_rewrite_earlier_revenue(): void
+    {
+        $this->assign([$this->line($this->usd, 50), $this->line($this->syp, 1500000)])->assertCreated();
+
+        $this->actingAs($this->admin);
+        app(ExchangeRateService::class)->updateRate($this->syp, '20000', $this->admin, 'devaluation');
+
+        $this->assertSame(100, $this->summary()['SYP']->totalRevenueInBase, 'the stored line rate (15,000) still applies');
+    }
+
+    #[Test]
+    public function refunds_and_expenses_reduce_the_converted_balance_at_their_own_rates(): void
+    {
+        $this->assign([$this->line($this->syp, 2250000)])->assertCreated(); // 150 USD
+
+        $this->actingAs($this->admin)->postJson('/admin/operations/finance/expenses', [
+            'category_name' => 'Rent', 'payments' => [$this->line($this->syp, 300000)],
+        ])->assertCreated();
+        ClubExpense::query()->update(['status' => 'approved']);
+
+        $summary = $this->summary();
+
+        $this->assertSame(150, $summary['SYP']->totalRevenueInBase);
+        $this->assertSame(130, $summary['SYP']->trueBalanceInBase, '150 - 20 (300,000 SYP at 15,000)');
+    }
+
+    #[Test]
+    public function a_currency_with_a_rate_less_legacy_line_is_not_converted(): void
+    {
+        $this->assign([$this->line($this->syp, 2250000)])->assertCreated();
+        DB::table('payment_entries')->update(['rate_applied' => null, 'rate_incomplete' => true, 'rate_source' => 'legacy_missing']);
+
+        $summary = $this->summary();
+
+        $this->assertFalse($summary['SYP']->baseConversionApplied, 'money without a known rate is never silently dropped from a base total');
+        $this->assertNull($summary['SYP']->totalRevenueInBase);
+        $this->assertSame(2250000, $summary['SYP']->totalRevenue, 'the per-currency total is still exact');
+    }
+}

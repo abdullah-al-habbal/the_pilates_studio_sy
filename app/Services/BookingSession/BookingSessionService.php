@@ -13,6 +13,7 @@ use App\Enums\ClassSessionStatusEnum;
 use App\Models\Booking;
 use App\Models\BookingSession;
 use App\Models\ClassSession;
+use App\Models\PaymentEntry;
 use App\Models\User;
 use App\Repositories\Eloquent\Booking\BookingEloquentRepository;
 use App\Repositories\Eloquent\BookingSession\BookingSessionEloquentRepository;
@@ -23,6 +24,7 @@ use App\Services\AppSetting\AppSettingService;
 use App\Services\Booking\BookingService;
 use App\Services\ClassSession\ClassSessionService;
 use App\Services\Currency\PricingService;
+use App\Services\Finance\Payments\PurchasePaymentService;
 use App\Services\Log\LoggingService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -49,6 +51,7 @@ class BookingSessionService
         private readonly PricingService $pricingService,
         private readonly AppSettingService $appSettings,
         private readonly CancellationPolicyService $cancellationPolicy,
+        private readonly PurchasePaymentService $purchasePayments,
     ) {}
 
     public function listUserSessions(int $userId, array $filters = []): LengthAwarePaginator
@@ -468,6 +471,17 @@ class BookingSessionService
                     'currency_id' => $currencyId,
                     'exchange_rate_snapshot' => $this->pricingService->getExchangeRateForSnapshot($currencyId),
                 ]);
+
+                // Walk-in price is charged in the base currency (rate 1): one exact ledger line.
+                $this->purchasePayments->recordUnvalidatedSingleLine(
+                    $booking,
+                    PaymentEntry::TYPE_BOOKING,
+                    $paidAmount,
+                    $currencyId,
+                    $paidAmount,
+                    $createdBy !== null ? User::find($createdBy) : null,
+                    now(),
+                );
             }
 
             $this->bookingService->decrementCredits($booking);

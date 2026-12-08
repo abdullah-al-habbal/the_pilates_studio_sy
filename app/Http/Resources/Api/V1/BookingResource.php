@@ -6,6 +6,8 @@ declare(strict_types=1);
 
 namespace App\Http\Resources\Api\V1;
 
+use App\Models\PaymentEntry;
+use App\Support\Finance\PaymentEntryPresenter;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -30,6 +32,8 @@ class BookingResource extends JsonResource
             'is_exhausted' => $this->is_exhausted,
             'is_within_validity' => $this->is_within_validity,
             'credits_near_empty' => $this->credits_near_empty,
+            // Read-only: the customer's own payment lines (currency, amount, rate snapshot). No audits.
+            'payments' => PaymentEntryPresenter::incomingFor($this->resource, PaymentEntry::TYPE_BOOKING),
             'package' => new PackageResource($this->whenLoaded('package')),
         ];
     }

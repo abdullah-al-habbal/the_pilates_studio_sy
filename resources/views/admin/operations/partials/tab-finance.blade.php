@@ -58,13 +58,14 @@
                              class="hidden absolute z-20 w-full mt-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg max-h-48 overflow-y-auto">
                         </div>
                     </div>
-                    <div class="space-y-1">
+                    <div class="space-y-1" id="expense-legacy-amount">
                         <label class="text-xs font-semibold text-slate-500 uppercase">{{ __('dashboard.operations_ui.finance.amount_label') }}</label>
                         <input type="number" name="amount" required placeholder="0" step="1" min="0"
                                class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-800 rounded-lg border-transparent focus:ring-2 focus:ring-primary-500 outline-none">
                     </div>
                 </div>
-                <div class="space-y-1">
+                <div id="expense-split" class="hidden"></div>
+                <div class="space-y-1" id="expense-legacy-currency">
                     <label class="text-xs font-semibold text-slate-500 uppercase">{{ __('dashboard.operations_ui.finance.currency_label') }}</label>
                     <select name="currency_id" required
                             class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-800 rounded-lg border-transparent focus:ring-2 focus:ring-primary-500 outline-none">

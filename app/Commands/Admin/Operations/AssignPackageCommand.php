@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Commands\Admin\Operations;
 
+use App\DTOs\Finance\PaymentLineDTO;
 use Illuminate\Http\Request;
 
 final readonly class AssignPackageCommand
@@ -19,6 +20,10 @@ final readonly class AssignPackageCommand
         public array $missedSessionIds = [],
         public ?float $exchangeRateOverride = null,
         public ?string $idempotencyKey = null,
+        /** @var list<PaymentLineDTO>|null */
+        public ?array $payments = null,
+        public ?string $ratesToken = null,
+        public ?string $purchaseKey = null,
     ) {}
 
     public static function fromRequest(Request $request, int $packageId): self
@@ -46,6 +51,9 @@ final readonly class AssignPackageCommand
             idempotencyKey: $isHistorical
                 ? $request->string('idempotency_key')->toString()
                 : null,
+            payments: $request->has('payments') ? PaymentLineDTO::listFrom((array) $request->input('payments')) : null,
+            ratesToken: $request->filled('rates_token') ? $request->string('rates_token')->toString() : null,
+            purchaseKey: $request->header('Idempotency-Key') ?: null,
         );
     }
 

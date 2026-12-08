@@ -4,4 +4,7 @@
   [images](rules/images-and-storage.md) · [deployment](rules/deployment.md) ·
   [release sync](rules/release-sync.md) · [testing](rules/testing.md)
 - Map: [repository](map/repository.md) · [domain](map/domain.md)
-- Ops: [commands](ops/commands.md) · [known gaps](ops/known-gaps.md)
+- State: [current snapshot](STATE.md)
+- Finance: [payment ledger](finance/payment-ledger.md)
+- Ops: [commands](ops/commands.md) · [known gaps](ops/known-gaps.md) ·
+  [Hostinger status](ops/hostinger.md)

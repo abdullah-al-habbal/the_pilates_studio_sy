@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 /**
@@ -35,6 +36,9 @@ class Refund extends Model
             'amount' => 'integer',
             'refunded_at' => 'datetime',
             'exchange_rate_snapshot' => 'float',
+            'target_base_amount' => 'integer',
+            'suggested_base_amount' => 'integer',
+            'suggestion_context' => 'array',
         ];
     }
 
@@ -60,22 +64,27 @@ class Refund extends Model
 
     public function isBookingRefund(): bool
     {
-        return $this->refundable_type === (new Booking)->getTable();
+        return in_array($this->refundable_type, [Booking::class, (new Booking)->getTable()], true);
     }
 
     public function isStoreRefund(): bool
     {
-        return $this->refundable_type === (new MerchandiseOrder)->getTable();
+        return in_array($this->refundable_type, [MerchandiseOrder::class, (new MerchandiseOrder)->getTable()], true);
     }
 
     protected function refundableTitle(): Attribute
     {
         return Attribute::make(
-            get: fn (): string => match ($this->refundable_type) {
-                'bookings' => "Booking #{$this->refundable_id}",
-                'merchandise_orders' => "Order #{$this->refundable_id}",
+            get: fn (): string => match (true) {
+                $this->isBookingRefund() => "Booking #{$this->refundable_id}",
+                $this->isStoreRefund() => "Order #{$this->refundable_id}",
                 default => "Unknown #{$this->refundable_id}",
             },
         );
+    }
+
+    public function paymentEntries(): HasMany
+    {
+        return $this->hasMany(PaymentEntry::class, 'payable_id')->where('payable_type', PaymentEntry::TYPE_REFUND);
     }
 }
