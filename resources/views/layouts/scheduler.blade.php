@@ -40,16 +40,16 @@
         };
     </script>
 
-    <script src="{{ asset('js/scheduler/state.js') }}"></script>
-    <script src="{{ asset('js/scheduler/ui.js') }}"></script>
-    <script src="{{ asset('js/scheduler/toaster.js') }}"></script>
-    <script src="{{ asset('js/scheduler/api.js') }}"></script>
-    <script src="{{ asset('js/scheduler/templates.js') }}"></script>
-    <script src="{{ asset('js/scheduler/render.js') }}"></script>
-    <script src="{{ asset('js/scheduler/modal.js') }}"></script>
-    <script src="{{ asset('js/scheduler/walkin.js') }}"></script>
-    <script src="{{ asset('js/scheduler/events.js') }}"></script>
-    <script src="{{ asset('js/scheduler/main.js') }}"></script>
+    <script src="{{ \App\Support\Assets\VersionedAsset::url('js/scheduler/state.js') }}"></script>
+    <script src="{{ \App\Support\Assets\VersionedAsset::url('js/scheduler/ui.js') }}"></script>
+    <script src="{{ \App\Support\Assets\VersionedAsset::url('js/scheduler/toaster.js') }}"></script>
+    <script src="{{ \App\Support\Assets\VersionedAsset::url('js/scheduler/api.js') }}"></script>
+    <script src="{{ \App\Support\Assets\VersionedAsset::url('js/scheduler/templates.js') }}"></script>
+    <script src="{{ \App\Support\Assets\VersionedAsset::url('js/scheduler/render.js') }}"></script>
+    <script src="{{ \App\Support\Assets\VersionedAsset::url('js/scheduler/modal.js') }}"></script>
+    <script src="{{ \App\Support\Assets\VersionedAsset::url('js/scheduler/walkin.js') }}"></script>
+    <script src="{{ \App\Support\Assets\VersionedAsset::url('js/scheduler/events.js') }}"></script>
+    <script src="{{ \App\Support\Assets\VersionedAsset::url('js/scheduler/main.js') }}"></script>
 </body>
 
 </html>

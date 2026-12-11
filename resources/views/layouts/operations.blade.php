@@ -79,9 +79,11 @@
         };
     </script>
 
-    <script src="{{ asset('js/operations/api.js') }}"></script>
-    <script src="{{ asset('js/operations/ui.js') }}"></script>
-    <script type="module" src="{{ asset('js/operations/main.js') }}"></script>
+    {{-- Versioned URLs: the host caches /js for 7 days. The import map versions the modules main.js imports. --}}
+    <script type="importmap">@json(\App\Support\Assets\VersionedAsset::importMap('js/operations'), JSON_UNESCAPED_SLASHES)</script>
+    <script src="{{ \App\Support\Assets\VersionedAsset::url('js/operations/api.js') }}"></script>
+    <script src="{{ \App\Support\Assets\VersionedAsset::url('js/operations/ui.js') }}"></script>
+    <script type="module" src="{{ \App\Support\Assets\VersionedAsset::url('js/operations/main.js') }}"></script>
 </body>
 
 </html>
