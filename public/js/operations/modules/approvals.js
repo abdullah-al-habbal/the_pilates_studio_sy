@@ -1,5 +1,30 @@
 // public/js/operations/modules/approvals.js
 
+const escapeHtml = (value) =>
+    String(value ?? "").replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    })[c]);
+
+/**
+ * The expense's money: one line per currency from the ledger (`payments`). Older single-currency
+ * expenses without ledger lines fall back to the row's own amount and currency.
+ */
+function expenseLines(exp) {
+    if (Array.isArray(exp.payments) && exp.payments.length > 0) {
+        return exp.payments.map((l) => ({ amount: l.amount, decimals: l.decimal_places, code: l.currency_code }));
+    }
+
+    return exp.currency_code ? [{ amount: exp.amount ?? 0, decimals: exp.currency_decimals ?? 0, code: exp.currency_code }] : [];
+}
+
+function formatLine(line) {
+    try {
+        return OperationsUI.formatCurrencyBlock(line.amount, line.decimals, line.code);
+    } catch {
+        return `${line.amount} ${line.code}`;
+    }
+}
+
 export function initApprovalsTab() {
     const container = document.getElementById('approvals-container');
     if (!container) return;
@@ -18,10 +43,14 @@ async function loadPendingExpenses(container) {
         container.innerHTML = `
             <div class="glass-card rounded-2xl p-8 text-center space-y-3">
                 <p class="text-rose-500 font-bold">${window.__('operations_ui.approvals.load_failed')}</p>
-                <p class="text-sm text-slate-400">${e.message}</p>
-                <button onclick="renderApprovalsShimmer(document.getElementById('approvals-container'));loadPendingExpenses(document.getElementById('approvals-container'))"
+                <p class="text-sm text-slate-400">${escapeHtml(e.message)}</p>
+                <button type="button" data-approvals-retry
                     class="text-xs text-primary-600 underline">${window.__('operations_ui.approvals.retry')}</button>
             </div>`;
+        container.querySelector('[data-approvals-retry]')?.addEventListener('click', () => {
+            renderApprovalsShimmer(container);
+            loadPendingExpenses(container);
+        });
         OperationsUI.toast(window.__('operations_ui.approvals.load_failed'), 'error');
     }
 }
@@ -58,14 +87,16 @@ function renderApprovals(container, data) {
         return;
     }
 
-    const fmt = (amount, decimals, code) =>
-        OperationsUI.formatCurrencyBlock(amount, decimals, code);
-
     let html = `<div class="space-y-4">`;
 
     data.forEach(exp => {
-        const formattedAmount = fmt(exp.amount, exp.currency_decimals, exp.currency_code);
-        const date = exp.expense_date || '—';
+        const lines = expenseLines(exp);
+        const amounts = lines.length === 0
+            ? '<span class="font-bold text-lg text-slate-900 dark:text-white">—</span>'
+            : lines.map((line) => `
+                <span class="font-bold text-lg text-slate-900 dark:text-white tabular-nums">${escapeHtml(formatLine(line))}</span>
+                <span class="text-xs font-medium text-slate-400">${escapeHtml(line.code)}</span>`).join('<span class="text-slate-300" aria-hidden="true">+</span>');
+        const date = escapeHtml(exp.expense_date || '—');
 
         html += `
             <div class="glass-card rounded-2xl p-5 border border-slate-200 dark:border-slate-800 hover:shadow-md transition-shadow" data-expense-id="${exp.id}">
@@ -73,12 +104,11 @@ function renderApprovals(container, data) {
                     <div class="flex-1 min-w-0 space-y-1">
                         <div class="flex items-center gap-2 flex-wrap">
                             <span class="text-xs font-bold uppercase tracking-wider text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">${date}</span>
-                            <span class="font-bold text-lg text-slate-900 dark:text-white">${formattedAmount}</span>
-                            <span class="text-xs font-medium text-slate-400">${exp.currency_code}</span>
+                            ${amounts}
                         </div>
-                        <p class="text-sm font-semibold text-primary-600 dark:text-primary-400">${exp.category_name}</p>
-                        ${exp.notes ? `<p class="text-xs text-slate-500 italic">${exp.notes}</p>` : ''}
-                        <p class="text-xs text-slate-400">${window.__('operations_ui.approvals.recorded_by')} <span class="font-medium text-slate-600 dark:text-slate-300">${exp.recorded_by_name}</span></p>
+                        <p class="text-sm font-semibold text-primary-600 dark:text-primary-400">${escapeHtml(exp.category_name)}</p>
+                        ${exp.notes ? `<p class="text-xs text-slate-500 italic">${escapeHtml(exp.notes)}</p>` : ''}
+                        <p class="text-xs text-slate-400">${window.__('operations_ui.approvals.recorded_by')} <span class="font-medium text-slate-600 dark:text-slate-300">${escapeHtml(exp.recorded_by_name)}</span></p>
                     </div>
                     <div class="flex items-center gap-2 shrink-0">
                         <button onclick="window.approveExpense(${exp.id})"

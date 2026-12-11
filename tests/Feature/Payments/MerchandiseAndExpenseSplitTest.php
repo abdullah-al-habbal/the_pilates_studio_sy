@@ -77,6 +77,35 @@ final class MerchandiseAndExpenseSplitTest extends PaymentTestCase
     }
 
     #[Test]
+    public function the_approvals_list_shows_a_split_expense_with_its_ledger_lines(): void
+    {
+        // A split expense has no currency_id / amount on the row: the list used to read
+        // $expense->currency->code and failed with "Attempt to read property "code" on null".
+        $this->actingAs($this->admin)->postJson('/admin/operations/finance/expenses', [
+            'category_name' => 'Rent',
+            'payments' => [$this->line($this->usd, 5), $this->line($this->syp, 26000)],
+        ])->assertCreated();
+        $this->actingAs($this->admin)->postJson('/admin/operations/finance/expenses', [
+            'category_name' => 'Water', 'currency_id' => $this->syp->id, 'amount' => 30000,
+        ])->assertCreated();
+
+        $rows = collect($this->actingAs($this->mainAdmin)->getJson('/admin/operations/approvals/pending')
+            ->assertOk()->json('data'))->keyBy('category_name');
+
+        $split = $rows['Rent'];
+        $this->assertNull($split['currency_code']);
+        $this->assertSame(
+            [['USD', 5, 2], ['SYP', 26000, 0]],
+            array_map(fn (array $l): array => [$l['currency_code'], $l['amount'], $l['decimal_places']], $split['payments']),
+        );
+
+        $single = $rows['Water'];
+        $this->assertSame('SYP', $single['currency_code']);
+        $this->assertSame(30000, $single['amount']);
+        $this->assertSame([['SYP', 30000]], array_map(fn (array $l): array => [$l['currency_code'], $l['amount']], $single['payments']));
+    }
+
+    #[Test]
     public function a_single_currency_expense_request_still_works_and_needs_no_base_total(): void
     {
         // 500000 SYP is not a whole USD amount: expenses have no base target, so it must be accepted.
