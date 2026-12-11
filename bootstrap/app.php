@@ -9,6 +9,7 @@ use App\Http\Middleware\EnsureActivePackageMiddleware;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\FreezeUserMiddleware;
 use App\Http\Middleware\MobileAppVersion\CheckAppVersionMiddleware;
+use App\Http\Middleware\SetApiLocaleFromHeaderMiddleware;
 use App\Http\Middleware\SetLocaleMiddleware;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
@@ -83,6 +84,10 @@ $app = Application::configure(basePath: dirname(__DIR__))
             CheckAppVersionMiddleware::class,
             EnsureActivePackageMiddleware::class,
             SubstituteBindings::class,
+        ]);
+
+        $middleware->api(append: [
+            SetApiLocaleFromHeaderMiddleware::class,
         ]);
 
         $middleware->priority([

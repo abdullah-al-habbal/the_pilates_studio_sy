@@ -18,4 +18,5 @@ Route::prefix('admin/scheduler')
         require __DIR__ . '/sessions.php';
         require __DIR__ . '/walkin.php';
         require __DIR__ . '/users.php';
+        require __DIR__ . '/waitlist.php';
     });

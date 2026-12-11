@@ -6,9 +6,11 @@ namespace App\Handlers;
 
 use App\Commands\ApplyCapacityToFutureSessionsCommand;
 use App\Enums\BookingSessionStatusEnum;
+use App\Enums\Waitlist\WaitlistVacancySourceEnum;
 use App\Models\Classes;
 use App\Repositories\Eloquent\Classes\ClassesEloquentRepository;
 use App\Repositories\Eloquent\ClassSession\ClassSessionEloquentRepository;
+use App\Services\Waitlist\WaitlistService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +22,7 @@ final readonly class ApplyCapacityToFutureSessionsHandler
     public function __construct(
         private ClassSessionEloquentRepository $repository,
         private ClassesEloquentRepository $classesRepository,
+        private WaitlistService $waitlist,
     ) {}
 
     /**
@@ -33,38 +36,53 @@ final readonly class ApplyCapacityToFutureSessionsHandler
         $previousCapacity = (int) $class->total_spots;
         $newCapacity = $command->capacity;
 
-        $futureSessions = $this->repository->getFutureScheduledSessions($command->classId);
+        // Check and update under the session row locks, in one transaction: a check made outside
+        // it can be overtaken by a reservation before the update lands.
+        $futureSessions = DB::transaction(function () use ($command, $newCapacity) {
+            $futureSessions = $this->repository->getFutureScheduledSessions($command->classId, lockForUpdate: true);
 
-        if ($futureSessions->isEmpty()) {
-            throw ValidationException::withMessages([
-                'capacity' => 'No future scheduled sessions found for this class.',
-            ]);
-        }
-
-        $failures = [];
-
-        foreach ($futureSessions as $session) {
-            $reserved = $session->bookingSessions
-                ->where('status', BookingSessionStatusEnum::RESERVED)
-                ->count();
-
-            if ($reserved > $newCapacity) {
-                $failures[] = "Session on {$session->date->format('M j, Y')} at " . Carbon::parse($session->start_time)->format('g:i A') . " has {$reserved} reserved booking(s), which exceeds the new capacity of {$newCapacity}.";
+            if ($futureSessions->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'capacity' => 'No future scheduled sessions found for this class.',
+                ]);
             }
-        }
 
-        if ($failures !== []) {
-            throw ValidationException::withMessages([
-                'capacity' => implode(' ', $failures),
-            ]);
-        }
+            $failures = [];
+
+            foreach ($futureSessions as $session) {
+                $reserved = $session->bookingSessions
+                    ->where('status', BookingSessionStatusEnum::RESERVED)
+                    ->count();
+
+                if ($reserved > $newCapacity) {
+                    $failures[] = "Session on {$session->date->format('M j, Y')} at " . Carbon::parse($session->start_time)->format('g:i A') . " has {$reserved} reserved booking(s), which exceeds the new capacity of {$newCapacity}.";
+                }
+            }
+
+            if ($failures !== []) {
+                throw ValidationException::withMessages([
+                    'capacity' => implode(' ', $failures),
+                ]);
+            }
+
+            $this->classesRepository->updateClassCapacity($command->classId, $newCapacity);
+            $this->repository->bulkUpdateCapacity($futureSessions->pluck('id')->toArray(), $newCapacity);
+
+            foreach ($futureSessions as $session) {
+                $oldCapacity = (int) $session->total_spots;
+                $session->total_spots = $newCapacity;
+
+                if ($newCapacity > $oldCapacity) {
+                    $this->waitlist->onSeatsFreed($session, $newCapacity - $oldCapacity, WaitlistVacancySourceEnum::CAPACITY_RAISE);
+                } elseif ($newCapacity < $oldCapacity) {
+                    $this->waitlist->reconcileVacanciesWithCapacity($session);
+                }
+            }
+
+            return $futureSessions;
+        });
 
         $sessionIds = $futureSessions->pluck('id')->toArray();
-
-        DB::transaction(function () use ($command, $sessionIds, $newCapacity) {
-            $this->classesRepository->updateClassCapacity($command->classId, $newCapacity);
-            $this->repository->bulkUpdateCapacity($sessionIds, $newCapacity);
-        });
 
         Log::info('[Capacity:Class]', [
             'class_id' => $command->classId,

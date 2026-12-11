@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Admin\Resources\AppSettings;
 
 use App\Filament\Admin\Resources\AppSettings\Pages\EditAppSetting;
@@ -14,10 +16,13 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
+use LaraZeus\SpatieTranslatable\Resources\Concerns\Translatable;
 use UnitEnum;
 
 class AppSettingResource extends Resource
 {
+    use Translatable;
+
     protected static ?string $model = AppSetting::class;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-cog-6-tooth';
@@ -27,6 +32,12 @@ class AppSettingResource extends Resource
     protected static ?int $navigationSort = 1;
 
     protected static ?string $recordTitleAttribute = 'key';
+
+    /** Only `description` is translatable; values keep their own {en, ar} JSON. */
+    public static function getTranslatableLocales(): array
+    {
+        return ['en', 'ar'];
+    }
 
     public static function getNavigationGroup(): string
     {

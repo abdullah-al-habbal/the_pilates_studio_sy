@@ -59,6 +59,8 @@
 
             ui.$('tab-btn-attendees')?.addEventListener('click', () => modal.switchTab('attendees'));
             ui.$('tab-btn-walkin')?.addEventListener('click',    () => modal.switchTab('walkin'));
+            ui.$('tab-btn-waitlist')?.addEventListener('click',  () => modal.switchTab('waitlist'));
+            S.waitlist?.bind();
 
             ui.$('walkin-mode-existing')?.addEventListener('click', () => walkin.switchMode('existing'));
             ui.$('walkin-mode-new')?.addEventListener('click',      () => walkin.switchMode('new'));

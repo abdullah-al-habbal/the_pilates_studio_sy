@@ -68,6 +68,7 @@ final class BookingSessionActions
                     app(BookingSessionService::class)->reserve(
                         (int) ($bookingId !== null ? $bookingId() : $data['booking_id']),
                         (int) ($classSessionId !== null ? $classSessionId() : $data['class_session_id']),
+                        byAdmin: true,
                     );
                 }, 'reserved');
             });

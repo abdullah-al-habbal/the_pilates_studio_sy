@@ -154,6 +154,16 @@ class ClassSession extends Model
         return $this->available_spots <= 0;
     }
 
+    public function heldSpots(): int
+    {
+        return $this->waitlistVacancies()->where('status', 'open')->whereHas('offers', fn ($query) => $query->where('status', 'pending'))->count();
+    }
+
+    public function bookableSpots(): int
+    {
+        return max(0, $this->available_spots - $this->heldSpots());
+    }
+
     public function class(): BelongsTo
     {
         return $this->belongsTo(Classes::class, 'class_id');
@@ -162,5 +172,15 @@ class ClassSession extends Model
     public function bookingSessions(): HasMany
     {
         return $this->hasMany(BookingSession::class, 'class_session_id');
+    }
+
+    public function waitlistEntries(): HasMany
+    {
+        return $this->hasMany(WaitlistEntry::class, 'class_session_id');
+    }
+
+    public function waitlistVacancies(): HasMany
+    {
+        return $this->hasMany(WaitlistVacancy::class, 'class_session_id');
     }
 }

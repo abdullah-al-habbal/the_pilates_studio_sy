@@ -284,4 +284,9 @@ class User extends Authenticatable implements FilamentUser
     {
         return $this->hasMany(Refund::class);
     }
+
+    public function waitlistEntries(): HasMany
+    {
+        return $this->hasMany(WaitlistEntry::class);
+    }
 }

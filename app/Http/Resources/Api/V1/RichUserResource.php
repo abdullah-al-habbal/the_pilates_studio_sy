@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace App\Http\Resources\Api\V1;
 
+use App\Services\Waitlist\WaitlistService;
 use App\ValueObjects\User\UserProfileWithBooking;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -16,6 +17,6 @@ class RichUserResource extends JsonResource
     {
         $profile = UserProfileWithBooking::fromUser($this->resource);
 
-        return $profile->toArray();
+        return $profile->toArray() + ['waitlist' => app(WaitlistService::class)->profileSummary((int) $this->resource->id)];
     }
 }

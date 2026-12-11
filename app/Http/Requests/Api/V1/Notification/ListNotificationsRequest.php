@@ -17,6 +17,8 @@ class ListNotificationsRequest extends FormRequest
     {
         return [
             'unread' => ['nullable', 'boolean'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'type' => ['nullable', 'string', 'max:80'],
         ];
     }
 }

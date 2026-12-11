@@ -14,3 +14,6 @@
   notifications), Scheduler (daily sessions, attendance, walk-ins), Filament
   reports, Mobile API v1 (Sanctum), public landing site.
 - Auth: Sanctum for mobile, session for admin web (guests go to `/admin/login`).
+- Waitlist: per-session queue of clients for a full class; rules and states in [waitlist](../features/waitlist.md).
+- App settings: `value` holds its own `{en, ar}` JSON for text rows; `description` is Spatie-translatable and the
+  API returns it in the `x-locale` language.

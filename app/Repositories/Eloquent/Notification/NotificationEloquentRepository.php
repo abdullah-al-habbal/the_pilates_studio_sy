@@ -14,18 +14,19 @@ class NotificationEloquentRepository
 {
     public function getUserNotifications(User $user, array $filters = []): LengthAwarePaginator
     {
-        return $user->notifications()
+        return $user->appNotifications()
             ->latest()
             ->when(
                 isset($filters['unread']),
                 fn (Builder $query) => $filters['unread'] ? $query->whereNull('read_at') : $query->whereNotNull('read_at'),
             )
-            ->paginate(20);
+            ->when(isset($filters['type']), fn (Builder $query) => $query->where('type', $filters['type']))
+            ->paginate((int) ($filters['per_page'] ?? 20));
     }
 
     public function findUserNotification(User $user, int $id): ?AppNotification
     {
-        return $user->notifications()->find($id);
+        return $user->appNotifications()->find($id);
     }
 
     public function markAsRead(User $user, int $id): bool
@@ -41,7 +42,7 @@ class NotificationEloquentRepository
 
     public function bulkMarkAsRead(User $user, array $ids): int
     {
-        return $user->notifications()
+        return $user->appNotifications()
             ->whereIn('id', $ids)
             ->whereNull('read_at')
             ->update(['read_at' => now()]);

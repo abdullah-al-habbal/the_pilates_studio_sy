@@ -36,3 +36,11 @@
 - **Idempotency and expenses:** a reused `Idempotency-Key` replays only the same request (same admin/client/item/refund target); otherwise 422. Walk-in orders replay before creating a user. The expense breakdown lists approved expenses only, one amount per currency. Refund endpoints return generic errors (details in the log) and log before/after state. Expense date and daily balance default to the studio day.
 - **Open audit items (not fixed):** report range boundaries (custom date/period) still use UTC day edges, not the studio timezone; the `Idempotency-Key` header is optional on refund/expense/order POSTs; revenue and refund dates can differ for back-dated purchases.
 - Installed framework is Laravel 13 (`composer.json` `^13.0`); older docs said 12.
+- **API language:** the mobile API follows the `x-locale` header only (`SetApiLocaleFromHeaderMiddleware`, api group,
+  2026-12-11; before that the API ignored it). Without the header it keeps `APP_LOCALE`. `POST languages/set-locale`
+  stores a session value that token requests never read.
+- `lang/` is ignored: `resources/lang` exists, so Laravel loads only that (`Application.php` langPath). Files in
+  `lang/{en,ar}` (`notifications.php`, `landing.php`) are dead until merged into `resources/lang`.
+- `AppSettingService::get()` never converts by type (the enum-cast `type` is compared with strings), so booleans and
+  numbers come back as strings; `LandingSettingsVO` and `WaitlistSettings` cast themselves. Fixing it needs a caller audit.
+- `AppSettingSeeder` (`updateOrCreate`) resets admin-edited setting values; it only runs on `[fresh-migrate]`.

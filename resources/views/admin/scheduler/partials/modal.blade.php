@@ -12,6 +12,7 @@
                 @include('admin.scheduler.partials.modal.toast')
                 @include('admin.scheduler.partials.modal.attendees-tab')
                 @include('admin.scheduler.partials.modal.walkin-tab')
+                @include('admin.scheduler.partials.modal.waitlist-tab')
             </div>
         </div>
     </div>

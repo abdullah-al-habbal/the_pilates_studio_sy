@@ -9,3 +9,4 @@ use Illuminate\Support\Facades\Schedule;
 Schedule::command('sessions:send-reminders')->everyFiveMinutes();
 Schedule::command(Send24HourSessionReminders::class)->dailyAt('08:00');
 Schedule::command('bookings:cancel-stale-pending')->hourly();
+Schedule::command('waitlist:process')->everyMinute()->withoutOverlapping();

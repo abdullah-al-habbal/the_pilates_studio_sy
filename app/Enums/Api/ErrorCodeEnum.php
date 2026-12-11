@@ -58,6 +58,16 @@ enum ErrorCodeEnum: string
     case OUT_OF_STOCK = 'OUT_OF_STOCK';
     case ENDPOINT_NOT_FOUND = 'ENDPOINT_NOT_FOUND';
 
+    // Waitlist errors
+    case WAITLIST_NOT_AVAILABLE = 'WAITLIST_NOT_AVAILABLE';
+    case ALREADY_ON_WAITLIST = 'ALREADY_ON_WAITLIST';
+    case WAITLIST_LIMIT_REACHED = 'WAITLIST_LIMIT_REACHED';
+    case WAITLIST_ENTRY_CLOSED = 'WAITLIST_ENTRY_CLOSED';
+    case WAITLIST_ENTRY_NOT_FOUND = 'WAITLIST_ENTRY_NOT_FOUND';
+    case WAITLIST_NO_PENDING_OFFER = 'WAITLIST_NO_PENDING_OFFER';
+    case WAITLIST_OFFER_EXPIRED = 'WAITLIST_OFFER_EXPIRED';
+    case WAITLIST_NO_FREE_SPOT = 'WAITLIST_NO_FREE_SPOT';
+
     // Mobile app errors
     case APP_VERSION_REQUIRED = 'APP_VERSION_REQUIRED';
     case APP_VERSION_OUTDATED = 'APP_VERSION_OUTDATED';
@@ -118,6 +128,14 @@ enum ErrorCodeEnum: string
             self::NO_ACTIVE_BOOKING => 'No active booking with credits available',
             self::BOOKING_EXPIRED => 'Your package has expired',
             self::ALREADY_RESERVED => 'You have already reserved this session',
+            self::WAITLIST_NOT_AVAILABLE => 'This session has no waitlist: it is not full, has started, or was cancelled',
+            self::ALREADY_ON_WAITLIST => 'You are already on the waitlist for this session',
+            self::WAITLIST_LIMIT_REACHED => 'You have reached the maximum number of waitlists',
+            self::WAITLIST_ENTRY_CLOSED => 'This waitlist entry is already closed',
+            self::WAITLIST_ENTRY_NOT_FOUND => 'Waitlist entry not found',
+            self::WAITLIST_NO_PENDING_OFFER => 'There is no spot offer waiting for your answer',
+            self::WAITLIST_OFFER_EXPIRED => 'The time to confirm this spot has run out',
+            self::WAITLIST_NO_FREE_SPOT => 'This class has no free spot to assign',
             self::CANCELLATION_WINDOW_PASSED => 'Cancellation window has passed (24h before session)',
             self::OUT_OF_STOCK => 'This item is out of stock',
             self::SESSION_FULL => 'This session has reached full capacity',
@@ -166,6 +184,14 @@ enum ErrorCodeEnum: string
             self::CANCELLATION_WINDOW_PASSED => 422,
             self::OUT_OF_STOCK => 422,
             self::SESSION_FULL => 422,
+            self::WAITLIST_NOT_AVAILABLE => 422,
+            self::ALREADY_ON_WAITLIST => 422,
+            self::WAITLIST_LIMIT_REACHED => 422,
+            self::WAITLIST_ENTRY_CLOSED => 422,
+            self::WAITLIST_ENTRY_NOT_FOUND => 404,
+            self::WAITLIST_NO_PENDING_OFFER => 422,
+            self::WAITLIST_OFFER_EXPIRED => 422,
+            self::WAITLIST_NO_FREE_SPOT => 422,
             default => 400,
         };
     }

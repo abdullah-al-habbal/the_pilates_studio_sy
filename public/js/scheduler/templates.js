@@ -9,6 +9,24 @@
         return 'bg-red-400'; // low fill
     }
 
+    function waitlistBadges(session) {
+        const count = Number(session.waitlist_count) || 0;
+        if (count === 0 && !session.has_urgent_vacancy) return '';
+
+        const waiting = count > 0
+            ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-50 dark:bg-violet-900/30 text-[10px] font-bold text-violet-700 dark:text-violet-300">
+                   ${window.__('waitlist_ui.tab')}: <span class="tabular-nums">${count}</span>
+               </span>`
+            : '';
+        const urgent = session.has_urgent_vacancy
+            ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-600 text-[10px] font-bold text-white">
+                   <span aria-hidden="true">●</span> ${window.__('waitlist_ui.urgent_badge')}
+               </span>`
+            : '';
+
+        return `<div class="flex flex-wrap items-center gap-1.5 mt-2">${waiting}${urgent}</div>`;
+    }
+
     S.templates = {
         sessionCard: (session) => {
             const statusClass = session.is_full
@@ -47,6 +65,7 @@
             </div>
             <p class="text-xs font-medium text-gray-500 dark:text-gray-400">${session.instructor}</p>
         </div>
+        ${waitlistBadges(session)}
     </div>
 
     <div class="shrink-0 text-center w-24 hidden sm:block px-2">

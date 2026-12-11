@@ -1,19 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Admin\Resources\AppSettings\Pages;
 
 use App\Filament\Admin\Resources\AppSettings\AppSettingResource;
-use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
+use LaraZeus\SpatieTranslatable\Resources\Pages\ListRecords\Concerns\Translatable;
 
 class ListAppSettings extends ListRecords
 {
-    protected static string $resource = AppSettingResource::class;
+    use Translatable;
 
-    protected function getHeaderActions(): array
-    {
-        return [
-            CreateAction::make(),
-        ];
-    }
+    protected static string $resource = AppSettingResource::class;
 }

@@ -9,6 +9,7 @@ namespace App\Repositories\Eloquent\ClassSession;
 use App\Enums\BookingSessionStatusEnum;
 use App\Enums\ClassSessionStatusEnum;
 use App\Enums\ClassStatusEnum;
+use App\Enums\Waitlist\WaitlistVacancyModeEnum;
 use App\Models\ClassSession;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -115,6 +116,9 @@ class ClassSessionEloquentRepository
                 'class.category',
                 'bookingSessions',
             ])
+            ->withCount(['waitlistEntries as waitlist_count' => fn ($query) => $query->live()])
+            ->withExists(['waitlistVacancies as has_urgent_vacancy' => fn ($query) => $query->open()
+                ->where('mode', WaitlistVacancyModeEnum::URGENT->value)])
             ->when($instructorId, fn ($q, $id) => $q->whereHas('class', fn ($q) => $q->where('instructor_id', $id)))
             ->when($categoryId, fn ($q, $id) => $q->whereHas('class', fn ($q) => $q->where('class_category_id', $id)))
             ->whereDate('date', $date)
@@ -138,12 +142,27 @@ class ClassSessionEloquentRepository
         return $this->model->newQuery()
             ->findOrFail($id)
             ->bookingSessions()
+            ->where('status', BookingSessionStatusEnum::RESERVED->value)
             ->count();
     }
 
     public function findForUpdate(int $id): ?ClassSession
     {
         return $this->model->newQuery()->lockForUpdate()->find($id);
+    }
+
+    /** Reads a session even when it is soft-deleted, with its class (also soft-deleted). */
+    public function findWithTrashed(int $id): ?ClassSession
+    {
+        return $this->model->newQuery()->withTrashed()
+            ->with(['class' => fn ($query) => $query->withTrashed()])
+            ->find($id);
+    }
+
+    /** Locks a session even when it is soft-deleted (waitlist close-out of deleted sessions). */
+    public function findWithTrashedForUpdate(int $id): ?ClassSession
+    {
+        return $this->model->newQuery()->withTrashed()->with('class')->lockForUpdate()->find($id);
     }
 
     public function countUpcomingFullSessions(): int
@@ -212,10 +231,11 @@ class ClassSessionEloquentRepository
             ->update(['total_spots' => $capacity]);
     }
 
-    public function getFutureScheduledSessions(int $classId): Collection
+    public function getFutureScheduledSessions(int $classId, bool $lockForUpdate = false): Collection
     {
         return $this->model->newQuery()
             ->with(['bookingSessions'])
+            ->when($lockForUpdate, fn ($query) => $query->lockForUpdate())
             ->where('class_id', $classId)
             ->where('date', '>=', now()->toDateString())
             ->where('status', 'scheduled')

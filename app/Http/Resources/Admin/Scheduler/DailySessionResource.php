@@ -48,6 +48,8 @@ final class DailySessionResource extends JsonResource
             'fill_pct' => $capacity > 0
                 ? min(100, (int) round($reserved / $capacity * 100))
                 : 0,
+            'waitlist_count' => (int) ($session->waitlist_count ?? 0),
+            'has_urgent_vacancy' => (bool) ($session->has_urgent_vacancy ?? false),
         ];
     }
 }

@@ -977,6 +977,13 @@ return [
                 'create_package' => 'Create New Package',
             ],
         ],
+        'waitlist_entries' => [
+            'singular' => 'Waitlist Entry',
+            'plural' => 'Waitlist',
+            'navigation' => 'Waitlist',
+            'fields' => ['client' => 'Client', 'class' => 'Class', 'date' => 'Session date', 'status' => 'Status', 'joined' => 'Joined', 'offer_expires' => 'Offer expires', 'live_history' => 'Live or history', 'added_by_staff' => 'Added by staff', 'has_offer' => 'Has pending offer', 'urgent' => 'Session has urgent vacancy'],
+            'actions' => ['remove' => 'Remove from waitlist', 'assign' => 'Assign seat'],
+        ],
         'booking_sessions' => [
             'singular' => 'Booking Session',
             'plural' => 'Booking Sessions',

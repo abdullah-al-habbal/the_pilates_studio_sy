@@ -10,6 +10,8 @@ use App\Enums\AttendanceStatusEnum;
 use App\Enums\BookingSessionStatusEnum;
 use App\Enums\BookingStatusEnum;
 use App\Enums\ClassSessionStatusEnum;
+use App\Enums\Waitlist\WaitlistVacancyFilledViaEnum;
+use App\Enums\Waitlist\WaitlistVacancySourceEnum;
 use App\Models\Booking;
 use App\Models\BookingSession;
 use App\Models\ClassSession;
@@ -20,12 +22,14 @@ use App\Repositories\Eloquent\BookingSession\BookingSessionEloquentRepository;
 use App\Repositories\Eloquent\ClassSession\ClassSessionEloquentRepository;
 use App\Repositories\Eloquent\Package\PackageEloquentRepository;
 use App\Repositories\Eloquent\User\UserEloquentRepository;
+use App\Repositories\Eloquent\Waitlist\WaitlistOfferEloquentRepository;
 use App\Services\AppSetting\AppSettingService;
 use App\Services\Booking\BookingService;
 use App\Services\ClassSession\ClassSessionService;
 use App\Services\Currency\PricingService;
 use App\Services\Finance\Payments\PurchasePaymentService;
 use App\Services\Log\LoggingService;
+use App\Services\Waitlist\WaitlistService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Collection;
@@ -52,6 +56,8 @@ class BookingSessionService
         private readonly AppSettingService $appSettings,
         private readonly CancellationPolicyService $cancellationPolicy,
         private readonly PurchasePaymentService $purchasePayments,
+        private readonly WaitlistService $waitlist,
+        private readonly WaitlistOfferEloquentRepository $waitlistOffers,
     ) {}
 
     public function listUserSessions(int $userId, array $filters = []): LengthAwarePaginator
@@ -275,7 +281,7 @@ class BookingSessionService
                 throw ValidationException::withMessages(['class_session_id' => 'This class has already started. Add it as attended or missed.']);
             }
             $this->assertBookingIsValid($booking);
-            $this->assertSessionHasAvailableSpots($classSession->id);
+            $this->assertSessionHasAvailableSpots($classSession);
         } elseif (! $started) {
             throw ValidationException::withMessages(['class_session_id' => 'Attendance can only be recorded for a class that has started.']);
         }
@@ -293,6 +299,17 @@ class BookingSessionService
                 'class_session_id' => $classSession->id,
                 'status' => BookingSessionStatusEnum::RESERVED,
             ]);
+
+        if ($status === 'reserved') {
+            // The class session row is locked by applyBatch.
+            $this->waitlist->onSeatTaken(
+                $classSession,
+                (int) $booking->user_id,
+                (int) $booking->id,
+                (int) $row->id,
+                WaitlistVacancyFilledViaEnum::ADMIN_ASSIGN,
+            );
+        }
 
         if ($status === 'attended') {
             $this->repository->markAttended($row->id, $admin->id);
@@ -380,6 +397,9 @@ class BookingSessionService
 
         $this->bookingService->restoreCreditAfterCancellation($booking);
 
+        // The class session row is locked by every caller (cancel, applyBatch, swap).
+        $this->waitlist->onSeatsFreed($classSession, 1, WaitlistVacancySourceEnum::CANCELLATION, $bookingSession->id);
+
         return $bookingSession->refresh();
     }
 
@@ -390,6 +410,8 @@ class BookingSessionService
     public function deleteReservation(BookingSession $bookingSession): void
     {
         DB::transaction(function () use ($bookingSession): void {
+            // Lock order matches reserve(): class session, then booking, then the reservation.
+            $classSession = $this->classSessionRepo->findWithTrashedForUpdate($bookingSession->class_session_id);
             $booking = $this->bookingService->find($bookingSession->booking_id, true);
             $row = BookingSession::query()->lockForUpdate()->find($bookingSession->id);
 
@@ -402,6 +424,10 @@ class BookingSessionService
 
             if ($holdsCredit) {
                 $this->bookingService->restoreCreditAfterCancellation($booking);
+
+                if ($classSession !== null) {
+                    $this->waitlist->onSeatsFreed($classSession, 1, WaitlistVacancySourceEnum::RESERVATION_DELETED);
+                }
             }
 
             $this->logger->info('Booking session deleted', ['booking_session_id' => $row->id, 'credit_restored' => $holdsCredit]);
@@ -443,7 +469,7 @@ class BookingSessionService
     {
         DB::transaction(function () use ($userId, $classSessionId, $createdBy): void {
 
-            $this->classSessionRepo->findOrFailForUpdate($classSessionId);
+            $classSession = $this->classSessionRepo->findOrFailForUpdate($classSessionId);
 
             $alreadyAttending = $this->repository->existsForUserAndClassSession($userId, $classSessionId);
 
@@ -511,13 +537,21 @@ class BookingSessionService
 
             $this->bookingService->decrementCredits($booking);
 
-            $this->repository->create([
+            $row = $this->repository->create([
                 'booking_id' => $booking->id,
                 'class_session_id' => $classSessionId,
                 'status' => 'reserved',
                 'attendance_status' => AttendanceStatusEnum::ATTENDED,
                 'attendance_updated_by' => $createdBy,
             ]);
+
+            $this->waitlist->onSeatTaken(
+                $classSession,
+                $userId,
+                (int) $booking->id,
+                (int) $row->id,
+                WaitlistVacancyFilledViaEnum::ADMIN_ASSIGN,
+            );
         });
     }
 
@@ -536,14 +570,17 @@ class BookingSessionService
         return $this->repository->find($id, $lockForUpdate);
     }
 
-    public function reserve(int $bookingId, int $classSessionId): BookingSession
+    /**
+     * @param  bool  $byAdmin  staff reserved the seat (Filament); recorded on any waitlist vacancy it takes
+     */
+    public function reserve(int $bookingId, int $classSessionId, bool $byAdmin = false, ?int $claimOfferId = null): BookingSession
     {
         $this->logger->info('Reserving session', [
             'booking_id' => $bookingId,
             'class_session_id' => $classSessionId,
         ]);
 
-        return DB::transaction(function () use ($bookingId, $classSessionId) {
+        return DB::transaction(function () use ($bookingId, $classSessionId, $byAdmin, $claimOfferId) {
             // Lock the class session BEFORE counting its reservations. The
             // capacity check used to run against an unlocked read, so two
             // concurrent requests for the last spot both passed it and then
@@ -552,14 +589,20 @@ class BookingSessionService
             // Lock order is class session then booking, matching
             // oneTimeAttend(); the two used to acquire them in opposite orders,
             // which is a deadlock waiting to happen.
-            $this->classSessionService->find($classSessionId, true);
+            $classSession = $this->classSessionService->find($classSessionId, true);
 
             $booking = $this->bookingService->find($bookingId, true);
 
             $this->assertBookingHasCredits($booking);
             $this->assertBookingIsValid($booking);
             $this->assertNoDuplicateSessionForUser($booking->user_id, $classSessionId);
-            $this->assertSessionHasAvailableSpots($classSessionId);
+            $offer = $claimOfferId !== null
+                ? $this->waitlistOffers->findPendingByIdForUser($claimOfferId, (int) $booking->user_id, $classSessionId)
+                : $this->waitlistOffers->pendingForUserAndSession((int) $booking->user_id, $classSessionId);
+            if ($claimOfferId !== null && $offer === null) {
+                throw ValidationException::withMessages(['class_session_id' => __('waitlist.errors.WAITLIST_NO_PENDING_OFFER')]);
+            }
+            $this->assertSessionHasAvailableSpots($classSession, $byAdmin || $offer !== null);
 
             $this->bookingService->decrementCredits($booking);
             $booking->refresh();
@@ -568,12 +611,22 @@ class BookingSessionService
                 $this->bookingService->updateStatus($booking, BookingStatusEnum::EXHAUSTED);
             }
 
-            return $this->repository->reviveCancelled($bookingId, $classSessionId)
+            $row = $this->repository->reviveCancelled($bookingId, $classSessionId)
                 ?? $this->repository->create([
                     'booking_id' => $bookingId,
                     'class_session_id' => $classSessionId,
                     'status' => BookingSessionStatusEnum::RESERVED,
                 ]);
+
+            $this->waitlist->onSeatTaken(
+                $classSession,
+                (int) $booking->user_id,
+                (int) $booking->id,
+                (int) $row->id,
+                $byAdmin ? WaitlistVacancyFilledViaEnum::ADMIN_ASSIGN : WaitlistVacancyFilledViaEnum::PUBLIC_BOOKING,
+            );
+
+            return $row;
         });
     }
 
@@ -626,9 +679,9 @@ class BookingSessionService
         }
     }
 
-    private function assertSessionHasAvailableSpots(int $classSessionId): void
+    private function assertSessionHasAvailableSpots(ClassSession $classSession, bool $staffOrOffer = false): void
     {
-        if (! $this->classSessionService->hasAvailableSpots($classSessionId)) {
+        if ($staffOrOffer ? $classSession->available_spots <= 0 : $classSession->bookableSpots() <= 0) {
             throw ValidationException::withMessages([
                 'class_session_id' => 'This session is fully booked.',
             ]);

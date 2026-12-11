@@ -1,6 +1,6 @@
 # Current project state
 
-Snapshot: **2026-12-11 (quick rate update + payment value states)**, branch `dev`, uncommitted local changes. Update this file when state changes.
+Snapshot: **2026-12-12 (waitlist offer engine, notifications, mobile API and dashboard)**, branch `feature/waitlist`, local release in progress. Update this file when state changes.
 
 ## Stack (installed)
 PHP 8.5.4 locally (`composer.json` requires `^8.4`), Laravel 13.29, Filament v5, MySQL, Sanctum, Spatie Translatable (en/ar),
@@ -12,6 +12,10 @@ and refunds; exact-total validation; `rates_token` stale-rate rejection; `Idempo
 typed `PaymentLineDTO`; preview/refund endpoints; split-payment editor and refund modal; payment lines in API resources;
 Filament forms + rate management; per-line exact base conversion in reports; legacy dead handlers removed.
 Details: [finance/payment-ledger.md](finance/payment-ledger.md).
+
+## Waitlist
+
+The waitlist offer engine, transactional seat holds, queued bilingual notifications, mobile accept/decline and filter API, scheduler assignment, and Filament resource are implemented on `feature/waitlist`. Dev deployment and hosted QA remain pending this release.
 
 ## Results (this snapshot)
 ```csv
@@ -41,6 +45,14 @@ Health check,`/api/v1/public/app-version`
 App/admin `http://127.0.0.1:8000` (login `/admin/login`, operations `/admin/operations`), vite `:5173`.
 
 ## Open items
+- Waitlist release: deploy to Dev and complete the browser and Arabic QA checklist. No new waitlist tables are planned.
+- Branch `feature/waitlist` (uncommitted, 2026-12-11): waitlist core + direct-booking hooks, translatable setting
+  descriptions, `showByKey` 404 + image URL fixes, API `x-locale` middleware. `composer run test`: 577 passed, 2165
+  assertions; `pint --test` passed. Migrations `2026_12_11_000200` (waitlist; session FKs cascade) and `000300` (descriptions) applied to the
+  local dev DB only (000300 rolled back and re-applied cleanly); not run on Dev or Production. Arabic setting texts need
+  a native-speaker review. Offer engine still waits on QA ([features/waitlist.md](features/waitlist.md)).
+  Waitlist is **always on** (no `waitlist_enabled` setting); the scheduler tab shows the session state
+  (open / free spots / started / cancelled / class inactive / no capacity / 24h window) and hides "Add" unless open.
 - Mobile purchases are `pending_payment` until staff record the money (no gateway); stale ones are cancelled hourly (`bookings:cancel-stale-pending`, TTL `PENDING_PURCHASE_TTL_HOURS`, default 72). Browser-verified locally (card, cancel, dark, mobile 390px).
 - Migration `2026_12_10_000200` (payment_confirmed_at, pending status) applied to the local dev DB only; not run on Dev or Production.
 - Report range boundaries (custom date/period) still use UTC day edges (defaults and `expense_date` now use the studio day); see known-gaps.

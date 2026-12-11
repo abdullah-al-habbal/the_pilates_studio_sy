@@ -16,4 +16,12 @@
         </svg>
         {{ __('dashboard.scheduler_ui.modal.add_walkin_tab') }}
     </button>
+    <button id="tab-btn-waitlist" type="button" aria-selected="false"
+        class="flex-1 flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-2xl text-sm font-black transition-all duration-300">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
+                d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        {{ __('waitlist.admin.tab') }} (<span id="waitlist-count">0</span>)
+    </button>
 </div>

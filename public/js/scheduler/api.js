@@ -16,6 +16,9 @@
         daysInMonth:    `${BASE}/sessions/days-in-month`,
         instructors:    `${BASE}/instructors`,
         categories:     `${BASE}/categories`,
+        waitlist:       (sessionId)            => `${BASE}/sessions/${sessionId}/waitlist`,
+        waitlistEntry:  (sessionId, entryId)   => `${BASE}/sessions/${sessionId}/waitlist/${entryId}`,
+        waitlistAssign: (sessionId)            => `${BASE}/sessions/${sessionId}/waitlist/assign`,
     });
 
     const csrf = () => {
@@ -107,6 +110,24 @@
 
         getCategories: () =>
             request(ROUTES.categories),
+
+        getWaitlist: (sessionId) =>
+            request(ROUTES.waitlist(sessionId)),
+
+        addToWaitlist: (sessionId, userId) =>
+            request(ROUTES.waitlist(sessionId), {
+                method: 'POST',
+                body:   JSON.stringify({ user_id: userId }),
+            }),
+
+        removeFromWaitlist: (sessionId, entryId) =>
+            request(ROUTES.waitlistEntry(sessionId, entryId), { method: 'DELETE' }),
+
+        assignWaitlistSeat: (sessionId, entryId = null) =>
+            request(ROUTES.waitlistAssign(sessionId), {
+                method: 'POST',
+                body: JSON.stringify(entryId === null ? {} : { entry_id: entryId }),
+            }),
     };
 
 })(window.Scheduler);

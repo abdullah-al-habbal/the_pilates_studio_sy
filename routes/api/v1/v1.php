@@ -28,6 +28,7 @@ Route::prefix('v1')->name('v1.')->middleware('api')->group(function () {
         require __DIR__ . '/protected/notifications.php';
         require __DIR__ . '/protected/bookings.php';
         require __DIR__ . '/protected/booking_sessions.php';
+        require __DIR__ . '/protected/waitlists.php';
         require __DIR__ . '/protected/packages.php';
         require __DIR__ . '/protected/user_settings.php';
         require __DIR__ . '/protected/languages.php';

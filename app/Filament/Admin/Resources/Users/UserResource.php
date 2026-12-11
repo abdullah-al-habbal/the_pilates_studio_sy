@@ -12,6 +12,7 @@ use App\Filament\Admin\Resources\Users\RelationManagers\ExpensesRelationManager;
 use App\Filament\Admin\Resources\Users\RelationManagers\MerchandiseOrdersRelationManager;
 use App\Filament\Admin\Resources\Users\RelationManagers\NotificationsRelationManager;
 use App\Filament\Admin\Resources\Users\RelationManagers\RefundsRelationManager;
+use App\Filament\Admin\Resources\Users\RelationManagers\WaitlistEntriesRelationManager;
 use App\Filament\Admin\Resources\Users\Schemas\UserForm;
 use App\Filament\Admin\Resources\Users\Schemas\UserInfolist;
 use App\Filament\Admin\Resources\Users\Tables\UsersTable;
@@ -85,6 +86,7 @@ class UserResource extends Resource
             MerchandiseOrdersRelationManager::class,
             RefundsRelationManager::class,
             NotificationsRelationManager::class,
+            WaitlistEntriesRelationManager::class,
             ExpensesRelationManager::class,
         ];
     }

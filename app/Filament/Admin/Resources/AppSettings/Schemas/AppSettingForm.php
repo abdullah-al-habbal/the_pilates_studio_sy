@@ -1,7 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Admin\Resources\AppSettings\Schemas;
 
+use App\Enums\AppSettings\AppSettingTypeEnum;
+use App\Models\AppSetting;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
@@ -15,7 +19,10 @@ class AppSettingForm
     {
         return $schema
             ->components([
+                // Disabled fields leave getState(), and the language switcher refills the form from
+                // getState(): fall back to the record so key and type survive a language switch.
                 TextInput::make('key')
+                    ->formatStateUsing(fn (?AppSetting $record, $state) => $state ?? $record?->key)
                     ->disabled()
                     ->required()
                     ->unique(ignoreRecord: true),
@@ -28,6 +35,7 @@ class AppSettingForm
                         'json' => 'JSON',
                         'hex_color' => 'Hex Color',
                     ])
+                    ->formatStateUsing(fn (?AppSetting $record, $state) => $state ?? $record?->type?->value)
                     ->disabled()
                     ->required(),
                 Textarea::make('value')
@@ -65,7 +73,7 @@ class AppSettingForm
                         }
                     })
                     ->afterStateHydrated(function (callable $set, $record) {
-                        if ($record?->type === 'image') {
+                        if ($record?->type === AppSettingTypeEnum::IMAGE) {
                             $set('uploaded_image', $record->value);
                         }
                     }),
@@ -73,8 +81,12 @@ class AppSettingForm
                     ->label('Color')
                     ->visible(fn ($get) => $get('type') === 'hex_color')
                     ->required(fn ($get) => $get('type') === 'hex_color'),
-                TextInput::make('description')
-                    ->label('Description (optional)'),
+                // Translatable: the locale switcher in the page header picks the language being edited.
+                Textarea::make('description')
+                    ->label('Description (optional)')
+                    ->helperText('Shown to clients in the app. Use the language switcher above to edit English and Arabic.')
+                    ->rows(2)
+                    ->maxLength(255),
             ]);
     }
 }

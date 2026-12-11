@@ -310,6 +310,13 @@ return [
                 'create_package' => 'إنشاء حزمة جديدة',
             ],
         ],
+        'waitlist_entries' => [
+            'singular' => 'طلب انتظار',
+            'plural' => 'قائمة الانتظار',
+            'navigation' => 'قائمة الانتظار',
+            'fields' => ['client' => 'العميل', 'class' => 'الحصة', 'date' => 'تاريخ الجلسة', 'status' => 'الحالة', 'joined' => 'تاريخ الانضمام', 'offer_expires' => 'انتهاء العرض', 'live_history' => 'نشط أو سجل', 'added_by_staff' => 'أضيف بواسطة الفريق', 'has_offer' => 'لديه عرض معلّق', 'urgent' => 'للجلسة مقعد عاجل'],
+            'actions' => ['remove' => 'إزالة من قائمة الانتظار', 'assign' => 'تعيين مقعد'],
+        ],
         'booking_sessions' => [
             'singular' => 'جلسة حجز',
             'plural' => 'جلسات الحجز',

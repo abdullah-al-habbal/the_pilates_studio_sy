@@ -127,22 +127,20 @@
 
         modalTabs: () => {
             const tab          = state.modal.tab;
-            const attendeesBtn = ui.$('tab-btn-attendees');
-            const walkinBtn    = ui.$('tab-btn-walkin');
+            const buttons      = {
+                attendees: ui.$('tab-btn-attendees'),
+                walkin:    ui.$('tab-btn-walkin'),
+                waitlist:  ui.$('tab-btn-waitlist'),
+            };
             const BASE         = 'flex-1 flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-2xl text-sm font-black transition-all duration-300';
             const ACTIVE       = `${BASE} bg-primary-600 text-white shadow-lg shadow-primary-500/30 ring-4 ring-primary-500/10`;
             const INACTIVE     = `${BASE} text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800`;
 
-            if (tab === 'attendees') {
-                attendeesBtn?.setAttribute('class', ACTIVE);
-                walkinBtn?.setAttribute('class', INACTIVE);
-                ui.show('tab-attendees');
-                ui.hide('tab-walkin');
-            } else {
-                attendeesBtn?.setAttribute('class', INACTIVE);
-                walkinBtn?.setAttribute('class', ACTIVE);
-                ui.hide('tab-attendees');
-                ui.show('tab-walkin');
+            // aria-selected mirrors the visual state so assistive tech hears which tab is open.
+            for (const [name, btn] of Object.entries(buttons)) {
+                btn?.setAttribute('class', name === tab ? ACTIVE : INACTIVE);
+                btn?.setAttribute('aria-selected', String(name === tab));
+                name === tab ? ui.show(`tab-${name}`) : ui.hide(`tab-${name}`);
             }
 
             ui.text('attendees-count', state.modal.bookings.length);

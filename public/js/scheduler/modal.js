@@ -28,6 +28,7 @@
             };
 
             state.capacity = { show: false, saving: false, error: '' };
+            S.waitlist?.reset();
 
             render.modal();
             await S.modal.fetchDetails(sessionId);
@@ -45,6 +46,9 @@
             if (tab === 'walkin') {
                 S.walkin.loadUsers(state.modal.sessionId);
             }
+            if (tab === 'waitlist') {
+                S.waitlist.load(state.modal.sessionId);
+            }
         },
 
         fetchDetails: async (sessionId) => {
@@ -58,6 +62,8 @@
                 if (json.success) {
                     state.modal.session = json.data;
                     state.modal.bookings = json.data.bookings.map(b => ({ ...b, _pending: false }));
+                    // Tab label count before the waitlist tab is opened.
+                    S.ui.text('waitlist-count', json.data.waitlist_count ?? 0);
                 }
             } catch (err) {
                 console.error('Session Details Error:', err);

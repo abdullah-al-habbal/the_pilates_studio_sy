@@ -14,9 +14,12 @@ class NotificationResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'id' => $this->id,
+            'id' => (int) $this->id,
+            'type' => (string) $this->type,
             'title' => $this->title,
             'message' => $this->message,
+            'data' => $this->data ?? [],
+            'created_at' => $this->created_at?->toISOString(),
             'is_read' => ! $this->isUnread(),
             'read_at' => $this->read_at?->toISOString(),
         ];

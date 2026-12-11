@@ -29,11 +29,11 @@ class AppSettingController extends BaseApiController
         return $this->success(AppSettingResource::collection($settings));
     }
 
-    #[Endpoint('Get app setting by key', description: 'Returns an app setting by its key.')]
+    #[Endpoint('Get app setting by key', description: 'Returns an app setting by its key; 404 for an unknown key. `description` follows the `x-locale` header.')]
     #[PathParameter('key', description: 'The setting key (e.g., "app_name", "contact_email")', type: 'string')]
     public function showByKey(string $key): JsonResponse
     {
-        $setting = $this->appSettingService->getByKey($key);
+        $setting = $this->appSettingService->findByKeyOrFail($key);
 
         return $this->success(new AppSettingResource($setting));
     }

@@ -34,6 +34,8 @@ class ClassSessionController extends BaseApiController
             perPage: $request->integer('per_page') ?: 20,
         );
 
+        ClassSessionResource::preloadWaitlist($sessions->items());
+
         return $this->success(
             ClassSessionResource::collection($sessions)->response()->getData(true),
         );

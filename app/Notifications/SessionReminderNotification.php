@@ -1,9 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Notifications;
 
 use App\Models\ClassSession;
 use App\Models\NotificationTemplate;
+use App\Models\User;
+use App\Notifications\Channels\AppNotificationChannel;
 use App\Notifications\Channels\FcmChannel;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -23,20 +27,20 @@ class SessionReminderNotification extends Notification implements ShouldQueue
         return [60, 300, 900];
     }
 
-    public function via($notifiable): array
+    public function via(User $notifiable): array
     {
         return [
             FcmChannel::class,
-            'database',
+            AppNotificationChannel::class,
         ];
     }
 
-    public function toFcm($notifiable): array
+    public function toFcm(User $notifiable): array
     {
         return $this->buildPayload($notifiable);
     }
 
-    public function toDatabase($notifiable): array
+    public function toDatabase(User $notifiable): array
     {
         $payload = $this->buildPayload($notifiable);
 
@@ -47,9 +51,24 @@ class SessionReminderNotification extends Notification implements ShouldQueue
         ];
     }
 
-    protected function buildPayload(object $notifiable): array
+    public function toAppNotification(User $notifiable): array
     {
-        $locale = $notifiable->preferred_locale ?? app()->getLocale();
+        $locale = in_array($notifiable->preferred_locale ?? 'en', ['en', 'ar'], true) ? ($notifiable->preferred_locale ?? 'en') : 'en';
+        $english = $this->buildPayload($notifiable, 'en');
+        $arabic = $this->buildPayload($notifiable, 'ar');
+        $payload = $locale === 'ar' ? $arabic : $english;
+
+        return [
+            'type' => 'session_reminder',
+            'title' => ['en' => $english['title'], 'ar' => $arabic['title']],
+            'message' => ['en' => $english['body'], 'ar' => $arabic['body']],
+            'data' => $payload['data'],
+        ];
+    }
+
+    protected function buildPayload(User $notifiable, ?string $locale = null): array
+    {
+        $locale ??= $notifiable->preferred_locale ?? app()->getLocale();
 
         $class = $this->session->class;
         $classTitle = $class->getTranslation('title', $locale);

@@ -58,13 +58,11 @@ The hosting account holds three databases: `prod_pilates`, `dev_pilates`, `pilat
 
 ## Cron Jobs status
 
-Hostinger Agent reported (Reported) that **no Cron Jobs exist**. A shell check was inconclusive
-(`crontab` is not available over SSH), so hPanel is the source of truth.
+The user reports that the Laravel scheduler and queue-worker cron jobs are configured on Hostinger. This remains **Reported**, not independently verified over SSH; hPanel is the source of truth.
 
-- **Laravel Scheduler: NOT configured. Pending.**
-- **Queue Worker: NOT configured. Pending.**
-- Effect today: scheduled reminders do not run and queued work is not processed. Production had 4 pending
-  jobs and `failed_jobs` = 0 at the 2026-12 read-only scan (counts may have changed).
+- **Laravel Scheduler: configured (Reported).**
+- **Queue Worker: configured (Reported).**
+- The waitlist sweep is live once the Dev release is deployed. If Dev shares Firebase credentials with Production, Dev pushes can reach real devices; QA must use test accounts.
 
 ## Scheduler configuration
 
@@ -75,7 +73,11 @@ Task,Command,Frequency,Overlap guard,Env condition
 1-hour reminders,`sessions:send-reminders`,every 5 minutes,none,none
 24-hour reminders,`sessions:remind-24h`,daily 08:00 (app timezone),none,none
 Log cleanup,`logs:cleanup`,**not scheduled** (only in the stale `routes/console.php`),n/a,n/a
+Waitlist sweep,`waitlist:process`,every minute,`withoutOverlapping()`,none
 ```
+
+`waitlist:process` closes waitlist entries of started, cancelled or deleted sessions and of closed accounts
+(branch `feature/waitlist`, not deployed yet). Until the hPanel cron exists, nothing closes them on the server.
 
 Artisan paths (Verified: both files exist, mode 644, so run them through `php`, not directly):
 

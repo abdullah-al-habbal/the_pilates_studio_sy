@@ -31,6 +31,7 @@
         use Illuminate\Support\Arr;
         $schedulerTranslations = Arr::dot([
             'scheduler_ui' => __('dashboard.scheduler_ui'),
+            'waitlist_ui' => __('waitlist.admin'),
         ]);
     @endphp
     <script>
@@ -48,6 +49,7 @@
     <script src="{{ \App\Support\Assets\VersionedAsset::url('js/scheduler/render.js') }}"></script>
     <script src="{{ \App\Support\Assets\VersionedAsset::url('js/scheduler/modal.js') }}"></script>
     <script src="{{ \App\Support\Assets\VersionedAsset::url('js/scheduler/walkin.js') }}"></script>
+    <script src="{{ \App\Support\Assets\VersionedAsset::url('js/scheduler/waitlist.js') }}"></script>
     <script src="{{ \App\Support\Assets\VersionedAsset::url('js/scheduler/events.js') }}"></script>
     <script src="{{ \App\Support\Assets\VersionedAsset::url('js/scheduler/main.js') }}"></script>
 </body>

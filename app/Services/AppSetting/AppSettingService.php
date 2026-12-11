@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services\AppSetting;
 
+use App\Models\AppSetting;
 use App\Repositories\Eloquent\AppSetting\AppSettingEloquentRepository;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Collection;
 
 class AppSettingService
@@ -49,9 +51,15 @@ class AppSettingService
         return is_string($value) ? $value : null;
     }
 
-    public function getByKey(string $key): mixed
+    /**
+     * The setting row itself (not its value), for the API.
+     *
+     * @throws ModelNotFoundException<AppSetting> unknown key; rendered as the standard 404 JSON
+     */
+    public function findByKeyOrFail(string $key): AppSetting
     {
-        return $this->get($key);
+        return $this->repository->getByKey($key)
+            ?? throw (new ModelNotFoundException)->setModel(AppSetting::class, [$key]);
     }
 
     public function getAll(): Collection

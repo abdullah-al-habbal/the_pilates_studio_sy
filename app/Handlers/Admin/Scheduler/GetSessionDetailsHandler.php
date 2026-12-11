@@ -9,6 +9,7 @@ use App\Models\BookingSession;
 use App\Queries\Admin\Scheduler\GetSessionDetailsQuery;
 use App\Repositories\Eloquent\ClassSession\ClassSessionEloquentRepository;
 use App\Services\Log\LoggingService;
+use App\Services\Waitlist\WaitlistService;
 use Illuminate\Support\Carbon;
 
 final readonly class GetSessionDetailsHandler
@@ -16,6 +17,7 @@ final readonly class GetSessionDetailsHandler
     public function __construct(
         private ClassSessionEloquentRepository $repository,
         private LoggingService $logger,
+        private WaitlistService $waitlist,
     ) {}
 
     public function handle(GetSessionDetailsQuery $query): array
@@ -89,6 +91,7 @@ final readonly class GetSessionDetailsHandler
             'fill_pct' => $fillPct,
             'available_spots' => $capacity > 0 ? max(0, $capacity - $reserved) : null,
             'is_full' => $capacity > 0 && $reserved >= $capacity,
+            'waitlist_count' => $this->waitlist->liveCount($session->id),
             'bookings' => $bookings,
         ];
     }

@@ -14,7 +14,7 @@ class AppSettingFactory extends Factory
         return [
             'key' => $this->faker->unique()->word(),
             'value' => $this->faker->sentence(),
-            'description' => $this->faker->sentence(),
+            'description' => ['en' => $this->faker->sentence(), 'ar' => 'وصف الإعداد'],
         ];
     }
 }
