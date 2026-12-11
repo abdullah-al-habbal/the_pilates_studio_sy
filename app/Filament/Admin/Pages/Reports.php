@@ -134,13 +134,15 @@ class Reports extends Page implements HasInfolists
 
     public function getPeriodDates(): array
     {
+        $tz = StudioTime::timezone();
+
         return match ($this->period) {
-            'daily' => [Carbon::parse($this->dailyDate)->startOfDay(), Carbon::parse($this->dailyDate)->endOfDay()],
-            'monthly' => [Carbon::parse($this->month . '-01')->startOfMonth(), Carbon::parse($this->month . '-01')->endOfMonth()],
-            'yearly' => [Carbon::create((int) $this->year)->startOfYear(), Carbon::create((int) $this->year)->endOfYear()],
+            'daily' => [Carbon::parse($this->dailyDate, $tz)->startOfDay(), Carbon::parse($this->dailyDate, $tz)->endOfDay()],
+            'monthly' => [Carbon::parse($this->month . '-01', $tz)->startOfMonth(), Carbon::parse($this->month . '-01', $tz)->endOfMonth()],
+            'yearly' => [Carbon::create((int) $this->year, 1, 1, 0, 0, 0, $tz)->startOfYear(), Carbon::create((int) $this->year, 1, 1, 0, 0, 0, $tz)->endOfYear()],
             'custom' => [
-                $this->customStart ? Carbon::parse($this->customStart)->startOfDay() : null,
-                $this->customEnd ? Carbon::parse($this->customEnd)->endOfDay() : null,
+                $this->customStart ? Carbon::parse($this->customStart, $tz)->startOfDay() : null,
+                $this->customEnd ? Carbon::parse($this->customEnd, $tz)->endOfDay() : null,
             ],
             default => [null, null],
         };

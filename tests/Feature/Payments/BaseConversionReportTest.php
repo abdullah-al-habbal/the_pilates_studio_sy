@@ -6,9 +6,11 @@ namespace Tests\Feature\Payments;
 
 use App\Filament\Admin\Pages\Reports;
 use App\Models\ClubExpense;
+use App\Repositories\Eloquent\Booking\BookingEloquentRepository;
 use App\Services\Finance\DailyBalanceService;
 use App\Services\Finance\Payments\ExchangeRateService;
 use App\Support\Time\StudioTime;
+use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -79,6 +81,22 @@ final class BaseConversionReportTest extends PaymentTestCase
         $this->assertSame(2250000, $summary['SYP']->totalRevenue, 'the per-currency total is still exact');
         $this->assertTrue($summary['SYP']->baseConversionExcluded, 'the report must say this currency is missing from the base totals');
         $this->assertFalse($summary['USD']->baseConversionExcluded);
+    }
+
+    #[Test]
+    public function the_reports_page_counts_the_studio_day_after_midnight(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-11 22:30:00', 'UTC'));
+        $this->assign([$this->line($this->usd, 50), $this->line($this->syp, 1500000)])->assertCreated();
+        Filament::setCurrentPanel('admin');
+
+        $page = Livewire::actingAs($this->mainAdmin)->test(Reports::class)->instance();
+        [$start, $end] = $page->getPeriodDates();
+
+        $this->assertSame('2026-12-12', $page->dailyDate);
+        $this->assertSame('2026-12-11 21:00:00', $start->copy()->utc()->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-12 20:59:59', $end->copy()->utc()->format('Y-m-d H:i:s'));
+        $this->assertSame(1, app(BookingEloquentRepository::class)->getTotalCount($start, $end));
     }
 
     #[Test]

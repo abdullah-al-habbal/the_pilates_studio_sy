@@ -19,7 +19,7 @@ Complete and deployed to Dev for QA: offer engine (decisions in [features/waitli
 queued bilingual push + in-app notifications, mobile accept/decline, list filters and search, profile summary,
 `can_join`/`join_blocker` on session cards, scheduler Assign seat, Filament Waitlist resource. Arabic texts approved
 by the product owner (2026-12-12). Mobile contract: [api/mobile-waitlist.md](api/mobile-waitlist.md).
-`composer run test` 2026-12-12: 621 passed (daily balance now uses studio-day edges; the two payment tests that failed
+`composer run test` 2026-12-12: 622 passed (daily balance now uses studio-day edges; the two payment tests that failed
 between 00:00 and 03:00 studio time pass).
 
 ## Results (this snapshot)
