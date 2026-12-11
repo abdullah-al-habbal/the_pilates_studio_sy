@@ -1,6 +1,6 @@
 # Current project state
 
-Snapshot: **2026-12-12 (waitlist offer engine, notifications, mobile API and dashboard)**, branch `feature/waitlist`, local release in progress. Update this file when state changes.
+Snapshot: **2026-12-12 (waitlist offer engine, notifications, mobile API and dashboard)**, branch `feature/waitlist`, deployed to Dev for QA. Update this file when state changes.
 
 ## Stack (installed)
 PHP 8.5.4 locally (`composer.json` requires `^8.4`), Laravel 13.29, Filament v5, MySQL, Sanctum, Spatie Translatable (en/ar),
@@ -15,7 +15,12 @@ Details: [finance/payment-ledger.md](finance/payment-ledger.md).
 
 ## Waitlist
 
-The waitlist offer engine, transactional seat holds, queued bilingual notifications, mobile accept/decline and filter API, scheduler assignment, and Filament resource are implemented on `feature/waitlist`. Dev deployment and hosted QA remain pending this release.
+Complete and deployed to Dev for QA: offer engine (decisions in [features/waitlist.md](features/waitlist.md)), seat holds,
+queued bilingual push + in-app notifications, mobile accept/decline, list filters and search, profile summary,
+`can_join`/`join_blocker` on session cards, scheduler Assign seat, Filament Waitlist resource. Arabic texts approved
+by the product owner (2026-12-12). Mobile contract: [api/mobile-waitlist.md](api/mobile-waitlist.md).
+`composer run test` 2026-12-12: 617 passed; 2 failures in `tests/Feature/Payments` (`BaseConversionReportTest`,
+`MerchandiseAndExpenseSplitTest`) also fail on `f567d20`, before any waitlist work.
 
 ## Results (this snapshot)
 ```csv
@@ -45,14 +50,9 @@ Health check,`/api/v1/public/app-version`
 App/admin `http://127.0.0.1:8000` (login `/admin/login`, operations `/admin/operations`), vite `:5173`.
 
 ## Open items
-- Waitlist release: deploy to Dev and complete the browser and Arabic QA checklist. No new waitlist tables are planned.
-- Branch `feature/waitlist` (uncommitted, 2026-12-11): waitlist core + direct-booking hooks, translatable setting
-  descriptions, `showByKey` 404 + image URL fixes, API `x-locale` middleware. `composer run test`: 577 passed, 2165
-  assertions; `pint --test` passed. Migrations `2026_12_11_000200` (waitlist; session FKs cascade) and `000300` (descriptions) applied to the
-  local dev DB only (000300 rolled back and re-applied cleanly); not run on Dev or Production. Arabic setting texts need
-  a native-speaker review. Offer engine still waits on QA ([features/waitlist.md](features/waitlist.md)).
-  Waitlist is **always on** (no `waitlist_enabled` setting); the scheduler tab shows the session state
-  (open / free spots / started / cancelled / class inactive / no capacity / 24h window) and hides "Add" unless open.
+- Waitlist: QA on Dev (checklist in the release report). Migrations `2026_12_11_000200` and `000300` run on Dev by
+  the deploy; not on Production. Push risk: if Dev shares Firebase credentials with Production, Dev pushes reach real
+  devices; QA uses test accounts.
 - Mobile purchases are `pending_payment` until staff record the money (no gateway); stale ones are cancelled hourly (`bookings:cancel-stale-pending`, TTL `PENDING_PURCHASE_TTL_HOURS`, default 72). Browser-verified locally (card, cancel, dark, mobile 390px).
 - Migration `2026_12_10_000200` (payment_confirmed_at, pending status) applied to the local dev DB only; not run on Dev or Production.
 - Report range boundaries (custom date/period) still use UTC day edges (defaults and `expense_date` now use the studio day); see known-gaps.

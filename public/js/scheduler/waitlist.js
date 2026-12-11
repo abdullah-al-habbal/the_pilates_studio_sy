@@ -29,6 +29,14 @@
 
     state.waitlist = fresh();
 
+    const formatTime = (iso) => {
+        const date = iso ? new Date(iso) : null;
+        if (!date || Number.isNaN(date.getTime())) return '';
+        return date.toLocaleString(document.documentElement.lang || undefined, {
+            weekday: 'short', hour: '2-digit', minute: '2-digit',
+        });
+    };
+
     function entryRow(entry) {
         const user = entry.user ?? { name: '—', phone: '', initial: '?', credits: 0 };
         const confirming = state.waitlist.confirmId === entry.id;
@@ -48,7 +56,7 @@
             ${entry.added_by_staff ? ` · ${escapeHtml(t('added_by_staff'))}` : ''}
         </p>
     </div>
-    ${entry.offer ? `<p class="text-xs text-violet-700 dark:text-violet-300">${escapeHtml(t('offer_expires'))}: ${escapeHtml(entry.offer.expires_at ?? '')}</p>` : ''}
+    ${entry.offer ? `<p class="text-xs text-violet-700 dark:text-violet-300">${escapeHtml(t('offer_expires'))}: ${escapeHtml(formatTime(entry.offer.expires_at))}</p>` : ''}
     ${canAssign ? `<button type="button" data-waitlist-assign="${entry.id}" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-violet-700 hover:bg-violet-50 dark:text-violet-300 dark:hover:bg-violet-900/20" ${state.waitlist.saving ? 'disabled' : ''}>${escapeHtml(t('assign_seat'))}</button>` : ''}
     <button type="button" data-waitlist-remove="${entry.id}"
         class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold ${confirming ? 'bg-red-600 text-white' : 'text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20'}"

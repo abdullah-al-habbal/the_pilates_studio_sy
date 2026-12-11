@@ -281,7 +281,7 @@ class BookingSessionService
                 throw ValidationException::withMessages(['class_session_id' => 'This class has already started. Add it as attended or missed.']);
             }
             $this->assertBookingIsValid($booking);
-            $this->assertSessionHasAvailableSpots($classSession);
+            $this->assertSessionHasAvailableSpots($classSession, staffOrOffer: true);
         } elseif (! $started) {
             throw ValidationException::withMessages(['class_session_id' => 'Attendance can only be recorded for a class that has started.']);
         }

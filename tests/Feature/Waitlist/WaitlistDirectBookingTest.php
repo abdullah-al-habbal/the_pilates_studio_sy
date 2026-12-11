@@ -5,15 +5,18 @@ declare(strict_types=1);
 namespace Tests\Feature\Waitlist;
 
 use App\Enums\Waitlist\WaitlistEntryStatusEnum;
+use App\Enums\Waitlist\WaitlistOfferStatusEnum;
 use App\Enums\Waitlist\WaitlistVacancyFilledViaEnum;
 use App\Enums\Waitlist\WaitlistVacancyStatusEnum;
 use App\Models\ClassSession;
 use App\Models\User;
+use App\Models\WaitlistOffer;
 use App\Models\WaitlistVacancy;
 use App\Services\BookingSession\BookingSessionService;
 use App\Support\Time\StudioTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -57,53 +60,86 @@ final class WaitlistDirectBookingTest extends TestCase
     }
 
     #[Test]
-    public function a_waiter_who_books_the_seat_directly_leaves_the_list_as_booked_directly(): void
+    public function the_offer_holder_who_books_normally_claims_the_offer(): void
     {
         [$session, $waiter] = $this->sessionWithOpenVacancy();
         $booking = $waiter->activeCreditBooking()->firstOrFail();
+        $this->assertSame(WaitlistEntryStatusEnum::OFFERED, $waiter->waitlistEntries()->sole()->status);
 
         $row = $this->bookingSessions->reserve($booking->id, $session->id);
 
         $entry = $waiter->waitlistEntries()->sole();
-        $this->assertSame(WaitlistEntryStatusEnum::BOOKED_DIRECTLY, $entry->status);
+        $this->assertSame(WaitlistEntryStatusEnum::BOOKED, $entry->status);
         $this->assertSame($row->id, $entry->booking_session_id);
         $this->assertSame($booking->id, $entry->booking_id);
+        $this->assertNotNull($entry->accepted_offer_id);
         $this->assertNotNull($entry->resolved_at);
 
         $vacancy = WaitlistVacancy::sole();
         $this->assertSame(WaitlistVacancyStatusEnum::FILLED, $vacancy->status);
-        $this->assertSame(WaitlistVacancyFilledViaEnum::PUBLIC_BOOKING, $vacancy->filled_via);
+        $this->assertSame(WaitlistVacancyFilledViaEnum::WAITLIST_CLAIM, $vacancy->filled_via);
         $this->assertSame($entry->id, $vacancy->filled_entry_id);
         $this->assertSame($row->id, $vacancy->filled_booking_session_id);
-        $this->assertNotNull($vacancy->closed_at);
+        $this->assertSame(WaitlistOfferStatusEnum::ACCEPTED, WaitlistOffer::sole()->status);
     }
 
     #[Test]
-    public function an_outsider_who_takes_the_seat_fills_the_vacancy_and_the_waiter_keeps_waiting(): void
+    public function a_waiter_who_books_an_urgent_seat_leaves_the_list_as_booked_directly(): void
+    {
+        [$session, $waiter] = $this->sessionWithOpenVacancy(StudioTime::now()->addHour());
+        $this->assertSame(0, WaitlistOffer::count());
+
+        $row = $this->bookingSessions->reserve($waiter->activeCreditBooking()->firstOrFail()->id, $session->id);
+
+        $entry = $waiter->waitlistEntries()->sole();
+        $this->assertSame(WaitlistEntryStatusEnum::BOOKED_DIRECTLY, $entry->status);
+        $this->assertSame($row->id, WaitlistVacancy::sole()->filled_booking_session_id);
+        $this->assertSame(WaitlistVacancyFilledViaEnum::PUBLIC_BOOKING, WaitlistVacancy::sole()->filled_via);
+    }
+
+    #[Test]
+    public function an_outsider_cannot_book_a_seat_held_for_an_offer(): void
     {
         [$session, $waiter] = $this->sessionWithOpenVacancy();
         $outsider = $this->client();
 
-        $row = $this->bookingSessions->reserve($outsider->activeCreditBooking()->firstOrFail()->id, $session->id);
+        try {
+            $this->bookingSessions->reserve($outsider->activeCreditBooking()->firstOrFail()->id, $session->id);
+            $this->fail('The held seat was booked by another client.');
+        } catch (ValidationException) {
+        }
+
+        $this->assertSame(WaitlistEntryStatusEnum::OFFERED, $waiter->waitlistEntries()->sole()->status);
+        $this->assertSame(WaitlistVacancyStatusEnum::OPEN, WaitlistVacancy::sole()->status);
+    }
+
+    #[Test]
+    public function staff_booking_an_outsider_withdraws_the_offer_and_the_waiter_keeps_their_place(): void
+    {
+        [$session, $waiter] = $this->sessionWithOpenVacancy();
+        $outsider = $this->client();
+
+        $row = $this->bookingSessions->reserve($outsider->activeCreditBooking()->firstOrFail()->id, $session->id, byAdmin: true);
 
         $this->assertSame(WaitlistEntryStatusEnum::WAITING, $waiter->waitlistEntries()->sole()->status);
+        $this->assertSame(WaitlistOfferStatusEnum::WITHDRAWN, WaitlistOffer::sole()->status);
 
         $vacancy = WaitlistVacancy::sole();
         $this->assertSame(WaitlistVacancyStatusEnum::FILLED, $vacancy->status);
-        $this->assertSame(WaitlistVacancyFilledViaEnum::PUBLIC_BOOKING, $vacancy->filled_via);
+        $this->assertSame(WaitlistVacancyFilledViaEnum::ADMIN_ASSIGN, $vacancy->filled_via);
         $this->assertNull($vacancy->filled_entry_id);
         $this->assertSame($row->id, $vacancy->filled_booking_session_id);
     }
 
     #[Test]
-    public function a_staff_reservation_records_admin_assign(): void
+    public function a_staff_reservation_for_the_offer_holder_is_booked_by_admin(): void
     {
         [$session, $waiter] = $this->sessionWithOpenVacancy();
 
         $this->bookingSessions->reserve($waiter->activeCreditBooking()->firstOrFail()->id, $session->id, byAdmin: true);
 
         $this->assertSame(WaitlistVacancyFilledViaEnum::ADMIN_ASSIGN, WaitlistVacancy::sole()->filled_via);
-        $this->assertSame(WaitlistEntryStatusEnum::BOOKED_DIRECTLY, $waiter->waitlistEntries()->sole()->status);
+        $this->assertSame(WaitlistEntryStatusEnum::BOOKED_BY_ADMIN, $waiter->waitlistEntries()->sole()->status);
     }
 
     #[Test]
@@ -118,7 +154,7 @@ final class WaitlistDirectBookingTest extends TestCase
         ], $admin);
 
         $entry = $waiter->waitlistEntries()->sole();
-        $this->assertSame(WaitlistEntryStatusEnum::BOOKED_DIRECTLY, $entry->status);
+        $this->assertSame(WaitlistEntryStatusEnum::BOOKED_BY_ADMIN, $entry->status);
         $this->assertNotNull($entry->booking_session_id);
 
         $vacancy = WaitlistVacancy::sole();
@@ -135,7 +171,7 @@ final class WaitlistDirectBookingTest extends TestCase
 
         $this->bookingSessions->oneTimeAttend($waiter->id, $session->id, $admin->id);
 
-        $this->assertSame(WaitlistEntryStatusEnum::BOOKED_DIRECTLY, $waiter->waitlistEntries()->sole()->status);
+        $this->assertSame(WaitlistEntryStatusEnum::BOOKED_BY_ADMIN, $waiter->waitlistEntries()->sole()->status);
         $vacancy = WaitlistVacancy::sole();
         $this->assertSame(WaitlistVacancyStatusEnum::FILLED, $vacancy->status);
         $this->assertSame(WaitlistVacancyFilledViaEnum::ADMIN_ASSIGN, $vacancy->filled_via);
@@ -168,7 +204,7 @@ final class WaitlistDirectBookingTest extends TestCase
         $this->bookingSessions->cancel($reservationB->id, $holderB);
         $this->assertSame(2, WaitlistVacancy::query()->open()->count());
 
-        $this->bookingSessions->reserve($this->client()->activeCreditBooking()->firstOrFail()->id, $session->id);
+        $this->bookingSessions->reserve($this->client()->activeCreditBooking()->firstOrFail()->id, $session->id, byAdmin: true);
 
         $vacancies = WaitlistVacancy::query()->orderBy('id')->get();
         $this->assertSame(WaitlistVacancyStatusEnum::FILLED, $vacancies[0]->status, 'the oldest vacancy is the one taken');

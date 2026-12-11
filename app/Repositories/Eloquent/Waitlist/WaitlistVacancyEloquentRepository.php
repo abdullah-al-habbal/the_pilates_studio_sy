@@ -40,6 +40,23 @@ class WaitlistVacancyEloquentRepository
         return $this->model->newQuery()->open()->where('class_session_id', $classSessionId)->count();
     }
 
+    public function heldCounts(array $classSessionIds): array
+    {
+        if ($classSessionIds === []) {
+            return [];
+        }
+
+        return $this->model->newQuery()
+            ->open()
+            ->whereIn('class_session_id', $classSessionIds)
+            ->whereHas('offers', fn ($query) => $query->where('status', 'pending'))
+            ->selectRaw('class_session_id, COUNT(*) AS held')
+            ->groupBy('class_session_id')
+            ->pluck('held', 'class_session_id')
+            ->map(fn ($held): int => (int) $held)
+            ->all();
+    }
+
     public function existsForSession(int $classSessionId): bool
     {
         return $this->model->newQuery()->where('class_session_id', $classSessionId)->exists();
@@ -134,12 +151,6 @@ class WaitlistVacancyEloquentRepository
             ->all();
     }
 
-    /**
-     * Open vacancies a seat taken outside the offer flow fills: those without a pending offer first
-     * (oldest first), so running offers survive when they can.
-     *
-     * @return list<int>
-     */
     public function openIdsToFill(int $classSessionId, int $limit): array
     {
         if ($limit <= 0) {

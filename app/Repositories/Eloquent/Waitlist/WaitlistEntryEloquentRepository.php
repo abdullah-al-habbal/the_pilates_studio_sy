@@ -84,6 +84,7 @@ class WaitlistEntryEloquentRepository
         }
 
         return $this->model->newQuery()
+            ->with('pendingOffer')
             ->live()
             ->where('user_id', $userId)
             ->whereIn('class_session_id', $classSessionIds)
@@ -161,7 +162,7 @@ class WaitlistEntryEloquentRepository
                 $query->whereHas('classSession.class', function (Builder $class) use ($search): void {
                     $class->where('title->en', 'like', "%{$search}%")
                         ->orWhere('title->ar', 'like', "%{$search}%")
-                        ->orWhereHas('instructor', fn (Builder $instructor) => $instructor->where('name', 'like', "%{$search}%"))
+                        ->orWhereHas('instructor', fn (Builder $instructor) => $instructor->where('name->en', 'like', "%{$search}%")->orWhere('name->ar', 'like', "%{$search}%"))
                         ->orWhereHas('category', fn (Builder $category) => $category->where('name->en', 'like', "%{$search}%")->orWhere('name->ar', 'like', "%{$search}%"));
                 });
             })

@@ -76,8 +76,9 @@ Log cleanup,`logs:cleanup`,**not scheduled** (only in the stale `routes/console.
 Waitlist sweep,`waitlist:process`,every minute,`withoutOverlapping()`,none
 ```
 
-`waitlist:process` closes waitlist entries of started, cancelled or deleted sessions and of closed accounts
-(branch `feature/waitlist`, not deployed yet). Until the hPanel cron exists, nothing closes them on the server.
+`waitlist:process` closes waitlist entries of started, cancelled or deleted sessions and of closed accounts,
+expires due offers, promotes late vacancies to urgent and re-sends missed offers. Live on Dev; it needs the
+scheduler cron (reported configured). Waitlist pushes are queued, so they also need the queue-worker cron.
 
 Artisan paths (Verified: both files exist, mode 644, so run them through `php`, not directly):
 

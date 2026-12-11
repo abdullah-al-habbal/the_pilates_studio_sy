@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Resources\WaitlistEntries;
 
+use App\Enums\Waitlist\WaitlistEntryStatusEnum;
 use App\Filament\Admin\Resources\WaitlistEntries\Pages\ListWaitlistEntries;
 use App\Filament\Admin\Resources\WaitlistEntries\Pages\ViewWaitlistEntry;
 use App\Filament\Admin\Resources\WaitlistEntries\Tables\WaitlistEntriesTable;
 use App\Models\WaitlistEntry;
+use App\Services\Waitlist\WaitlistService;
 use BackedEnum;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
@@ -58,7 +61,24 @@ final class WaitlistEntryResource extends Resource
 
     public static function infolist(Schema $schema): Schema
     {
-        return $schema->components([]);
+        $key = 'dashboard.resources.waitlist_entries.fields.';
+
+        return $schema->columns(2)->components([
+            TextEntry::make('user.fullname')->label(__($key . 'client')),
+            TextEntry::make('user.phone_number')->label(__($key . 'phone')),
+            TextEntry::make('class_title')
+                ->label(__($key . 'class'))
+                ->state(fn (WaitlistEntry $record): string => (string) $record->classSession?->class?->getTranslation('title', app()->getLocale(), false)),
+            TextEntry::make('classSession.date')->label(__($key . 'date'))->date(),
+            TextEntry::make('status')->label(__($key . 'status'))->badge()->formatStateUsing(fn (WaitlistEntryStatusEnum $state): string => $state->getLabel()),
+            TextEntry::make('position')
+                ->label(__($key . 'position'))
+                ->state(fn (WaitlistEntry $record): string => (string) (app(WaitlistService::class)->positionOf($record) ?? '—')),
+            TextEntry::make('joined_at')->label(__($key . 'joined'))->dateTime(),
+            TextEntry::make('pendingOffer.expires_at')->label(__($key . 'offer_expires'))->dateTime()->placeholder('—'),
+            TextEntry::make('addedByAdmin.fullname')->label(__($key . 'added_by_staff'))->placeholder('—'),
+            TextEntry::make('resolved_at')->label(__($key . 'resolved'))->dateTime()->placeholder('—'),
+        ]);
     }
 
     public static function canCreate(): bool

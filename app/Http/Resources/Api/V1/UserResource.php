@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace App\Http\Resources\Api\V1;
 
+use App\Services\Waitlist\WaitlistService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -29,6 +30,10 @@ class UserResource extends JsonResource
             'total_remaining_credits' => $this->total_remaining_credits,
             'active_booking' => $this->whenLoaded('activeCreditBooking', fn () => new BookingResource($this->activeCreditBooking))
                 ?? ($this->relationLoaded('activeCreditBooking') === false ? new BookingResource($this->activeCreditBooking) : null),
+            'waitlist' => $this->when(
+                (int) $request->user()?->id === (int) $this->id,
+                fn (): array => app(WaitlistService::class)->profileSummary((int) $this->id),
+            ),
         ];
     }
 }

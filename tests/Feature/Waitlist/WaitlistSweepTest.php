@@ -133,6 +133,6 @@ final class WaitlistSweepTest extends TestCase
         $second = app(WaitlistService::class)->sweep();
 
         $this->assertSame(1, $first['entries']);
-        $this->assertSame(['sessions' => 0, 'entries' => 0, 'accounts' => 0], $second);
+        $this->assertSame(['sessions' => 0, 'entries' => 0, 'accounts' => 0, 'offers_expired' => 0, 'offers_sent' => 0], $second);
     }
 }

@@ -83,6 +83,22 @@ class BookingSessionEloquentRepository
             ->exists();
     }
 
+    public function reservedSessionIdsForUser(int $userId, array $classSessionIds): array
+    {
+        if ($classSessionIds === []) {
+            return [];
+        }
+
+        return $this->model->query()
+            ->where('status', BookingSessionStatusEnum::RESERVED->value)
+            ->whereIn('class_session_id', $classSessionIds)
+            ->whereHas('booking', fn ($q) => $q->where('user_id', $userId))
+            ->distinct()
+            ->pluck('class_session_id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+    }
+
     public function setCancelledAt(int $id, ?int $cancelledByAdminId = null): bool
     {
         return (bool) $this->model->where('id', $id)->update([

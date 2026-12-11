@@ -981,8 +981,8 @@ return [
             'singular' => 'Waitlist Entry',
             'plural' => 'Waitlist',
             'navigation' => 'Waitlist',
-            'fields' => ['client' => 'Client', 'class' => 'Class', 'date' => 'Session date', 'status' => 'Status', 'joined' => 'Joined', 'offer_expires' => 'Offer expires', 'live_history' => 'Live or history', 'added_by_staff' => 'Added by staff', 'has_offer' => 'Has pending offer', 'urgent' => 'Session has urgent vacancy'],
-            'actions' => ['remove' => 'Remove from waitlist', 'assign' => 'Assign seat'],
+            'fields' => ['client' => 'Client', 'class' => 'Class', 'date' => 'Session date', 'status' => 'Status', 'joined' => 'Joined', 'offer_expires' => 'Offer expires', 'live_history' => 'Live or history', 'added_by_staff' => 'Added by staff', 'has_offer' => 'Has pending offer', 'urgent' => 'Session has urgent vacancy', 'category' => 'Category', 'date_from' => 'Session from', 'date_to' => 'Session to', 'phone' => 'Phone', 'position' => 'Position', 'resolved' => 'Closed at', 'offer_status' => 'Offer'],
+            'actions' => ['remove' => 'Remove from waitlist', 'assign' => 'Assign seat', 'removed' => 'The client was removed from the waitlist.'],
         ],
         'booking_sessions' => [
             'singular' => 'Booking Session',

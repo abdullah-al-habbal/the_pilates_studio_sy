@@ -314,8 +314,8 @@ return [
             'singular' => 'طلب انتظار',
             'plural' => 'قائمة الانتظار',
             'navigation' => 'قائمة الانتظار',
-            'fields' => ['client' => 'العميل', 'class' => 'الحصة', 'date' => 'تاريخ الجلسة', 'status' => 'الحالة', 'joined' => 'تاريخ الانضمام', 'offer_expires' => 'انتهاء العرض', 'live_history' => 'نشط أو سجل', 'added_by_staff' => 'أضيف بواسطة الفريق', 'has_offer' => 'لديه عرض معلّق', 'urgent' => 'للجلسة مقعد عاجل'],
-            'actions' => ['remove' => 'إزالة من قائمة الانتظار', 'assign' => 'تعيين مقعد'],
+            'fields' => ['client' => 'العميل', 'class' => 'الحصة', 'date' => 'تاريخ الجلسة', 'status' => 'الحالة', 'joined' => 'تاريخ الانضمام', 'offer_expires' => 'انتهاء العرض', 'live_history' => 'نشط أو سجل', 'added_by_staff' => 'أضيف بواسطة الفريق', 'has_offer' => 'لديه عرض معلّق', 'urgent' => 'للجلسة مقعد عاجل', 'category' => 'الفئة', 'date_from' => 'الجلسة من', 'date_to' => 'الجلسة إلى', 'phone' => 'الهاتف', 'position' => 'الدور', 'resolved' => 'تاريخ الإغلاق', 'offer_status' => 'العرض'],
+            'actions' => ['remove' => 'إزالة من قائمة الانتظار', 'assign' => 'تعيين مقعد', 'removed' => 'أُزيل العميل من قائمة الانتظار.'],
         ],
         'booking_sessions' => [
             'singular' => 'جلسة حجز',

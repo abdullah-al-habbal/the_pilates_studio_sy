@@ -6,13 +6,6 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
-use App\Events\Waitlist\WaitlistEntryBooked;
-use App\Events\Waitlist\WaitlistEntryClosed;
-use App\Events\Waitlist\WaitlistOfferEnded;
-use App\Events\Waitlist\WaitlistOfferSent;
-use App\Events\Waitlist\WaitlistSeatFreed;
-use App\Listeners\Waitlist\NotifyWaitlistClient;
-use App\Listeners\Waitlist\OfferFreedSeats;
 use App\Models\Classes;
 use App\Models\ClassSession;
 use App\Models\Package;
@@ -49,7 +42,6 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
@@ -122,12 +114,6 @@ class ApplicationServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        Event::listen(WaitlistSeatFreed::class, OfferFreedSeats::class);
-        Event::listen(WaitlistOfferEnded::class, OfferFreedSeats::class);
-        Event::listen(WaitlistOfferSent::class, NotifyWaitlistClient::class);
-        Event::listen(WaitlistOfferEnded::class, NotifyWaitlistClient::class);
-        Event::listen(WaitlistEntryBooked::class, NotifyWaitlistClient::class);
-        Event::listen(WaitlistEntryClosed::class, NotifyWaitlistClient::class);
         LanguageSwitch::configureUsing(function (LanguageSwitch $switch) {
             $switch
                 ->locales(['ar', 'en'])

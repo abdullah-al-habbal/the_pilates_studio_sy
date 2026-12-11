@@ -41,7 +41,6 @@ final readonly class GetSessionWaitlistHandler
             'capacity' => (int) $session->total_spots,
             'free_spots' => $freeSpots,
             'open_vacancies' => $open->count(),
-            'free_spots' => $freeSpots,
             'has_urgent_vacancy' => $open->contains(fn ($vacancy) => $vacancy->isUrgent()),
             'entries' => $queue
                 ->map(fn (WaitlistEntry $entry, int $index): array => [

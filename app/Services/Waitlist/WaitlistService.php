@@ -15,8 +15,8 @@ use App\Enums\Waitlist\WaitlistVacancyFilledViaEnum;
 use App\Enums\Waitlist\WaitlistVacancyModeEnum;
 use App\Enums\Waitlist\WaitlistVacancySourceEnum;
 use App\Enums\Waitlist\WaitlistVacancyStatusEnum;
-use App\Events\Waitlist\WaitlistEntryClosed;
 use App\Events\Waitlist\WaitlistEntryBooked;
+use App\Events\Waitlist\WaitlistEntryClosed;
 use App\Events\Waitlist\WaitlistOfferEnded;
 use App\Events\Waitlist\WaitlistSeatFreed;
 use App\Exceptions\WaitlistException;
@@ -46,8 +46,6 @@ use Illuminate\Support\Facades\DB;
  *
  * Always on: there is no setting that switches the waitlist off. Whether one session takes new
  * clients is sessionState().
- *
- * Not here yet (waiting on QA Q1/Q2/Q4): sending offers, claiming, declining, expiring, admin assign.
  */
 final readonly class WaitlistService
 {
@@ -193,7 +191,7 @@ final readonly class WaitlistService
      * Whether the session's waitlist takes new clients right now, and why not (ignores who is
      * asking). $reserved skips the count when the caller already knows it.
      */
-    public function sessionState(ClassSession $session, ?int $reserved = null): WaitlistSessionStateEnum
+    public function sessionState(ClassSession $session, ?int $reserved = null, ?int $held = null): WaitlistSessionStateEnum
     {
         $session->loadMissing('class');
         $capacity = (int) $session->total_spots;
@@ -203,10 +201,20 @@ final readonly class WaitlistService
             $session->class === null || $session->class->trashed() || ! $session->class->isActive() => WaitlistSessionStateEnum::CLASS_INACTIVE,
             ! $session->isScheduled() || ! $session->is_upcoming => WaitlistSessionStateEnum::STARTED,
             $capacity <= 0 => WaitlistSessionStateEnum::NO_CAPACITY,
-            ($reserved ?? $this->classSessions->countReserved($session->id)) < $capacity => WaitlistSessionStateEnum::FREE_SPOTS,
+            ($reserved ?? $this->classSessions->countReserved($session->id)) + ($held ?? $this->heldSpots($session)) < $capacity => WaitlistSessionStateEnum::FREE_SPOTS,
             ! $this->settings->allowInsideCancellationWindow() && $this->cancellationPolicy->isInsideWindow($session) => WaitlistSessionStateEnum::JOIN_WINDOW_CLOSED,
             default => WaitlistSessionStateEnum::OPEN,
         };
+    }
+
+    public function heldSpots(ClassSession $session): int
+    {
+        return $this->vacancies->heldCounts([(int) $session->id])[(int) $session->id] ?? 0;
+    }
+
+    public function bookableSpots(ClassSession $session): int
+    {
+        return max(0, $this->freeSpots($session) - $this->heldSpots($session));
     }
 
     /**
@@ -231,55 +239,61 @@ final readonly class WaitlistService
     }
 
     /**
-     * The `waitlist` block of several session cards with a fixed number of queries: live counts in
-     * one query, the client's own entries in one query, plus one position
-     * query per session the client is waiting on.
-     *
      * @param  iterable<ClassSession>  $sessions
      *
-     * @return array<int, array{available: bool, state: string|null, count: int, my_entry: array<string, mixed>|null}>
+     * @return array<int, array<string, mixed>>
      */
     public function sessionCards(iterable $sessions, ?int $userId): array
     {
-        $cards = [];
-        $full = [];
+        $sessions = collect($sessions)->keyBy(fn (ClassSession $session): int => (int) $session->id);
+        $ids = $sessions->keys()->all();
 
-        foreach ($sessions as $session) {
-            $id = (int) $session->id;
-
-            if (! $session->isFull()) {
-                // Not full, or already over: no waitlist to show. `state` says which.
-                // Known not full, so skip the reserved-seat recount.
-                $cards[$id] = ['available' => false, 'state' => $this->sessionState($session, reserved: 0)->value, 'count' => 0, 'my_entry' => null];
-            } else {
-                $full[$id] = $session;
-            }
+        if ($ids === []) {
+            return [];
         }
 
-        if ($full === []) {
-            return $cards;
-        }
-
-        $ids = array_keys($full);
+        $held = $this->vacancies->heldCounts($ids);
         $counts = $this->entries->liveCountsForSessions($ids);
-        $mine = $userId !== null ? $this->entries->liveForUserInSessions($userId, $ids) : new Collection;
+        $user = $userId !== null ? User::withTrashed()->find($userId) : null;
+        $mine = $user !== null ? $this->entries->liveForUserInSessions($user->id, $ids) : new Collection;
+        $reservedIn = $user !== null ? array_flip($this->bookingSessions->reservedSessionIdsForUser($user->id, $ids)) : [];
+        $clientBlocker = $user !== null ? $this->clientBlocker($user) : null;
+        $cards = [];
 
-        foreach ($full as $id => $session) {
+        foreach ($sessions as $id => $session) {
+            $free = $session->trashed() ? 0 : (int) $session->available_spots;
+            $heldHere = min($free, $held[$id] ?? 0);
+            $state = $this->sessionState($session, reserved: (int) $session->total_spots - $free, held: $heldHere);
             /** @var WaitlistEntry|null $entry */
             $entry = $mine->get($id);
+            $offer = $entry?->pendingOffer;
 
-            // Already known full, so skip the reserved-seat recount.
-            $state = $this->sessionState($session, reserved: (int) $session->total_spots);
+            $blocker = match (true) {
+                $entry !== null => 'already_waiting',
+                isset($reservedIn[$id]) => 'already_reserved',
+                ! $state->acceptsJoins() => $state->value,
+                $user === null => 'login_required',
+                default => $clientBlocker,
+            };
 
             $cards[$id] = [
                 'available' => $state->acceptsJoins(),
                 'state' => $state->value,
                 'count' => $counts[$id] ?? 0,
+                'held_spots' => $heldHere,
+                'bookable_spots' => max(0, $free - $heldHere),
+                'can_join' => $blocker === null,
+                'join_blocker' => $blocker,
                 'my_entry' => $entry === null ? null : [
                     'id' => $entry->id,
                     'status' => $entry->status->value,
                     'status_label' => $entry->status->getLabel(),
                     'position' => $this->entries->positionOf($entry),
+                    'offer' => $offer === null ? null : [
+                        'id' => $offer->id,
+                        'expires_at' => $offer->expires_at?->toISOString(),
+                        'seconds_remaining' => max(0, (int) now()->diffInSeconds($offer->expires_at, false)),
+                    ],
                 ],
             ];
         }
@@ -402,18 +416,6 @@ final readonly class WaitlistService
         return $closed;
     }
 
-    /**
-     * A seat was taken: client booking, offer claim, staff reservation, batch add or walk-in.
-     *
-     * 1. The booker's own live entry ends. Holding a pending offer it is a claim: the offer is
-     *    accepted, its vacancy is filled (`waitlist_claim`, or `admin_assign` when staff booked it)
-     *    and the entry ends `booked` (`booked_by_admin` for staff). Otherwise `booked_directly`.
-     * 2. Open vacancies can never exceed the seats still free. The excess is filled by this
-     *    booking, vacancies without a pending offer first; an offer whose seat this booking took
-     *    is withdrawn and its client goes back to `waiting` in the same place (WaitlistOfferEnded).
-     *
-     * Called inside the caller's transaction with the class session row locked.
-     */
     public function onSeatTaken(
         ClassSession $lockedSession,
         int $userId,
@@ -611,17 +613,16 @@ final readonly class WaitlistService
 
             $now = now();
 
-            // A client who leaves while holding an offer has declined it. Passing the seat to the
-            // next client belongs to the offer engine (waiting on QA Q1/Q2).
             $offerStatus = $status === WaitlistEntryStatusEnum::LEFT
                 ? WaitlistOfferStatusEnum::DECLINED
                 : WaitlistOfferStatusEnum::WITHDRAWN;
             $pending = $this->offers->findPendingForEntry($entry->id, true);
             if ($pending !== null) {
                 $this->offers->update($pending, ['status' => $offerStatus, 'responded_at' => $now]);
-                if ($status === WaitlistEntryStatusEnum::LEFT) {
-                    DB::afterCommit(fn () => event(new WaitlistOfferEnded((int) $pending->id)));
-                }
+                $pendingId = (int) $pending->id;
+                DB::afterCommit(fn () => event($status === WaitlistEntryStatusEnum::LEFT
+                    ? new WaitlistOfferEnded($pendingId)
+                    : new WaitlistSeatFreed($classSessionId)));
             }
             $this->entries->close([$entry->id], $status, $now, $extra);
             if ($status === WaitlistEntryStatusEnum::REMOVED) {
@@ -704,7 +705,7 @@ final readonly class WaitlistService
         if (! $state->acceptsJoins()) {
             throw new WaitlistException(
                 ErrorCodeEnum::WAITLIST_NOT_AVAILABLE,
-                $state->message($this->freeSpots($session)),
+                $state->message($this->bookableSpots($session)),
             );
         }
     }
@@ -714,34 +715,42 @@ final readonly class WaitlistService
      */
     private function assertUserMayJoin(User $user, ClassSession $session): void
     {
-        if ($user->trashed() || $user->status === UserStatusEnum::DEACTIVATED) {
-            throw new WaitlistException(ErrorCodeEnum::DEACTIVATED_USER);
+        $blocker = $this->clientBlocker($user);
+
+        if ($blocker === null || in_array($blocker, ['no_credits', 'limit_reached'], true)) {
+            $blocker = match (true) {
+                $this->bookingSessions->existsForUserAndClassSession($user->id, $session->id) => 'already_reserved',
+                $this->entries->findLiveForUserAndSession($user->id, $session->id) !== null => 'already_waiting',
+                default => $blocker,
+            };
         }
 
-        if ($user->status === UserStatusEnum::FROZEN) {
-            throw new WaitlistException(ErrorCodeEnum::FROZEN_USER);
+        if ($blocker === null) {
+            return;
         }
 
-        if (! $user->isCustomer()) {
-            throw new WaitlistException(ErrorCodeEnum::OPERATION_NOT_ALLOWED, __('waitlist.errors.OPERATION_NOT_ALLOWED'));
-        }
+        throw match ($blocker) {
+            'deactivated' => new WaitlistException(ErrorCodeEnum::DEACTIVATED_USER),
+            'frozen' => new WaitlistException(ErrorCodeEnum::FROZEN_USER),
+            'not_customer' => new WaitlistException(ErrorCodeEnum::OPERATION_NOT_ALLOWED),
+            'already_reserved' => new WaitlistException(ErrorCodeEnum::ALREADY_RESERVED),
+            'already_waiting' => new WaitlistException(ErrorCodeEnum::ALREADY_ON_WAITLIST),
+            'no_credits' => new WaitlistException(ErrorCodeEnum::NO_ACTIVE_BOOKING),
+            default => new WaitlistException(ErrorCodeEnum::WAITLIST_LIMIT_REACHED),
+        };
+    }
 
-        if ($this->bookingSessions->existsForUserAndClassSession($user->id, $session->id)) {
-            throw new WaitlistException(ErrorCodeEnum::ALREADY_RESERVED);
-        }
-
-        if ($this->entries->findLiveForUserAndSession($user->id, $session->id) !== null) {
-            throw new WaitlistException(ErrorCodeEnum::ALREADY_ON_WAITLIST);
-        }
-
-        if ($this->settings->joinRequiresCredits() && $this->eligibility->activeBookingFor($user) === null) {
-            throw new WaitlistException(ErrorCodeEnum::NO_ACTIVE_BOOKING);
-        }
-
+    private function clientBlocker(User $user): ?string
+    {
         $max = $this->settings->maxActivePerUser();
 
-        if ($max > 0 && $this->entries->countLiveForUser($user->id) >= $max) {
-            throw new WaitlistException(ErrorCodeEnum::WAITLIST_LIMIT_REACHED);
-        }
+        return match (true) {
+            $user->trashed() || $user->status === UserStatusEnum::DEACTIVATED => 'deactivated',
+            $user->status === UserStatusEnum::FROZEN => 'frozen',
+            ! $user->isCustomer() => 'not_customer',
+            $this->settings->joinRequiresCredits() && $this->eligibility->activeBookingFor($user) === null => 'no_credits',
+            $max > 0 && $this->entries->countLiveForUser($user->id) >= $max => 'limit_reached',
+            default => null,
+        };
     }
 }

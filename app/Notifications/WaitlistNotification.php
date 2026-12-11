@@ -16,7 +16,7 @@ final class WaitlistNotification extends Notification implements ShouldQueue
     use Queueable;
 
     /** @param array<string, int|string|null> $data */
-    public function __construct(private readonly string $type, private readonly array $data) {}
+    public function __construct(public readonly string $type, public readonly array $data) {}
 
     /** @return list<class-string|string> */
     public function via(object $notifiable): array

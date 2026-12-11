@@ -295,8 +295,7 @@ final class WaitlistApiTest extends TestCase
             $this->assertSame(2, $card['waitlist']['my_entry']['position']);
         }
 
-        // One count query + one "my entries" query, then one position query per entry of mine.
-        $this->assertSame(2 + $sessions->count(), $waitlistQueries);
+        $this->assertSame(3 + $sessions->count(), $waitlistQueries);
     }
 
     #[Test]

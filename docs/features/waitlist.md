@@ -90,19 +90,58 @@ position query per session the client waits on.
 
 ## Offer engine and notifications
 
-Automatic vacancies are offered FIFO to the next eligible client. A pending offer holds its seat for
-client bookings and expires at the response or travel-buffer deadline. Clients can accept or decline;
-staff can assign the next eligible client or a chosen client, and staff bookings withdraw a pending
-offer while returning the entry to its queue position. Urgent vacancies are promoted and shown to
-admins without sending a client offer. The minute sweep expires offers and repairs missed dispatches.
+`WaitlistOfferService` (offers) and `WaitlistService` (queue, seat events). Every write runs in one
+transaction holding the session row lock (order: session, waitlist rows, bookings).
 
-Client events are dispatched after commit and delivered through FCM and the translatable in-app
-notification channel. The mobile API supports accepting and declining offers and notification list
-filters include type and page size.
+Decisions (set by the product owner on 2026-12-12, no open QA questions left):
 
-Proposed defaults when QA does not decide otherwise (each to become a setting QA can flip): a declined or
-expired offer takes the client off the list (Q1); a freed seat is held while an offer is pending, so
-`availableSpots` = total − reserved − pending offers (Q2); urgent vacancies alert admins only, no broadcast (Q4).
+```csv
+Item,Decision
+Q1 decline / expiry,"The entry ends (`declined` / `offer_expired`); the next client is offered at once. The client may rejoin at the end."
+Q2 seat hold,"A pending offer holds its seat against client bookings (`available_spots` = total − reserved − held). Staff (Filament, scheduler batch, walk-in, Assign seat) can still take it: the offer is withdrawn and the client goes back to `waiting` in the same place."
+No credits at offer time,"Skipped this round; stays `waiting` and keeps their place."
+Offer holder books normally,"Counts as accepting (`booked`)."
+Q4 urgent,"No client offer. Admins get the bell alert once and use Assign seat (next eligible or a chosen client) in the scheduler tab or Filament."
+Auto → urgent,"The minute sweep switches an open automatic vacancy without a pending offer to urgent once time left ≤ required, and alerts once. A pending offer runs to its deadline (already capped by the travel buffer)."
+Q5 email,None: bell + push only.
+Q8 push,"FCM + in-app list (`app_notifications`, en/ar) for offer, expired, withdrawn, booked, removed, closed. Queued."
+```
+
+Lifecycle of one freed seat:
+
+1. A reservation is cancelled or capacity rises → `onSeatsFreed` opens a vacancy (`auto` or `urgent`) and
+   fires `WaitlistSeatFreed` after commit.
+2. `OfferFreedSeats` (sync) → `dispatchOffers`: for each open auto vacancy without a pending offer, and only
+   while a seat is really free, the first `waiting` client with credits gets an offer
+   (`expires_at` = min(now + response minutes, start − travel buffer)); entry → `offered`; `WaitlistOfferSent`.
+3. Accept (`POST /waitlists/{id}/accept` or a normal booking by the holder) → `BookingSessionService::reserve`
+   → `onSeatTaken`: offer `accepted`, vacancy `filled` (`waitlist_claim`), entry `booked`; `WaitlistEntryBooked`.
+4. Decline, expiry (sweep) or leaving → offer `declined`/`expired`, entry closed; `WaitlistOfferEnded` → step 2
+   for the next client. Staff removing an offer holder fires `WaitlistSeatFreed` → step 2.
+5. Staff take the seat for someone else, or capacity drops → offer `withdrawn`, entry back to `waiting`;
+   `WaitlistOfferEnded`.
+6. Session cancelled or started → every live entry closed; `WaitlistEntryClosed` per entry.
+
+Events (`app/Events/Waitlist`, `ShouldDispatchAfterCommit`) and listeners (`app/Listeners/Waitlist`,
+auto-discovered; do not also register them by hand or every push is sent twice):
+
+```csv
+Event,Listeners
+`WaitlistSeatFreed`,`OfferFreedSeats` (sync)
+`WaitlistOfferSent`,`NotifyWaitlistClient` (queued): `waitlist_offer`
+`WaitlistOfferEnded`,"`OfferFreedSeats`; `NotifyWaitlistClient`: `waitlist_offer_expired` / `waitlist_offer_withdrawn` (nothing for a decline)"
+`WaitlistEntryBooked`,`NotifyWaitlistClient`: `waitlist_booked`
+`WaitlistEntryClosed`,`NotifyWaitlistClient`: `waitlist_removed` / `waitlist_closed`
+```
+
+`waitlist:process` (every minute): closes entries of started/cancelled sessions and closed accounts, expires
+due offers, promotes late auto vacancies to urgent and re-runs `dispatchOffers` for every session with an open
+vacancy, so a missed dispatch heals within a minute.
+
+Dashboard: Filament **Waitlist** (bookings group; badge = live entries) with search (client name, phone, class
+title en/ar) and filters (status, live/history, session, category, session date range, added by staff,
+pending offer, urgent vacancy); row actions Remove and Assign seat; same table on the client page.
+Mobile contract: [../api/mobile-waitlist.md](../api/mobile-waitlist.md).
 
 ## Setting descriptions
 

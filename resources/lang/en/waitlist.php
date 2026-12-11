@@ -99,5 +99,6 @@ return [
         'assign_confirm' => 'Book the free spot for this client? One credit is used from their active package.',
         'assigned' => 'The spot was booked for the client.',
         'no_eligible' => 'No client on this waitlist has an active package with credits.',
+        'failed' => 'The waitlist could not be updated. Try again.',
     ],
 ];

@@ -14,11 +14,14 @@ use Illuminate\Support\Facades\Lang;
  */
 final class WaitlistException extends DomainException
 {
+    public readonly bool $hasCustomMessage;
+
     public function __construct(
         public readonly ErrorCodeEnum $errorCode,
         ?string $message = null,
     ) {
         $key = 'waitlist.errors.' . $errorCode->value;
+        $this->hasCustomMessage = $message !== null;
 
         parent::__construct($message ?? (Lang::has($key) ? __($key) : $errorCode->getMessage()));
     }

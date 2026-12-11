@@ -48,6 +48,9 @@ final readonly class WaitlistOfferService
                 return 0;
             }
             $sent = 0;
+            $unheld = (int) $session->total_spots
+                - $this->sessions->countReserved($sessionId)
+                - ($this->vacancies->heldCounts([$sessionId])[$sessionId] ?? 0);
             foreach ($this->vacancies->openForSession($sessionId) as $candidate) {
                 $vacancy = $this->vacancies->find($candidate->id, true);
                 if ($vacancy === null || $vacancy->status !== WaitlistVacancyStatusEnum::OPEN || $this->offers->hasPendingForVacancy($vacancy->id)) {
@@ -56,15 +59,17 @@ final readonly class WaitlistOfferService
                 $queue = $this->entries->liveForSession($sessionId, true);
                 $eligible = $queue->filter(fn (WaitlistEntry $entry): bool => $entry->status === WaitlistEntryStatusEnum::WAITING && $entry->user && $this->eligibility->canTakeSeat($entry->user));
                 $mode = $this->timing->modeFor($session, $eligible->count());
-                if ($mode === WaitlistVacancyModeEnum::URGENT) {
+                if ($mode === WaitlistVacancyModeEnum::URGENT || $vacancy->mode === WaitlistVacancyModeEnum::URGENT) {
                     if ($vacancy->mode !== WaitlistVacancyModeEnum::URGENT) {
                         $this->vacancies->update($vacancy, ['mode' => WaitlistVacancyModeEnum::URGENT]);
+                        $promoted = $vacancy;
+                        DB::afterCommit(fn () => $this->alerts->urgentVacancy($promoted->refresh()));
                     }
-                    DB::afterCommit(fn () => $this->alerts->urgentVacancy($vacancy->refresh()));
+
                     continue;
                 }
                 $entry = $eligible->first();
-                if ($entry === null) {
+                if ($entry === null || $unheld - $sent <= 0) {
                     continue;
                 }
                 $expiresAt = $this->timing->offerExpiresAt($session);
@@ -76,7 +81,7 @@ final readonly class WaitlistOfferService
                     'entry_id' => $entry->id,
                     'status' => WaitlistOfferStatusEnum::PENDING,
                     'offered_at' => now(),
-                    'expires_at' => $expiresAt,
+                    'expires_at' => $expiresAt->setTimezone(config('app.timezone')),
                 ]);
                 $this->entries->update($entry, ['status' => WaitlistEntryStatusEnum::OFFERED]);
                 DB::afterCommit(fn () => event(new WaitlistOfferSent($offer->id)));
@@ -88,10 +93,6 @@ final readonly class WaitlistOfferService
     }
 
     /**
-     * The client takes the seat offered to them. The reservation goes through
-     * BookingSessionService::reserve (credits, duplicate and capacity rules), whose onSeatTaken
-     * accepts the offer, fills its vacancy and ends the entry as `booked`.
-     *
      * @throws WaitlistException
      */
     public function accept(User $user, int $entryId): WaitlistEntry
@@ -114,7 +115,6 @@ final readonly class WaitlistOfferService
                 ?? throw new WaitlistException(ErrorCodeEnum::WAITLIST_NO_PENDING_OFFER);
 
             if (! $offer->expires_at->isFuture()) {
-                // Expire it now (committed), then refuse: the seat goes to the next client.
                 $this->end($offer, $entry, WaitlistOfferStatusEnum::EXPIRED, WaitlistEntryStatusEnum::OFFER_EXPIRED);
 
                 return 'expired';
@@ -151,9 +151,6 @@ final readonly class WaitlistOfferService
     }
 
     /**
-     * Staff book a free seat for a waiting client: the one given, or the first eligible in line.
-     * A pending offer the client holds counts as claimed by staff.
-     *
      * @throws WaitlistException
      */
     public function assignByAdmin(int $sessionId, ?int $entryId, User $admin): WaitlistEntry
@@ -204,8 +201,6 @@ final readonly class WaitlistOfferService
                 throw new WaitlistException(ErrorCodeEnum::NO_ACTIVE_BOOKING, collect($e->errors())->flatten()->first());
             }
 
-            // onSeatTaken ended the entry: `booked_by_admin` when it held an offer, otherwise
-            // `booked_directly`. From the waitlist tab it is always a staff booking.
             $entry->refresh();
 
             if ($entry->status !== WaitlistEntryStatusEnum::BOOKED_BY_ADMIN) {

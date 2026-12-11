@@ -7,6 +7,7 @@ namespace App\Actions\V1\Waitlist;
 use App\Commands\Waitlist\ListWaitlistsCommand;
 use App\Handlers\V1\Waitlist\ListWaitlistsHandler;
 use App\Http\Requests\Api\V1\Waitlist\ListWaitlistsRequest;
+use App\Http\Resources\Api\V1\ClassSessionResource;
 use App\Http\Resources\Api\V1\WaitlistEntryCollection;
 use Dedoc\Scramble\Attributes\Endpoint;
 use Dedoc\Scramble\Attributes\Group;
@@ -33,6 +34,13 @@ final readonly class ListWaitlistsAction
                 perPage: $request->getPerPage(),
                 filters: $request->getFilters(),
             ));
+
+            ClassSessionResource::preloadWaitlist(collect($pages)
+                ->flatMap(fn (LengthAwarePaginator $page): array => $page->items())
+                ->map(fn ($entry) => $entry->classSession)
+                ->filter()
+                ->unique('id')
+                ->values());
 
             $data = [];
 
