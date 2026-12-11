@@ -83,8 +83,9 @@ const OperationsAPI = {
         return this.request("/admin/operations/finance/payments/preview", "POST", body);
     },
 
-    getRateHistory() {
-        return this.request("/admin/operations/finance/rates/history");
+    // 5 changes per page, newest first; data.recent_changes_meta = { current_page, last_page, per_page, total }.
+    getRateHistory(page = 1) {
+        return this.request(`/admin/operations/finance/rates/history?page=${encodeURIComponent(page)}`);
     },
 
     // body = { rate, expected_rate }: 409 RATE_CONFLICT when expected_rate is no longer current.

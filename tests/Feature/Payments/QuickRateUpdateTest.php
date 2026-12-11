@@ -112,6 +112,7 @@ final class QuickRateUpdateTest extends PaymentTestCase
     {
         $this->actingAs($this->client)->putJson($this->uri($this->syp->id), ['rate' => '15500'])->assertForbidden();
         $this->actingAs($this->client)->getJson('/admin/operations/finance/rates/history')->assertForbidden();
+        $this->actingAs($this->client)->getJson('/admin/operations/finance/rates/history?page=2')->assertForbidden();
 
         auth()->logout();
         $this->putJson($this->uri($this->syp->id), ['rate' => '15500'])->assertUnauthorized();
@@ -128,11 +129,81 @@ final class QuickRateUpdateTest extends PaymentTestCase
         $changes = $this->actingAs($this->mainAdmin)->getJson('/admin/operations/finance/rates/history')
             ->assertOk()->json('data.recent_changes');
 
-        $this->assertLessThanOrEqual(10, count($changes));
+        $this->assertLessThanOrEqual(5, count($changes));
         $this->assertSame('15500.00000000', $changes[0]['old_rate']);
         $this->assertSame('15700.00000000', $changes[0]['new_rate']);
         $this->assertSame('15000.00000000', $changes[1]['old_rate']);
         $this->assertArrayNotHasKey('reason', $changes[0]);
+    }
+
+    #[Test]
+    public function history_is_paginated_five_per_page(): void
+    {
+        $this->changeRates(7);
+        $total = ExchangeRateAudit::count();
+        $lastPage = (int) ceil($total / 5);
+        $this->assertGreaterThanOrEqual(2, $lastPage);
+
+        $first = $this->actingAs($this->admin)->getJson('/admin/operations/finance/rates/history')
+            ->assertOk()
+            ->assertJsonPath('data.recent_changes_meta', ['current_page' => 1, 'last_page' => $lastPage, 'per_page' => 5, 'total' => $total])
+            ->json('data.recent_changes');
+        $this->assertCount(5, $first);
+        $this->assertSame('15700.00000000', $first[0]['new_rate']);
+
+        $second = $this->actingAs($this->admin)->getJson('/admin/operations/finance/rates/history?page=2')
+            ->assertOk()
+            ->assertJsonPath('data.recent_changes_meta.current_page', 2)
+            ->json('data.recent_changes');
+        $this->assertCount(min(5, $total - 5), $second);
+        // Page 2 continues where page 1 stopped: no overlap, still newest first.
+        $this->assertEmpty(array_intersect(array_column($first, 'id'), array_column($second, 'id')));
+        $this->assertLessThan(min(array_column($first, 'id')), max(array_column($second, 'id')));
+    }
+
+    #[Test]
+    public function a_page_past_the_end_returns_the_last_page(): void
+    {
+        $this->changeRates(7);
+        $lastPage = (int) ceil(ExchangeRateAudit::count() / 5);
+
+        $response = $this->actingAs($this->mainAdmin)->getJson('/admin/operations/finance/rates/history?page=999')
+            ->assertOk()
+            ->assertJsonPath('data.recent_changes_meta.current_page', $lastPage)
+            ->assertJsonPath('data.recent_changes_meta.last_page', $lastPage);
+
+        $this->assertNotEmpty($response->json('data.recent_changes'));
+    }
+
+    #[Test]
+    public function an_invalid_history_page_is_refused(): void
+    {
+        foreach (['0', '-1', 'abc', '1.5'] as $bad) {
+            $this->actingAs($this->admin)->getJson('/admin/operations/finance/rates/history?page=' . $bad)->assertStatus(422);
+        }
+    }
+
+    #[Test]
+    public function an_update_returns_page_one_of_the_history(): void
+    {
+        $this->changeRates(6);
+
+        $response = $this->actingAs($this->admin)->putJson($this->uri($this->syp->id), ['rate' => '16000'])
+            ->assertOk()
+            ->assertJsonPath('data.recent_changes_meta.current_page', 1)
+            ->assertJsonPath('data.recent_changes_meta.per_page', 5)
+            ->assertJsonPath('data.recent_changes_meta.total', ExchangeRateAudit::count())
+            ->assertJsonPath('data.recent_changes.0.new_rate', '16000.00000000');
+
+        $this->assertCount(5, $response->json('data.recent_changes'));
+    }
+
+    /** $count successive SYP changes: 15100, 15200, ... (the last one is 15000 + 100 * $count). */
+    private function changeRates(int $count): void
+    {
+        for ($i = 1; $i <= $count; $i++) {
+            $this->actingAs($this->admin)->putJson($this->uri($this->syp->id), ['rate' => (string) (15000 + 100 * $i)])->assertOk();
+        }
     }
 
     #[Test]

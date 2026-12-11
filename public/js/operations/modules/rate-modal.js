@@ -37,6 +37,8 @@ const DIALOG_ID = "rate-dialog";
 const state = {
     config: null,
     history: [],
+    historyMeta: null,
+    historyLoading: false,
     saving: false,
     error: null,
     fieldErrors: {},
@@ -80,7 +82,7 @@ export async function openRateModal(options = {}) {
             OperationsAPI.getRateHistory().catch(() => ({ data: { recent_changes: [] } })),
         ]);
         state.config = rates.data;
-        state.history = history.data?.recent_changes ?? [];
+        setHistory(history.data);
         render();
     } catch (e) {
         el.innerHTML = frame(`<p class="text-sm text-rose-600" role="alert">${esc(e.message || t("load_failed"))}</p>`);
@@ -161,16 +163,46 @@ function render() {
 
     el.querySelector("[data-rate-cancel]")?.addEventListener("click", () => el.close());
     el.querySelector(`#${DIALOG_ID}-form`)?.addEventListener("submit", onSubmit);
+    bindHistoryPager();
+}
+
+/** Store one page of history from a GET history / PUT rate response (`recent_changes` + `recent_changes_meta`). */
+function setHistory(data) {
+    state.history = Array.isArray(data?.recent_changes) ? data.recent_changes : [];
+    state.historyMeta = data?.recent_changes_meta ?? null;
 }
 
 function historyHtml() {
-    const items = state.history.slice(0, 8);
+    const meta = state.historyMeta;
+    const page = Number(meta?.current_page ?? 1);
+    const pages = Number(meta?.last_page ?? 1);
+    const pager = pages > 1
+        ? `<nav aria-label="${esc(t("history_nav"))}" class="flex items-center justify-between gap-2 pt-2 text-xs">
+                <button type="button" data-history-page="${page - 1}" aria-describedby="${DIALOG_ID}-history-status" ${page <= 1 ? "disabled" : ""}
+                        class="px-3 py-1.5 rounded-lg font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed">${t("history_prev")}</button>
+                <span id="${DIALOG_ID}-history-status" class="text-slate-400 tabular-nums">${esc(t("history_page", { current: page, last: pages }))}</span>
+                <button type="button" data-history-page="${page + 1}" aria-describedby="${DIALOG_ID}-history-status" ${page >= pages ? "disabled" : ""}
+                        class="px-3 py-1.5 rounded-lg font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed">${t("history_next")}</button>
+           </nav>`
+        : "";
+
+    return `
+        <section id="${DIALOG_ID}-history-section" aria-labelledby="${DIALOG_ID}-history" ${state.historyLoading ? 'aria-busy="true"' : ""}
+                 class="pt-2 border-t border-slate-200 dark:border-slate-800">
+            <h2 id="${DIALOG_ID}-history" class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">${t("history_title")}</h2>
+            ${historyListHtml()}
+            ${pager}
+        </section>`;
+}
+
+function historyListHtml() {
+    const items = state.history;
     const formatter = new Intl.DateTimeFormat(document.documentElement.lang || undefined, {
         dateStyle: "short",
         timeStyle: "short",
     });
 
-    const list = items.length === 0
+    return items.length === 0
         ? `<p class="text-xs text-slate-400">${t("history_empty")}</p>`
         : `<ol class="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
             ${items.map((h) => `
@@ -189,12 +221,48 @@ function historyHtml() {
                     </span>
                 </li>`).join("")}
            </ol>`;
+}
 
-    return `
-        <section aria-labelledby="${DIALOG_ID}-history" class="pt-2 border-t border-slate-200 dark:border-slate-800">
-            <h2 id="${DIALOG_ID}-history" class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">${t("history_title")}</h2>
-            ${list}
-        </section>`;
+function bindHistoryPager() {
+    dialog().querySelector(`#${DIALOG_ID}-history-section`)?.addEventListener("click", (event) => {
+        const button = event.target.closest("button[data-history-page]");
+        if (!button || button.disabled) return;
+
+        const page = Number(button.dataset.historyPage);
+        goToHistoryPage(page, page > Number(state.historyMeta?.current_page ?? 1));
+    });
+}
+
+/**
+ * Load one page and re-render only the history section: the rate inputs (and what the admin typed)
+ * are left untouched. Focus stays on the pager, moving to the other button when the clicked one
+ * becomes disabled (first or last page), so keyboard users are not dropped to the document.
+ */
+async function goToHistoryPage(page, forward) {
+    if (state.historyLoading || !(page >= 1)) return;
+
+    const section = () => dialog().querySelector(`#${DIALOG_ID}-history-section`);
+    state.historyLoading = true;
+    section()?.setAttribute("aria-busy", "true");
+
+    try {
+        const result = await OperationsAPI.getRateHistory(page);
+        setHistory(result.data);
+    } catch (e) {
+        OperationsUI.toast(e?.message || t("load_failed"), "error");
+    } finally {
+        state.historyLoading = false;
+    }
+
+    const current = section();
+    if (!current) return;
+
+    current.outerHTML = historyHtml();
+    bindHistoryPager();
+
+    const [prev, next] = section()?.querySelectorAll("button[data-history-page]") ?? [];
+    const target = forward ? (next?.disabled ? prev : next) : (prev?.disabled ? next : prev);
+    target?.focus();
 }
 
 /** Display-only percentage between two stored rates. */
@@ -292,7 +360,7 @@ async function reloadRates() {
     try {
         const [rates, history] = await Promise.all([OperationsAPI.getPaymentRates(), OperationsAPI.getRateHistory()]);
         state.config = rates.data;
-        state.history = history.data?.recent_changes ?? [];
+        setHistory(history.data);
 
         return true;
     } catch {
@@ -304,7 +372,7 @@ async function reloadRates() {
 /** Push the fresh rates to everything on the page that shows or uses them. */
 function broadcast(snapshot) {
     state.config = snapshot;
-    if (Array.isArray(snapshot.recent_changes)) state.history = snapshot.recent_changes;
+    if (Array.isArray(snapshot.recent_changes)) setHistory(snapshot);
 
     for (const fresh of snapshot.currencies ?? []) {
         const known = (window.OperationsCurrencies || []).find((c) => Number(c.id) === Number(fresh.id));

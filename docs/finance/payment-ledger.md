@@ -39,8 +39,8 @@ else `AMOUNT_INVALID`).
 | Method + path | Who | Purpose |
 |---|---|---|
 | GET `finance/rates` | admin, main_admin | active currencies, rates, `rates_token`, `can_override_rates` (= may update rates) |
-| PUT `finance/rates/{currency}` | admin, main_admin | body `rate`, optional `expected_rate`; app-wide update; returns the fresh rates snapshot + `recent_changes`; 409 `RATE_CONFLICT`, 422 base currency / invalid rate |
-| GET `finance/rates/history` | admin, main_admin | last 10 rate changes (currency, old, new, who, when) |
+| PUT `finance/rates/{currency}` | admin, main_admin | body `rate`, optional `expected_rate`; app-wide update; returns the fresh rates snapshot + page 1 of `recent_changes` / `recent_changes_meta`; 409 `RATE_CONFLICT`, 422 base currency / invalid rate |
+| GET `finance/rates/history?page=N` | admin, main_admin | rate changes, newest first, 5 per page (currency, old, new, who, when) + `recent_changes_meta` {`current_page`, `last_page`, `per_page`, `total`}; a page past the end returns the last page, `page` < 1 or non-integer is 422 |
 | POST `finance/payments/preview` | admin, main_admin (refund purposes: main_admin) | server-side exact total, difference, closing options, per-line base values; writes nothing |
 | GET `finance/rate-audits` | admin, main_admin | last 50 rate changes and back-dated manual rates |
 | POST `packages/{id}/assign`, `store/orders`, `store/walk-in-order`, `finance/expenses` | admin, main_admin | accept `payments[]`, `rates_token`, header `Idempotency-Key` |

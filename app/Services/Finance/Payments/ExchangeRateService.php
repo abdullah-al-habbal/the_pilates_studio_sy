@@ -14,6 +14,9 @@ use Illuminate\Support\Facades\DB;
 
 final class ExchangeRateService
 {
+    /** Rate changes per page in the quick rate modal. */
+    public const HISTORY_PER_PAGE = 5;
+
     /** @var array{actor: ?int, ip: ?string}|null */
     public static ?array $auditContext = null;
 
@@ -137,16 +140,22 @@ final class ExchangeRateService
     }
 
     /**
-     * Latest rate changes, newest first, for the quick rate modal.
+     * One page of app-wide rate changes, newest first. A page past the end returns the last page,
+     * so the modal never shows an empty page while older changes exist.
      *
-     * @return Collection<int, array{id: int, currency_id: int, currency_code: ?string, old_rate: ?string, new_rate: string, changed_by: ?string, changed_at: ?string}>
+     * @return array{recent_changes: list<array<string, mixed>>, recent_changes_meta: array{current_page: int, last_page: int, per_page: int, total: int}}
      */
-    public function recentChanges(int $limit = 10): Collection
+    public function recentChangesPage(int $page = 1, int $perPage = self::HISTORY_PER_PAGE): array
     {
-        return ExchangeRateAudit::query()
+        $perPage = max(1, $perPage);
+        $total = ExchangeRateAudit::query()->count();
+        $lastPage = max(1, intdiv($total + $perPage - 1, $perPage));
+        $page = min(max(1, $page), $lastPage);
+
+        $rows = ExchangeRateAudit::query()
             ->with(['currency:id,code', 'changedBy:id,fullname'])
             ->latest('id')
-            ->limit($limit)
+            ->forPage($page, $perPage)
             ->get()
             ->map(fn (ExchangeRateAudit $audit): array => [
                 'id' => $audit->id,
@@ -157,6 +166,12 @@ final class ExchangeRateService
                 'changed_by' => $audit->changedBy?->fullname,
                 'changed_at' => $audit->changed_at?->toIso8601String(),
             ])
-            ->values();
+            ->values()
+            ->all();
+
+        return [
+            'recent_changes' => $rows,
+            'recent_changes_meta' => ['current_page' => $page, 'last_page' => $lastPage, 'per_page' => $perPage, 'total' => $total],
+        ];
     }
 }

@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Gate;
 
 /**
  * Quick, app-wide exchange-rate update (operations sidebar + payment-line "Update rate" button).
- * Returns the fresh rates snapshot (new rates_token) and the recent changes, so the UI refreshes
+ * Returns the fresh rates snapshot (new rates_token) and page 1 of the recent changes, so the UI refreshes
  * open payment editors without another request. 409 RATE_CONFLICT when expected_rate is outdated.
  */
 final readonly class UpdateExchangeRateAction
@@ -40,8 +40,7 @@ final readonly class UpdateExchangeRateAction
             return $this->success(
                 data: $this->rates->snapshot(true) + [
                     'updated' => ['currency_id' => $updated->id, 'code' => $updated->code, 'rate' => $this->rates->currentRate($updated)],
-                    'recent_changes' => $this->rates->recentChanges()->all(),
-                ],
+                ] + $this->rates->recentChangesPage(),
                 message: 'Exchange rate updated.',
             );
         } catch (FinancialRuleException $e) {
