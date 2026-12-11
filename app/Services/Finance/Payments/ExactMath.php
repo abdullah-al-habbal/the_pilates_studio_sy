@@ -83,6 +83,32 @@ final class ExactMath
     }
 
     /**
+     * Display text for a base-currency value: exact when it fits in $scale decimals ("28", "27.5"),
+     * otherwise rounded with "≈" ("≈ 27.1"); a non-zero value too small to show is "< 0.01", never "0".
+     * Display only: validation and storage always use the exact value.
+     */
+    public static function display(BigRational $value, int $scale = 2): string
+    {
+        $scale = max(0, $scale);
+
+        try {
+            return self::plain($value->toScale($scale)->strippedOfTrailingZeros());
+        } catch (MathException) {
+            // Not exact within $scale decimals: fall through to a rounded approximation.
+        }
+
+        $rounded = $value->toScale($scale, RoundingMode::HalfUp)->strippedOfTrailingZeros();
+
+        if ($rounded->isZero()) {
+            $smallest = BigDecimal::one()->withPointMovedLeft($scale);
+
+            return ($value->isNegative() ? '> -' : '< ') . self::plain($smallest);
+        }
+
+        return '≈ ' . self::plain($rounded);
+    }
+
+    /**
      * Normalises a rate to the stored DECIMAL(20,8) string, rejecting anything inexact or invalid.
      *
      * @throws FinancialRuleException

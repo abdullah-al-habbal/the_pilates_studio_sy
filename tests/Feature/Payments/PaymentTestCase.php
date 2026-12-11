@@ -39,8 +39,6 @@ abstract class PaymentTestCase extends TestCase
     {
         parent::setUp();
 
-        config(['payments.split_enabled' => true]);
-
         Language::factory()->create(['code' => 'en', 'is_default' => true, 'is_active' => true]);
 
         $this->usd = Currency::query()->firstOrCreate(

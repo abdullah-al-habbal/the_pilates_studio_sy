@@ -212,7 +212,7 @@ final class RefundPaymentService
             return $this->refundSameCurrency($refundable, $request, $context, $lines, $actor, $at, $suggestion);
         }
 
-        $resolved = $this->resolver->resolve($lines, $actor, $context->originalRates, $request->ratesToken);
+        $resolved = $this->resolver->resolve($lines, $context->originalRates, $request->ratesToken);
 
         $remaining = $context->valueRemaining;
 

@@ -11,7 +11,6 @@ use App\Models\Package;
 use App\Models\PaymentEntry;
 use App\Models\User;
 use App\Services\Booking\BookingService;
-use App\Services\Currency\CurrencyService;
 use App\Services\Currency\PricingService;
 use App\Services\Finance\Payments\PurchasePaymentService;
 use App\Support\Time\StudioTime;
@@ -31,9 +30,9 @@ class CreateBooking extends CreateRecord
     }
 
     /**
-     * With split payments enabled the booking and its payment lines are recorded together, in one
-     * transaction, through the same engine as the operations modal. A payment that does not match the
-     * base price exactly rolls everything back. With the feature off the legacy behaviour is unchanged.
+     * The booking and its payment lines are recorded together, in one transaction, through the same
+     * engine as the operations modal. A payment that does not match the base price exactly rolls
+     * everything back.
      */
     protected function handleRecordCreation(array $data): Model
     {
@@ -47,31 +46,6 @@ class CreateBooking extends CreateRecord
         }
 
         $actor = auth()->user();
-
-        if (! config('payments.split_enabled')) {
-            // Legacy single-currency path: still goes through the booking service and writes the
-            // ledger line, so a booking made here is never invisible to revenue reports.
-            $baseCurrencyId = app(CurrencyService::class)->getBaseCurrency()->id;
-
-            return app(BookingService::class)->createFromPackage(new CreateBookingCommand(
-                user: $user,
-                package: $package,
-                expiresAt: $package->validity_days ? StudioTime::validUntil($package->validity_days) : null,
-                currencyId: $baseCurrencyId,
-                paidAmount: $basePrice,
-                exchangeRateSnapshot: app(PricingService::class)->getExchangeRateForSnapshot($baseCurrencyId),
-                createdBy: auth()->id(),
-                afterCreate: fn (Booking $booking) => app(PurchasePaymentService::class)->recordUnvalidatedSingleLine(
-                    $booking,
-                    PaymentEntry::TYPE_BOOKING,
-                    $basePrice,
-                    $baseCurrencyId,
-                    $basePrice,
-                    $actor,
-                    $booking->purchased_at,
-                ),
-            ));
-        }
 
         try {
             $payments = PaymentLineDTO::listFrom(array_values($data['payments'] ?? [])) ?? [];

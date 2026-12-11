@@ -107,7 +107,7 @@ class MerchandiseOrderForm
 
                             return PaymentFormSupport::summary($price, $get('payments'));
                         })
-                        ->visible(fn ($livewire): bool => ($livewire->record ?? null) === null && (bool) config('payments.split_enabled'))
+                        ->visible(fn ($livewire): bool => ($livewire->record ?? null) === null)
                         ->columnSpanFull(),
 
                     Repeater::make('payments')
@@ -131,7 +131,7 @@ class MerchandiseOrderForm
                         ->live()
                         ->defaultItems(0)
                         ->addActionLabel('Add currency')
-                        ->visible(fn ($livewire): bool => ($livewire->record ?? null) === null && (bool) config('payments.split_enabled'))
+                        ->visible(fn ($livewire): bool => ($livewire->record ?? null) === null)
                         ->columnSpanFull(),
 
                     DateTimePicker::make('ordered_at')

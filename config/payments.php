@@ -3,11 +3,7 @@
 declare(strict_types=1);
 
 return [
-    // Multi-currency split payments (docs/finance/payment-ledger.md): always on, not env-controlled.
-    // Tests may override it to false to exercise the legacy single-currency code path.
-    'split_enabled' => true,
-
-    // Maximum decimals accepted for a system rate or a manual override. Storage is DECIMAL(20,8).
+    // Maximum decimals accepted for an exchange rate. Storage is DECIMAL(20,8).
     'rate_max_decimals' => 4,
 
     // Mobile purchases wait for staff to confirm the money. After this many hours an unconfirmed

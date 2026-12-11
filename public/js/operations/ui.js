@@ -270,6 +270,10 @@ const OperationsUI = {
         // underneath at the same time would drop the admin two levels in one keypress.
         if (document.querySelector(".swal2-container")) return;
 
+        // A native modal <dialog> (e.g. the quick rate modal) above us handles its own ESC;
+        // closing the modal underneath too would discard the admin's work there.
+        if (document.querySelector("dialog:modal")) return;
+
         OperationsUI.closeModal();
     });
 

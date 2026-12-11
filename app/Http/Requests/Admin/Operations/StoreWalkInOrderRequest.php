@@ -38,8 +38,6 @@ final class StoreWalkInOrderRequest extends FormRequest
             'payments' => ['nullable', 'array', 'max:50'],
             'payments.*.currency_id' => ['required_with:payments', 'integer'],
             'payments.*.amount' => ['required_with:payments', 'integer', 'min:1'],
-            'payments.*.rate' => ['nullable'],
-            'payments.*.rate_reason' => ['nullable', 'string', 'max:500'],
             'rates_token' => ['nullable', 'string', 'size:64'],
             'fullname' => ['required', 'string', 'max:255'],
             'phone_number' => [

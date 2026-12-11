@@ -6,11 +6,13 @@ namespace Tests\Feature\Payments;
 
 use App\Enums\Finance\PaymentOriginEnum;
 use App\Enums\Finance\PaymentRateSourceEnum;
+use App\Exceptions\FinancialRuleException;
 use App\Models\Booking;
 use App\Models\Currency;
 use App\Models\PaymentEntry;
 use App\Models\RateOverrideAudit;
 use App\Models\User;
+use App\Services\Finance\Payments\ExchangeRateService;
 use PHPUnit\Framework\Attributes\Test;
 
 final class SplitPurchaseTest extends PaymentTestCase
@@ -135,36 +137,33 @@ final class SplitPurchaseTest extends PaymentTestCase
     }
 
     #[Test]
-    public function admin_and_main_admin_may_override_a_rate_with_a_reason_and_it_is_audited(): void
+    public function a_per_line_rate_is_refused_and_nothing_is_written(): void
     {
-        // Negotiated rate 12000: 120000 SYP = 10 USD.
-        foreach ([$this->admin, $this->mainAdmin] as $i => $actor) {
-            $customer = User::factory()->create();
-
+        foreach ([$this->admin, $this->mainAdmin] as $actor) {
             $this->assign(
-                [$this->line($this->usd, 140), $this->line($this->syp, 120000, ['rate' => '12000', 'rate_reason' => 'Negotiated'])],
+                [$this->line($this->usd, 140), $this->line($this->syp, 120000, ['rate' => '12000'])],
                 as: $actor,
-                for: $customer,
-            )->assertCreated();
-
-            $entry = PaymentEntry::query()->where('currency_code', 'SYP')->latest('id')->firstOrFail();
-            $this->assertSame(PaymentRateSourceEnum::MANUAL_OVERRIDE, $entry->rate_source);
-            $this->assertSame('12000.00000000', $entry->rate_applied);
-
-            $audit = RateOverrideAudit::query()->latest('id')->firstOrFail();
-            $this->assertSame($actor->id, $audit->actor_id);
-            $this->assertSame('15000.00000000', $audit->system_rate);
-            $this->assertSame('12000.00000000', $audit->applied_rate);
-            $this->assertSame('Negotiated', $audit->reason);
-            $this->assertSame($entry->rate_override_audit_id, $audit->id);
+                for: User::factory()->create(),
+            )->assertStatus(422)->assertJsonPath('code', FinancialRuleException::RATE_CHANGE_FORBIDDEN);
         }
+
+        $this->assertSame(0, Booking::count());
+        $this->assertSame(0, PaymentEntry::count());
+        $this->assertSame(0, RateOverrideAudit::count());
     }
 
     #[Test]
-    public function an_override_without_a_reason_is_rejected(): void
+    public function a_new_system_rate_applies_to_the_next_payment_at_once(): void
     {
-        $this->assign([$this->line($this->usd, 140), $this->line($this->syp, 120000, ['rate' => '12000'])])->assertStatus(422);
-        $this->assertSame(0, Booking::count());
+        // 140 USD + 150000 SYP at the updated rate 15000 -> 10 USD: exact 150.
+        app(ExchangeRateService::class)->updateRate($this->syp, '15000', $this->admin);
+        $this->assign([$this->line($this->usd, 140), $this->line($this->syp, 150000)])->assertCreated();
+
+        app(ExchangeRateService::class)->updateRate($this->syp->refresh(), '12000', $this->admin);
+        $this->assign([$this->line($this->usd, 140), $this->line($this->syp, 120000)], for: User::factory()->create())->assertCreated();
+
+        $rates = PaymentEntry::query()->where('currency_code', 'SYP')->orderBy('id')->pluck('rate_applied')->all();
+        $this->assertSame(['15000.00000000', '12000.00000000'], $rates, 'each payment keeps the rate it was recorded with');
     }
 
     #[Test]
@@ -216,26 +215,6 @@ final class SplitPurchaseTest extends PaymentTestCase
         $this->actingAs($this->admin)->postJson($this->assignUri($package), ['user_id' => $this->client->id, 'currency_id' => $this->syp->id])
             ->assertStatus(422)->assertJsonPath('code', 'PAYMENT_TOTAL_MISMATCH');
         $this->assertSame(0, Booking::count());
-    }
-
-    #[Test]
-    public function payment_lines_are_refused_while_the_feature_is_off(): void
-    {
-        config(['payments.split_enabled' => false]);
-
-        $this->assign([$this->line($this->usd, 150)])->assertStatus(422);
-        $this->assertSame(0, Booking::count());
-    }
-
-    #[Test]
-    public function feature_off_keeps_the_legacy_flow_and_still_writes_the_ledger(): void
-    {
-        config(['payments.split_enabled' => false]);
-
-        $this->actingAs($this->admin)->postJson($this->assignUri(), ['user_id' => $this->client->id, 'currency_id' => $this->syp->id])->assertCreated();
-
-        $this->assertSame(1, PaymentEntry::count());
-        $this->assertSame(2250000, PaymentEntry::first()->amount);
     }
 
     private function extractField($response, string $key): mixed

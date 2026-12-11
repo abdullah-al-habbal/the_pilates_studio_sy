@@ -23,6 +23,7 @@ final class FinancialRuleException extends RuntimeException
     public const REFUND_TOTAL_MISMATCH = 'REFUND_TOTAL_MISMATCH';
     public const RATE_CHANGE_FORBIDDEN = 'RATE_CHANGE_FORBIDDEN';
     public const RATE_INVALID = 'PAYMENT_RATE_INVALID';
+    public const RATE_CONFLICT = 'RATE_CONFLICT';
 
     /**
      * @param  array<string, mixed>  $context

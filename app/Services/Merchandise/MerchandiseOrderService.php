@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Services\Merchandise;
 
 use App\DTOs\Operations\PlaceOrderDTO;
-use App\Exceptions\FinancialRuleException;
 use App\Models\CenterMerchandise;
 use App\Models\MerchandiseOrder;
 use App\Models\PaymentEntry;
@@ -38,13 +37,7 @@ class MerchandiseOrderService
 
     private function createOrder(PlaceOrderDTO $dto): MerchandiseOrder
     {
-        $split = (bool) config('payments.split_enabled');
-
-        if ($dto->payments !== null && ! $split) {
-            throw new FinancialRuleException(FinancialRuleException::LINES_NOT_ALLOWED, 'Split payments are not enabled.');
-        }
-
-        return DB::transaction(function () use ($dto, $split): MerchandiseOrder {
+        return DB::transaction(function () use ($dto): MerchandiseOrder {
             /** @var CenterMerchandise $item */
             $item = CenterMerchandise::lockForUpdate()->findOrFail($dto->merchandiseId);
 
@@ -66,63 +59,36 @@ class MerchandiseOrderService
             $actor = $dto->createdBy !== null ? User::find($dto->createdBy) : null;
             $orderedAt = $dto->orderedAt ?? now();
 
-            if (! $split) {
-                $currencyId = (int) $dto->currencyId;
-                $paidAmount = $this->pricingService->calculateAmount($priceBase, $currencyId);
+            // Payment fields are stamped by the payment service from the validated lines.
+            $order = MerchandiseOrder::create([
+                'merchandise_id' => $dto->merchandiseId,
+                'customer_id' => $dto->customerId,
+                'created_by' => $dto->createdBy,
+                'quantity' => $dto->quantity,
+                'ordered_at' => $orderedAt,
+            ]);
 
-                $order = MerchandiseOrder::create([
-                    'merchandise_id' => $dto->merchandiseId,
-                    'customer_id' => $dto->customerId,
-                    'created_by' => $dto->createdBy,
-                    'quantity' => $dto->quantity,
-                    'ordered_at' => $orderedAt,
-                    'currency_id' => $currencyId,
-                    'paid_amount' => $paidAmount,
-                    'exchange_rate_snapshot' => $this->pricingService->getExchangeRateForSnapshot($currencyId),
-                ]);
-
-                $this->purchasePayments->recordUnvalidatedSingleLine(
+            if ($dto->payments !== null) {
+                $this->purchasePayments->record(
                     $order,
                     PaymentEntry::TYPE_MERCHANDISE_ORDER,
                     $priceBase,
-                    $currencyId,
-                    $paidAmount,
+                    $dto->payments,
+                    $actor,
+                    $orderedAt,
+                    $dto->ratesToken,
+                    $dto->purchaseKey,
+                );
+            } else {
+                $this->purchasePayments->recordSingleCurrency(
+                    $order,
+                    PaymentEntry::TYPE_MERCHANDISE_ORDER,
+                    $priceBase,
+                    (int) $dto->currencyId,
                     $actor,
                     $orderedAt,
                     $dto->purchaseKey,
                 );
-            } else {
-                // Payment fields are stamped by the payment service from the validated lines.
-                $order = MerchandiseOrder::create([
-                    'merchandise_id' => $dto->merchandiseId,
-                    'customer_id' => $dto->customerId,
-                    'created_by' => $dto->createdBy,
-                    'quantity' => $dto->quantity,
-                    'ordered_at' => $orderedAt,
-                ]);
-
-                if ($dto->payments !== null) {
-                    $this->purchasePayments->record(
-                        $order,
-                        PaymentEntry::TYPE_MERCHANDISE_ORDER,
-                        $priceBase,
-                        $dto->payments,
-                        $actor,
-                        $orderedAt,
-                        $dto->ratesToken,
-                        $dto->purchaseKey,
-                    );
-                } else {
-                    $this->purchasePayments->recordSingleCurrency(
-                        $order,
-                        PaymentEntry::TYPE_MERCHANDISE_ORDER,
-                        $priceBase,
-                        (int) $dto->currencyId,
-                        $actor,
-                        $orderedAt,
-                        $dto->purchaseKey,
-                    );
-                }
             }
 
             $item->decrement('stock_quantity', $dto->quantity);

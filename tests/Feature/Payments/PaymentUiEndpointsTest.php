@@ -32,18 +32,14 @@ final class PaymentUiEndpointsTest extends PaymentTestCase
     }
 
     #[Test]
-    public function the_rates_endpoint_reports_flag_token_and_override_permission(): void
+    public function the_rates_endpoint_reports_token_and_rate_permission(): void
     {
         foreach ([$this->admin, $this->mainAdmin] as $user) {
             $this->actingAs($user)->getJson('/admin/operations/finance/rates')
                 ->assertOk()
-                ->assertJsonPath('data.split_enabled', true)
                 ->assertJsonPath('data.can_override_rates', true)
                 ->assertJsonPath('data.rates_token', $this->token());
         }
-
-        config(['payments.split_enabled' => false]);
-        $this->actingAs($this->admin)->getJson('/admin/operations/finance/rates')->assertJsonPath('data.split_enabled', false);
     }
 
     #[Test]
@@ -81,6 +77,61 @@ final class PaymentUiEndpointsTest extends PaymentTestCase
     }
 
     #[Test]
+    public function a_mixed_usd_and_syp_payment_is_rechecked_against_each_new_rate(): void
+    {
+        // $128 package paid with $100 + 420,000 SYP.
+        $package = $this->packageWithBasePrice(128);
+        $lines = [$this->line($this->usd, 100), $this->line($this->syp, 420000)];
+
+        // 15,000: exactly $28 in SYP.
+        $this->packagePreview($lines, $package->id)
+            ->assertJsonPath('data.valid', true)
+            ->assertJsonPath('data.difference_display', '0')
+            ->assertJsonPath('data.target_display', '128')
+            ->assertJsonPath('data.total_display', '128')
+            ->assertJsonPath('data.lines.1.base_value_display', '28');
+
+        // 14,000: the same SYP is now $30, so $2 over, and nothing can "close" an overpayment.
+        $this->syp->update(['exchange_rate' => 14000]);
+        $this->packagePreview($lines, $package->id)
+            ->assertJsonPath('data.valid', false)
+            ->assertJsonPath('data.difference_direction', 'above')
+            ->assertJsonPath('data.difference_display', '2')
+            ->assertJsonPath('data.closing_options', []);
+        $this->packagePreview([$this->line($this->usd, 100), $this->line($this->syp, 392000)], $package->id)
+            ->assertJsonPath('data.valid', true);
+
+        // 15,500: 420,000 SYP is 840/31 USD. Exact fields keep the fraction; display text never does.
+        $this->syp->update(['exchange_rate' => 15500]);
+        $response = $this->packagePreview($lines, $package->id)
+            ->assertJsonPath('data.valid', false)
+            ->assertJsonPath('data.difference_direction', 'below')
+            ->assertJsonPath('data.difference', '28/31')
+            ->assertJsonPath('data.difference_display', '≈ 0.9')
+            ->assertJsonPath('data.total_display', '≈ 127.1')
+            ->assertJsonPath('data.lines.1.base_value_display', '≈ 27.1');
+
+        $options = collect($response->json('data.closing_options'))->keyBy('code');
+        $this->assertSame(14000, $options['SYP']['amount'], '420,000 + 14,000 = 434,000 SYP = $28 at 15,500');
+        $this->assertArrayNotHasKey('USD', $options->all(), 'no whole-dollar amount closes 28/31 USD');
+
+        $this->packagePreview([$this->line($this->usd, 100), $this->line($this->syp, 434000)], $package->id)
+            ->assertJsonPath('data.valid', true);
+    }
+
+    #[Test]
+    public function a_tiny_mismatch_is_never_displayed_as_zero(): void
+    {
+        $package = $this->packageWithBasePrice(128);
+
+        // One SYP too many at 15,000 = 1/15000 USD over.
+        $this->packagePreview([$this->line($this->usd, 100), $this->line($this->syp, 420001)], $package->id)
+            ->assertJsonPath('data.valid', false)
+            ->assertJsonPath('data.difference_direction', 'above')
+            ->assertJsonPath('data.difference_display', '< 0.01');
+    }
+
+    #[Test]
     public function the_preview_reports_overpayment(): void
     {
         $this->packagePreview([$this->line($this->usd, 151)])
@@ -98,7 +149,7 @@ final class PaymentUiEndpointsTest extends PaymentTestCase
     }
 
     #[Test]
-    public function the_preview_rejects_an_inactive_currency_and_a_customer_style_override_without_reason(): void
+    public function the_preview_rejects_an_inactive_currency_and_a_per_line_rate(): void
     {
         $this->syp->update(['is_active' => false]);
         $this->packagePreview([$this->line($this->syp, 1500000)])
@@ -106,7 +157,7 @@ final class PaymentUiEndpointsTest extends PaymentTestCase
 
         $this->syp->update(['is_active' => true]);
         $this->packagePreview([$this->line($this->syp, 1500000, ['rate' => '16000'])])
-            ->assertOk()->assertJsonPath('data.valid', false)->assertJsonPath('data.code', FinancialRuleException::RATE_INVALID);
+            ->assertOk()->assertJsonPath('data.valid', false)->assertJsonPath('data.code', FinancialRuleException::RATE_CHANGE_FORBIDDEN);
     }
 
     #[Test]
@@ -244,16 +295,13 @@ final class PaymentUiEndpointsTest extends PaymentTestCase
     }
 
     #[Test]
-    public function a_merchandise_refund_is_main_admin_only_and_needs_the_flag_for_lines(): void
+    public function a_merchandise_refund_is_main_admin_only(): void
     {
         $order = $this->paidOrder();
         $uri = "/admin/operations/store/orders/{$order->id}/refund";
         $body = ['target' => ['kind' => 'full_remaining'], 'lines' => [$this->line($this->usd, 200)]];
 
         $this->actingAs($this->admin)->postJson($uri, $body)->assertForbidden();
-
-        config(['payments.split_enabled' => false]);
-        $this->actingAs($this->mainAdmin)->postJson($uri, $body)->assertStatus(422)->assertJsonPath('code', FinancialRuleException::LINES_NOT_ALLOWED);
         $this->assertSame(0, Refund::count());
     }
 
@@ -262,15 +310,21 @@ final class PaymentUiEndpointsTest extends PaymentTestCase
     #[Test]
     public function raw_input_becomes_typed_lines_or_a_precise_error(): void
     {
-        $lines = PaymentLineDTO::listFrom([['currency_id' => '3', 'amount' => '250', 'rate' => ' 15000.5 ', 'rate_reason' => 'bank']]);
+        $lines = PaymentLineDTO::listFrom([['currency_id' => '3', 'amount' => '250']]);
 
         $this->assertSame(3, $lines[0]->currencyId);
         $this->assertSame(250, $lines[0]->amount);
-        $this->assertSame('15000.5', $lines[0]->rate);
         $this->assertSame(150, PaymentLineDTO::fromArray(['currency_id' => 1, 'amount' => 150.0])->amount, 'integral floats from form libraries are whole numbers');
         $this->assertNull(PaymentLineDTO::listFrom(null));
         $this->assertSame([], PaymentLineDTO::listFrom([]));
-        $this->assertNull(PaymentLineDTO::fromArray(['currency_id' => 1, 'amount' => 5, 'rate' => ''])->rate);
+        $this->assertSame(5, PaymentLineDTO::fromArray(['currency_id' => 1, 'amount' => 5, 'rate' => ''])->amount, 'a blank rate is no rate');
+
+        try {
+            PaymentLineDTO::fromArray(['currency_id' => 3, 'amount' => 250, 'rate' => '15000.5']);
+            $this->fail('a per-line rate must be refused');
+        } catch (FinancialRuleException $e) {
+            $this->assertSame(FinancialRuleException::RATE_CHANGE_FORBIDDEN, $e->errorCode);
+        }
 
         foreach ([['currency_id' => 1, 'amount' => '1.5'], ['currency_id' => 1, 'amount' => 1.5], ['amount' => 5], 'x'] as $bad) {
             try {

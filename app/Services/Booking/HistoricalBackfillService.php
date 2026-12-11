@@ -123,7 +123,6 @@ final readonly class HistoricalBackfillService
             $actor,
             $plan->purchasedAt,
             rate: ExactMath::storedRate($plan->exchangeRateSnapshot),
-            overrideReason: $plan->exchangeRateWasOverridden ? 'Back-dated purchase: rate entered by the admin' : null,
         );
 
         return $booking;

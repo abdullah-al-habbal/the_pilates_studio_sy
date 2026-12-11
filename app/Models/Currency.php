@@ -31,14 +31,13 @@ class Currency extends Model
     protected static function booted(): void
     {
         // Every rate change is audited, whichever path made it. ExchangeRateService supplies the
-        // actor/reason; any other path (tinker, seeder) is still recorded as 'unspecified'.
+        // actor and ip; any other path (tinker, seeder) is still recorded, with the actor when known.
         static::created(function (Currency $currency): void {
             ExchangeRateAudit::create([
                 'currency_id' => $currency->id,
                 'old_rate' => null,
                 'new_rate' => ExactMath::storedRate($currency->getAttributes()['exchange_rate'] ?? 1),
                 'changed_by' => ExchangeRateService::$auditContext['actor'] ?? auth()->id(),
-                'reason' => ExchangeRateService::$auditContext['reason'] ?? 'initial rate',
                 'ip' => null,
                 'changed_at' => now(),
             ]);
@@ -58,7 +57,6 @@ class Currency extends Model
                 'old_rate' => $old === null ? null : ExactMath::storedRate($old),
                 'new_rate' => ExactMath::storedRate($raw),
                 'changed_by' => $context['actor'] ?? auth()->id(),
-                'reason' => $context['reason'] ?? 'unspecified',
                 'ip' => $context['ip'] ?? null,
                 'changed_at' => now(),
             ]);

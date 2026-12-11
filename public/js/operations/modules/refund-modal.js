@@ -25,7 +25,6 @@ const state = {
     legacyLines: {},
     idempotencyKey: null,
     submitting: false,
-    singleAmount: "",
     onDone: null,
 };
 
@@ -45,7 +44,7 @@ export async function openRefundModal({ kind, id, userId, onDone = null }) {
     Object.assign(state, {
         kind, id, userId, onDone,
         config: null, preview: null, split: null,
-        wholeAmount: "", fullRemaining: false, closeBooking: true, reason: "", legacyLines: {}, singleAmount: "",
+        wholeAmount: "", fullRemaining: false, closeBooking: true, reason: "", legacyLines: {},
         idempotencyKey: newIdempotencyKey(), submitting: false,
     });
 
@@ -83,11 +82,6 @@ function render() {
     const p = state.preview;
     const s = p.suggestion || {};
     const base = baseCode();
-
-    if (state.config.split_enabled === false) {
-        // The server is in single-currency mode: lines are not accepted, so keep the simple form.
-        return renderSingleCurrency();
-    }
 
     if (p.is_free) return renderFree();
     if (p.mode === "legacy_same_currency") return renderLegacyPerCurrency();
@@ -252,29 +246,6 @@ function renderLegacyPerCurrency() {
     updateLegacySubmit();
 }
 
-/** Server is in single-currency mode (flag off): one amount, same currency, original rate. */
-function renderSingleCurrency() {
-    const e = (state.preview.entries || [])[0];
-    const code = e?.currency_code ?? "";
-    const left = e ? (state.preview.remaining_by_currency?.[e.currency_id] ?? e.amount) : 0;
-
-    OperationsUI.openModal(t("title"), `
-        <div class="space-y-4">
-            <p class="text-sm text-slate-600">${esc(t("original_payment"))}: <strong>${esc(e?.amount ?? 0)} ${esc(code)}</strong></p>
-            <div class="space-y-1">
-                <label class="text-xs font-bold text-slate-500 uppercase" for="rf-single">${esc(t("amount_label"))} (${esc(code)})</label>
-                <input type="text" inputmode="numeric" id="rf-single" autocomplete="off" placeholder="${esc(left)}"
-                       oninput="this.value=this.value.replace(/\\D/g,''); window.RefundModal.single(this.value, ${Number(left)})"
-                       class="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 rounded-xl border-transparent focus:ring-2 focus:ring-primary-500 outline-none tabular-nums">
-                <p class="text-xs text-slate-400">${esc(t("max"))}: ${esc(left)} ${esc(code)} — ${esc(t("single_hint"))}</p>
-            </div>
-            ${reasonField()}
-            ${footer()}
-        </div>`);
-    const btn = document.getElementById("rf-submit");
-    if (btn) btn.disabled = false;
-}
-
 function reasonField() {
     return `
         <div class="space-y-1">
@@ -300,10 +271,7 @@ async function submit() {
     let mode = "value";
     if (state.kind === "booking") body.close_booking = state.closeBooking;
 
-    if (state.config.split_enabled === false) {
-        mode = "single";
-        if (state.singleAmount) body.amount = Number(state.singleAmount);
-    } else if (p.is_free) {
+    if (p.is_free) {
         mode = "free";
     } else if (p.mode === "legacy_same_currency") {
         mode = "legacy";
@@ -387,9 +355,6 @@ window.RefundModal = {
         const input = document.querySelector(`[data-legacy-currency="${currencyId}"]`);
         if (input && input.value !== n) input.value = n;
         updateLegacySubmit();
-    },
-    single(value, max) {
-        state.singleAmount = Number(value) > max ? String(max) : value;
     },
     submit,
 };

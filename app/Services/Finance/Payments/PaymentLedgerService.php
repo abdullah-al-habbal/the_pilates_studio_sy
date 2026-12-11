@@ -39,7 +39,6 @@ final class PaymentLedgerService
                     'system_rate' => $line->systemRate,
                     'applied_rate' => $line->rate,
                     'actor_id' => $handledBy?->id,
-                    'reason' => (string) $line->overrideReason,
                 ])->id;
             }
 

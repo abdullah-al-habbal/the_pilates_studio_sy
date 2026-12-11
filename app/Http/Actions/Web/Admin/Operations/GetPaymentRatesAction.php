@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Gate;
 /**
  * Current rates + a fingerprint token. The split-payment UI sends the token back with the payment;
  * the server rejects it (PAYMENT_RATE_STALE) when any rate changed in between.
+ * `can_override_rates` tells the UI whether to offer the quick rate update (finance.override-rates).
  */
 final readonly class GetPaymentRatesAction
 {
@@ -21,12 +22,6 @@ final readonly class GetPaymentRatesAction
 
     public function __invoke(): JsonResponse
     {
-        return $this->success(data: [
-            'split_enabled' => (bool) config('payments.split_enabled'),
-            'rates_token' => $this->rates->ratesToken(),
-            'rate_max_decimals' => (int) config('payments.rate_max_decimals'),
-            'can_override_rates' => Gate::allows('finance.override-rates'),
-            'currencies' => $this->rates->activeRates()->all(),
-        ]);
+        return $this->success(data: $this->rates->snapshot(Gate::allows('finance.override-rates')));
     }
 }

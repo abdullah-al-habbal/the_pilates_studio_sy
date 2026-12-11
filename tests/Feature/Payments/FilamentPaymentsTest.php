@@ -42,12 +42,12 @@ final class FilamentPaymentsTest extends PaymentTestCase
 
     #[Test]
     #[DataProvider('privilegedRoles')]
-    public function admin_and_main_admin_can_change_a_rate_with_a_reason_and_it_is_audited(string $who): void
+    public function admin_and_main_admin_can_change_a_rate_and_it_is_audited(string $who): void
     {
         $this->actingAs($this->{$who});
 
         Livewire::test(EditCurrency::class, ['record' => $this->syp->getRouteKey()])
-            ->fillForm(['exchange_rate' => 16000, 'rate_change_reason' => 'Central bank bulletin'])
+            ->fillForm(['exchange_rate' => 16000])
             ->call('save')
             ->assertHasNoFormErrors();
 
@@ -56,23 +56,7 @@ final class FilamentPaymentsTest extends PaymentTestCase
         $audit = ExchangeRateAudit::query()->where('currency_id', $this->syp->id)->latest('id')->firstOrFail();
         $this->assertSame('15000.00000000', $audit->old_rate);
         $this->assertSame('16000.00000000', $audit->new_rate);
-        $this->assertSame('Central bank bulletin', $audit->reason);
         $this->assertSame($this->{$who}->id, $audit->changed_by);
-    }
-
-    #[Test]
-    public function a_rate_change_without_a_reason_is_refused_and_nothing_changes(): void
-    {
-        $this->actingAs($this->admin);
-        $auditsBefore = ExchangeRateAudit::count();
-
-        Livewire::test(EditCurrency::class, ['record' => $this->syp->getRouteKey()])
-            ->fillForm(['exchange_rate' => 16000, 'rate_change_reason' => ''])
-            ->call('save')
-            ->assertNotified('Exchange rate not changed');
-
-        $this->assertSame('15000.00000000', $this->syp->refresh()->getRawOriginal('exchange_rate'));
-        $this->assertSame($auditsBefore, ExchangeRateAudit::count());
     }
 
     #[Test]
@@ -81,7 +65,7 @@ final class FilamentPaymentsTest extends PaymentTestCase
         $this->actingAs($this->admin);
 
         Livewire::test(EditCurrency::class, ['record' => $this->syp->getRouteKey()])
-            ->fillForm(['exchange_rate' => '15000.123456', 'rate_change_reason' => 'typo'])
+            ->fillForm(['exchange_rate' => '15000.123456'])
             ->call('save')
             ->assertNotified('Exchange rate not changed');
 

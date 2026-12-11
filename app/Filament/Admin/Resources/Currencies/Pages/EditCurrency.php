@@ -22,14 +22,11 @@ class EditCurrency extends EditRecord
     protected static string $resource = CurrencyResource::class;
 
     /**
-     * A rate change goes through ExchangeRateService (admin + main_admin only, reason required,
-     * audit row written). Other fields save normally.
+     * A rate change goes through ExchangeRateService (admin + main_admin only, audit row written).
+     * Other fields save normally.
      */
     protected function mutateFormDataBeforeSave(array $data): array
     {
-        $reason = $data['rate_change_reason'] ?? null;
-        unset($data['rate_change_reason']);
-
         if (! array_key_exists('exchange_rate', $data)) {
             return $data;
         }
@@ -49,7 +46,7 @@ class EditCurrency extends EditRecord
         }
 
         try {
-            app(ExchangeRateService::class)->updateRate($this->record, $requested, auth()->user(), $reason, request()->ip());
+            app(ExchangeRateService::class)->updateRate($this->record, $requested, auth()->user(), ip: request()->ip());
         } catch (FinancialRuleException $e) {
             $this->failRateChange($e->getMessage());
         }

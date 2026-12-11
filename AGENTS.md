@@ -22,7 +22,7 @@ detail in `docs/` and link to it.
 | Commit and branch sync | `docs/rules/release-sync.md` |
 | Tests | `docs/rules/testing.md` |
 | Current project state (timestamped snapshot) | `docs/STATE.md` |
-| Payment ledger, split payments, refunds, `PAYMENTS_SPLIT_ENABLED` | `docs/finance/payment-ledger.md` |
+| Payment ledger, split payments, refunds, exchange rates | `docs/finance/payment-ledger.md` |
 | Commands, schedule | `docs/ops/commands.md` |
 | Hostinger status, cron, queue, email, open ops tasks | `docs/ops/hostinger.md` |
 

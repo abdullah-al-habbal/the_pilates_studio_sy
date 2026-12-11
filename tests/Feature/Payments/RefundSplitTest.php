@@ -11,6 +11,7 @@ use App\Handlers\Finance\IssueRefundHandler;
 use App\Models\Booking;
 use App\Models\MerchandiseOrder;
 use App\Models\PaymentEntry;
+use App\Models\RateOverrideAudit;
 use App\Models\Refund;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -261,19 +262,17 @@ final class RefundSplitTest extends PaymentTestCase
     }
 
     #[Test]
-    public function a_refund_override_rate_is_audited(): void
+    public function a_refund_line_cannot_carry_its_own_rate(): void
     {
         $booking = $this->paidBooking([$this->line($this->usd, 150)]);
 
-        // Pay the 40 USD refund at a negotiated 12000: 480000 SYP.
         $this->refund($booking, [
             'target' => ['kind' => 'whole_base', 'amount' => 40],
-            'lines' => [$this->line($this->syp, 480000, ['rate' => '12000', 'rate_reason' => 'Cash desk short of USD'])],
-        ])->assertOk();
+            'lines' => [$this->line($this->syp, 480000, ['rate' => '12000'])],
+        ])->assertStatus(422)->assertJsonPath('code', FinancialRuleException::RATE_CHANGE_FORBIDDEN);
 
-        $entry = PaymentEntry::query()->where('payable_type', 'refund')->firstOrFail();
-        $this->assertSame(PaymentRateSourceEnum::MANUAL_OVERRIDE, $entry->rate_source);
-        $this->assertDatabaseHas('rate_override_audits', ['payable_type' => 'refund', 'applied_rate' => '12000.00000000', 'reason' => 'Cash desk short of USD']);
+        $this->assertSame(0, PaymentEntry::query()->where('payable_type', 'refund')->count());
+        $this->assertSame(0, RateOverrideAudit::count());
     }
 
     /**

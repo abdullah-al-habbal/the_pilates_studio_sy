@@ -7,7 +7,6 @@ namespace App\Handlers\Admin\Operations;
 use App\Commands\Admin\Operations\RecordExpenseCommand;
 use App\DTOs\Finance\PaymentLineDTO;
 use App\Enums\ClubExpenseStatusEnum;
-use App\Exceptions\FinancialRuleException;
 use App\Models\ClubExpense;
 use App\Models\User;
 use App\Repositories\Eloquent\ClubExpense\ClubExpenseEloquentRepository;
@@ -54,10 +53,6 @@ final readonly class RecordExpenseHandler
                 $data['status'] = ClubExpenseStatusEnum::APPROVED;
                 $data['approved_by'] = $command->recordedBy;
                 $data['approved_at'] = Carbon::now();
-            }
-
-            if ($command->payments !== null && ! config('payments.split_enabled')) {
-                throw new FinancialRuleException(FinancialRuleException::LINES_NOT_ALLOWED, 'Split payments are not enabled.');
             }
 
             $expense = $this->repository->create($data);

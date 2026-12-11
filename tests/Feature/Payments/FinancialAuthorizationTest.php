@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Payments;
 
+use App\Exceptions\FinancialRuleException;
 use App\Models\Booking;
 use Illuminate\Support\Facades\Gate;
 use PHPUnit\Framework\Attributes\Test;
@@ -41,9 +42,13 @@ final class FinancialAuthorizationTest extends PaymentTestCase
     }
 
     #[Test]
-    public function an_admin_may_override_a_rate_but_a_refund_override_is_main_admin_only(): void
+    public function a_per_line_rate_is_refused_for_everyone_and_a_refund_is_main_admin_only(): void
     {
-        $this->assign([$this->line($this->usd, 100), $this->line($this->syp, 750000, ['rate' => '15000', 'rate_reason' => 'bank rate'])], $this->admin)
+        $this->assign([$this->line($this->usd, 100), $this->line($this->syp, 750000, ['rate' => '15000'])], $this->admin)
+            ->assertStatus(422)
+            ->assertJsonPath('code', FinancialRuleException::RATE_CHANGE_FORBIDDEN);
+
+        $this->assign([$this->line($this->usd, 100), $this->line($this->syp, 750000)], $this->admin)
             ->assertCreated();
 
         $booking = Booking::query()->latest('id')->firstOrFail();

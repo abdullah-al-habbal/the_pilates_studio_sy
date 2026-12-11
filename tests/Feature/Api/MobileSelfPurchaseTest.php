@@ -81,8 +81,6 @@ final class MobileSelfPurchaseTest extends PaymentTestCase
     #[Test]
     public function a_wrong_client_amount_is_rejected_and_a_right_one_is_not_stored(): void
     {
-        config(['payments.split_enabled' => false]);
-
         $this->purchase(['paid_amount' => 1])->assertUnprocessable();
         $this->assertDatabaseCount('bookings', 0);
 
@@ -221,9 +219,8 @@ final class MobileSelfPurchaseTest extends PaymentTestCase
     }
 
     #[Test]
-    public function the_legacy_single_currency_flow_confirms_too(): void
+    public function a_single_currency_assignment_confirms_too(): void
     {
-        config(['payments.split_enabled' => false]);
         $this->purchase()->assertCreated();
 
         $this->actingAs($this->admin)->postJson($this->assignUri(), ['user_id' => $this->client->id, 'currency_id' => $this->usd->id])->assertCreated();

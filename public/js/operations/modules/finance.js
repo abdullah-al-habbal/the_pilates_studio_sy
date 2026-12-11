@@ -133,15 +133,13 @@ export function applyCurrencyFilter() {
 
 let expenseSplit = null;
 
-/** Multi-currency expense lines, only when the server runs in split mode. */
+/** Multi-currency expense lines. */
 async function initExpenseSplit() {
     const holder = document.getElementById('expense-split');
     if (!holder) return;
 
     try {
         const config = await loadPaymentConfig();
-        if (!config.split_enabled) return;
-
         expenseSplit?.destroy();
         expenseSplit = new SplitPayment(config, { purpose: 'expense', noTarget: true });
         holder.classList.remove('hidden');

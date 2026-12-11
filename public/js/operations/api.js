@@ -83,6 +83,15 @@ const OperationsAPI = {
         return this.request("/admin/operations/finance/payments/preview", "POST", body);
     },
 
+    getRateHistory() {
+        return this.request("/admin/operations/finance/rates/history");
+    },
+
+    // body = { rate, expected_rate }: 409 RATE_CONFLICT when expected_rate is no longer current.
+    updateExchangeRate(currencyId, body) {
+        return this.request(`/admin/operations/finance/rates/${encodeURIComponent(currencyId)}`, "PUT", body);
+    },
+
     getRateAudits() {
         return this.request("/admin/operations/finance/rate-audits");
     },
@@ -95,7 +104,7 @@ const OperationsAPI = {
         return this.request(`/admin/operations/store/orders/${orderId}/refund-preview`);
     },
 
-    // `payment` = { payments, rates_token, idempotencyKey } from SplitPayment (split mode only).
+    // `payment` = { payments, rates_token, idempotencyKey } from SplitPayment.
     assignPackage(userId, packageId, currencyId, backfill = null, payment = null) {
         const split = payment && payment.payments;
 

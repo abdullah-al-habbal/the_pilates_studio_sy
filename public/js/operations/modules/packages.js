@@ -31,6 +31,8 @@ const backfill = {
     known: new Map(),
     requestToken: 0,
     split: null,
+    submittingLive: false,
+    errorLines: null,
 };
 
 function resetBackfill(userId) {
@@ -56,6 +58,8 @@ function resetBackfill(userId) {
         known: new Map(),
         requestToken: 0,
         split: null,
+        submittingLive: false,
+        errorLines: null,
     });
 }
 
@@ -678,6 +682,10 @@ function renderConfirmStep() {
         (c) => Number(c.id) === Number(backfill.currencyId),
     );
     const amount = OperationsUI.computeAmountFromBase(Number(p.base_price || 0), backfill.currencyId);
+    // Live split sale: the lines choose the currencies and the price to match is the base price, so the
+    // card shows that instead of a one-currency conversion that goes stale when the rate moves.
+    const splitSale = !backfill.active && Boolean(backfill.split);
+    const baseCode = (backfill.split?.currencies || []).find((c) => c.is_base)?.code ?? "";
 
     const row = (label, value) => `
         <div class="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800 last:border-0">
@@ -692,8 +700,9 @@ function renderConfirmStep() {
             ${row(bf("summary_package"), escapeHtml(p.name))}
             ${row(bf("summary_total"), `${p.total_credits} ${bf("credits_suffix")}`)}
             ${row(bf("summary_window_to"), Number(p.validity_days) > 0 ? `${p.validity_days} ${bf("days_suffix")}` : window.__('operations_ui.packages.no_expiry'))}
+            ${splitSale ? row(window.__('operations_ui.packages.price_label'), `${Number(p.base_price || 0)} ${escapeHtml(baseCode)}`) : `
             ${row(bf("currency_label"), currency ? OperationsUI.currencyLabel(currency) : "—")}
-            ${row(window.__('operations_ui.packages.price_label'), amount)}
+            ${row(window.__('operations_ui.packages.price_label'), amount)}`}
         </div>
 
         <label class="flex items-start gap-3 mb-5 px-4 py-3 rounded-xl border-2 ${backfill.active ? "border-primary-500" : "border-slate-100 dark:border-slate-800"} ${eligible ? "cursor-pointer" : "opacity-50"}">
@@ -724,6 +733,30 @@ function renderConfirmStep() {
         </div>`);
 
     if (!backfill.active && backfill.split) backfill.split.mount();
+    updateApproveButton();
+}
+
+/**
+ * Live split sale: Approve is enabled only while the server says the lines match the price exactly
+ * (not while a check is running). An error from an earlier attempt stays visible until the lines
+ * are changed and match again: a refused submit (e.g. the client already has an active package)
+ * must not be hidden by the re-check that follows it.
+ */
+function updateApproveButton() {
+    const button = document.getElementById("bf-approve");
+    const split = backfill.split;
+    if (!button || backfill.active || !split || backfill.submittingLive) return;
+
+    const ready = split.isValid();
+    button.disabled = !ready;
+    if (ready && backfill.errorLines !== linesSignature(split)) {
+        document.getElementById("bf-step1-error")?.classList.add("hidden");
+        backfill.errorLines = null;
+    }
+}
+
+function linesSignature(split) {
+    return JSON.stringify(split?.payload().payments ?? null);
 }
 
 function filterSelect(id, label, items, selected, handler) {
@@ -921,23 +954,21 @@ window.confirmPackageAssignment = async (packageId) => {
 
     if (! backfill.package) return;
 
-    // Split payments are server-flagged: ask once per assignment so the form always matches the
-    // server's current mode and carries a fresh rates token.
+    // Load the rates once per assignment so the form always carries a fresh rates token.
     backfill.split?.destroy();
     backfill.split = null;
     try {
         const config = await loadPaymentConfig();
-        if (config.split_enabled) {
-            const base = (config.currencies || []).find((c) => c.is_base);
-            const price = Number(backfill.package.base_price || 0);
-            backfill.split = new SplitPayment(config, {
-                purpose: "package",
-                params: () => ({ package_id: backfill.package.id }),
-                targetLabel: `${window.__("operations_ui.split_payment.price")}: ${price} ${base?.code ?? ""}`,
-                targetName: window.__("operations_ui.split_payment.price"),
-                allowEmpty: price === 0,
-            });
-        }
+        const base = (config.currencies || []).find((c) => c.is_base);
+        const price = Number(backfill.package.base_price || 0);
+        backfill.split = new SplitPayment(config, {
+            purpose: "package",
+            params: () => ({ package_id: backfill.package.id }),
+            targetLabel: `${window.__("operations_ui.split_payment.price")}: ${price} ${base?.code ?? ""}`,
+            targetName: window.__("operations_ui.split_payment.price"),
+            allowEmpty: price === 0,
+            onChange: () => updateApproveButton(),
+        });
     } catch (e) {
         // Rates unavailable: fall back to the single-currency form rather than blocking the sale.
         console.warn("Payment config unavailable", e);
@@ -1029,6 +1060,8 @@ window.backfillNext = async () => {
 
 async function submitLiveAssignment() {
     const button = document.getElementById("bf-approve");
+    if (backfill.submittingLive) return;
+    backfill.submittingLive = true;
 
     if (button) {
         button.disabled = true;
@@ -1037,6 +1070,7 @@ async function submitLiveAssignment() {
 
     const split = backfill.split;
     const showError = (message) => {
+        backfill.errorLines = linesSignature(split);
         const box = document.getElementById("bf-step1-error");
         if (box) {
             box.textContent = message;
@@ -1048,10 +1082,9 @@ async function submitLiveAssignment() {
 
     if (split && !split.isValid()) {
         showError(window.__("operations_ui.split_payment.fix_before_submit"));
-        if (button) {
-            button.disabled = false;
-            button.textContent = window.__('operations_ui.packages.assign_button');
-        }
+        backfill.submittingLive = false;
+        if (button) button.textContent = window.__('operations_ui.packages.assign_button');
+        updateApproveButton();
 
         return;
     }
@@ -1078,10 +1111,13 @@ async function submitLiveAssignment() {
         }
         showError(paymentErrorMessage(e));
     } finally {
+        backfill.submittingLive = false;
         if (button) {
             button.disabled = false;
             button.textContent = window.__('operations_ui.packages.assign_button');
         }
+        // Re-gate on the current answer (a stale-rate refresh may still be re-checking the lines).
+        updateApproveButton();
     }
 }
 

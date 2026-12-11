@@ -14,6 +14,7 @@ import './modules/booking-sessions.js';
 import './modules/client-order.js';
 import './modules/split-payment.js';
 import './modules/refund-modal.js';
+import { openRateModal } from './modules/rate-modal.js';
 
 document.addEventListener('DOMContentLoaded', () => {
     initTheme();
@@ -26,6 +27,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const balanceDate = document.getElementById('balance-date')?.value || '';
     updateGlobalStats(balanceDate);
     window.updateGlobalStats = updateGlobalStats;
+
+    // Sidebar "Currency Rates": opens the quick rate modal, never a tab (no data-tab on purpose).
+    document.querySelectorAll('[data-action="update-rates"]').forEach((button) => {
+        button.addEventListener('click', () => openRateModal());
+    });
 });
 
 document.addEventListener('click', function(e) {

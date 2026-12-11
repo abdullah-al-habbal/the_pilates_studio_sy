@@ -64,6 +64,29 @@
     border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
+/* Native modal dialogs (quick rate modal). Scroll containment: no page scroll behind the modal. */
+dialog.rate-dialog {
+    margin: auto;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: rgb(255 255 255 / 0.95);
+}
+
+dialog.rate-dialog:modal {
+    overscroll-behavior: contain;
+}
+
+dialog.rate-dialog::backdrop {
+    background: rgb(2 6 23 / 0.5);
+    backdrop-filter: blur(4px);
+    overflow: hidden;
+    overscroll-behavior: contain;
+}
+
+.dark dialog.rate-dialog {
+    background: rgb(15 23 42 / 0.95);
+}
+
 .gradient-bg {
     background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
 }
@@ -182,5 +205,55 @@ html[dir="rtl"] [data-combo-clear] { right: auto !important; left: .5rem; }
 @keyframes spin {
     to {
         transform: rotate(360deg);
+    }
+}
+
+/* Payment values (split-payment.js) while the server re-checks them: the value keeps its place and
+   width, its text is hidden and a bar shimmers instead. Scoped to [aria-busy="true"], so removing the
+   attribute restores the real value. Colours come from currentColor, so light and dark both work. */
+.value-skeleton {
+    --skeleton-tone: color-mix(in oklab, currentColor 14%, transparent);
+    --skeleton-highlight: color-mix(in oklab, currentColor 5%, transparent);
+}
+
+.value-skeleton [data-value] {
+    transition: color .15s ease-out;
+}
+
+.value-skeleton[aria-busy="true"] [data-value] {
+    display: inline-block;
+    min-inline-size: 4ch;
+    border-radius: .375rem;
+    color: transparent;
+    user-select: none;
+    background-color: var(--skeleton-tone);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .value-skeleton[aria-busy="true"] [data-value] {
+        background-image: linear-gradient(110deg, transparent 30%, var(--skeleton-highlight) 50%, transparent 70%);
+        background-size: 200% 100%;
+        animation: value-shimmer 1.2s linear infinite;
+    }
+}
+
+@keyframes value-shimmer {
+    from {
+        background-position: 100% 0;
+    }
+
+    to {
+        background-position: -100% 0;
+    }
+}
+
+@media (forced-colors: active) {
+    .value-skeleton[aria-busy="true"] {
+        --skeleton-tone: GrayText;
+        --skeleton-highlight: GrayText;
+    }
+
+    .value-skeleton[aria-busy="true"] [data-value] {
+        forced-color-adjust: none;
     }
 }

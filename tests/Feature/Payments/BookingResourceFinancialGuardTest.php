@@ -28,12 +28,14 @@ final class BookingResourceFinancialGuardTest extends PaymentTestCase
     }
 
     #[Test]
-    public function a_booking_created_with_the_feature_off_has_a_ledger_line(): void
+    public function a_booking_created_in_filament_has_a_ledger_line(): void
     {
-        config(['payments.split_enabled' => false]);
-
         Livewire::test(CreateBooking::class)
-            ->fillForm(['user_id' => $this->client->id, 'package_id' => $this->package->id])
+            ->fillForm([
+                'user_id' => $this->client->id,
+                'package_id' => $this->package->id,
+                'payments' => [['currency_id' => $this->usd->id, 'amount' => 150]],
+            ])
             ->call('create')
             ->assertHasNoFormErrors();
 

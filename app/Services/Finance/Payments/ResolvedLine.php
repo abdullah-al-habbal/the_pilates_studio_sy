@@ -17,7 +17,6 @@ final readonly class ResolvedLine
         public ?string $rate,
         public PaymentRateSourceEnum $source,
         public string $systemRate,
-        public ?string $overrideReason = null,
     ) {}
 
     public function value(): BigRational

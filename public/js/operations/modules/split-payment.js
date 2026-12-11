@@ -5,7 +5,8 @@
 // The browser never decides anything financial: every total, difference and base value shown here
 // comes from POST /finance/payments/preview, and the server re-validates the whole payment on
 // submit (exact total, rates token, idempotency). This module only collects lines and displays
-// what the server computed.
+// what the server computed. Lines never carry their own rate: "Update rate" changes the currency
+// rate app-wide (rate-modal.js) and every open editor refreshes in place, keeping its lines.
 
 const t = (key) => window.__(`operations_ui.split_payment.${key}`);
 
@@ -13,6 +14,8 @@ const esc = (value) =>
     String(value ?? "").replace(/[&<>"']/g, (c) => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
     })[c]);
+
+import { openRateModal } from "./rate-modal.js";
 
 const instances = new Map();
 let sequence = 0;
@@ -33,6 +36,13 @@ export function trimRate(rate) {
     const text = String(rate ?? "");
 
     return text.includes(".") ? text.replace(/\.?0+$/, "") : text;
+}
+
+/** Per-line base value: the server's display text, marked "≈" unless it already carries a sign. */
+function approx(text) {
+    const value = String(text ?? "");
+
+    return /^[≈<>]/.test(value) ? value : `≈ ${value}`;
 }
 
 /** Group digits only for display; the amount sent is always the plain integer. */
@@ -75,7 +85,7 @@ export class SplitPayment {
         return this.currencies.find((c) => Number(c.id) === Number(id)) || null;
     }
 
-    /** The rate a line will use if the admin does not override it. */
+    /** The rate a line uses: the original payment rate (refunds) or the current system rate. */
     defaultRate(currencyId) {
         return this.options.originalRates?.[currencyId] ?? this.currencyById(currencyId)?.rate ?? "1";
     }
@@ -100,7 +110,7 @@ export class SplitPayment {
         const free = this.currencies.find((c) => !used.has(Number(c.id)));
         if (!free) return;
 
-        this.lines.push({ currencyId: free.id, amount: "", rate: "", reason: "", override: false });
+        this.lines.push({ currencyId: free.id, amount: "" });
         if (rerender) {
             this.render();
             this.schedulePreview();
@@ -122,29 +132,11 @@ export class SplitPayment {
             line.amount = String(value).replace(/\D/g, "");
         } else if (field === "currencyId") {
             line.currencyId = Number(value);
-            line.rate = "";
-            line.reason = "";
-            line.override = false;
             this.render();
         } else {
             line[field] = value;
         }
 
-        this.schedulePreview();
-    }
-
-    toggleOverride(index) {
-        const line = this.lines[index];
-        if (!line) return;
-
-        line.override = !line.override;
-        if (!line.override) {
-            line.rate = "";
-            line.reason = "";
-        } else {
-            line.rate = trimRate(this.defaultRate(line.currencyId));
-        }
-        this.render();
         this.schedulePreview();
     }
 
@@ -154,7 +146,7 @@ export class SplitPayment {
         if (existing) {
             existing.amount = String((Number(existing.amount) || 0) + Number(amount));
         } else {
-            this.lines.push({ currencyId, amount: String(amount), rate: "", reason: "", override: false });
+            this.lines.push({ currencyId, amount: String(amount) });
         }
         this.render();
         this.schedulePreview(0);
@@ -170,8 +162,6 @@ export class SplitPayment {
         return this.filledLines().map((l) => ({
             currency_id: Number(l.currencyId),
             amount: Number(l.amount),
-            ...(l.override && l.rate !== "" ? { rate: String(l.rate).trim() } : {}),
-            ...(l.override && l.reason.trim() !== "" ? { rate_reason: l.reason.trim() } : {}),
         }));
     }
 
@@ -182,7 +172,12 @@ export class SplitPayment {
 
     /** True only when the server said the lines hit the target exactly. */
     isValid() {
-        if (this.loading || !this.preview) return false;
+        return !this.loading && this.isValidAnswer();
+    }
+
+    /** Is the last server answer itself an exact match (ignoring a check still running)? */
+    isValidAnswer() {
+        if (!this.preview) return false;
         if (this.options.noTarget) return this.filledLines().length > 0 && this.preview.valid === true;
         if (this.options.allowEmpty && this.filledLines().length === 0 && this.preview.valid !== false) {
             return true;
@@ -195,6 +190,9 @@ export class SplitPayment {
         clearTimeout(this.timer);
         this.loading = true;
         this.renderSummary();
+        // Tell the caller at once: its submit button must not stay enabled on the previous answer
+        // while this edit (or a rate change) is still being checked.
+        this.options.onChange?.(this);
         this.timer = setTimeout(() => this.runPreview(), delay);
     }
 
@@ -203,14 +201,7 @@ export class SplitPayment {
         const body = {
             purpose: this.options.purpose,
             ...(this.options.params ? this.options.params() : {}),
-            payments: this.lines
-                .filter((l) => Number(l.amount) > 0)
-                .map((l) => ({
-                    currency_id: Number(l.currencyId),
-                    amount: Number(l.amount),
-                    ...(l.override && l.rate !== "" ? { rate: String(l.rate).trim() } : {}),
-                    ...(l.override && l.reason.trim() !== "" ? { rate_reason: l.reason.trim() } : {}),
-                })),
+            payments: this.payments(),
         };
 
         try {
@@ -218,7 +209,12 @@ export class SplitPayment {
             if (token !== this.requestToken) return; // a newer edit superseded this answer
             this.preview = result.data;
             this.previewError = null;
-            if (result.data?.rates_token) this.ratesToken = result.data.rates_token;
+            if (result.data?.rates_token) {
+                this.ratesToken = result.data.rates_token;
+                // Another admin (or tab) changed a rate since this editor loaded its rates: the totals
+                // above already use the new rate, so refresh the "1 USD = ..." line text to match.
+                if (result.data.rates_token !== this.config.rates_token) this.refreshRates().catch(() => {});
+            }
         } catch (e) {
             if (token !== this.requestToken) return;
             this.preview = null;
@@ -232,11 +228,19 @@ export class SplitPayment {
 
     /** After PAYMENT_RATE_STALE: pull the current rates + token, keep the lines, recompute. */
     async refreshRates() {
-        const fresh = await loadPaymentConfig();
-        this.config = fresh;
+        this.applyRates(await loadPaymentConfig());
+    }
+
+    /** New rates (after a save in the rate modal): keep the lines, recompute against the new rates. */
+    applyRates(fresh) {
+        this.config = { ...this.config, ...fresh };
         this.ratesToken = fresh.rates_token;
         this.render();
         this.schedulePreview(0);
+    }
+
+    isMounted() {
+        return document.getElementById(this.id) !== null;
     }
 
     // ------------------------------------------------------------------ rendering
@@ -256,11 +260,21 @@ export class SplitPayment {
             <div class="space-y-2" data-rows>
                 ${this.lines.map((l, i) => this.rowHtml(l, i)).join("")}
             </div>
-            <button type="button" ${canAdd ? "" : "disabled"} onclick="window.SplitPay.add('${this.id}')"
-                    class="text-xs font-bold text-primary-600 hover:underline disabled:opacity-40 disabled:no-underline">
-                + ${t("add_currency")}
-            </button>
-            ${this.options.showSummary ? `<div id="${this.id}-summary"></div>` : ""}`;
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <button type="button" ${canAdd ? "" : "disabled"} onclick="window.SplitPay.add('${this.id}')"
+                        class="text-xs font-bold text-primary-600 hover:underline disabled:opacity-40 disabled:no-underline">
+                    + ${t("add_currency")}
+                </button>
+                ${this.config.can_override_rates ? `
+                <button type="button" aria-haspopup="dialog" onclick="window.SplitPay.updateRates()"
+                        class="text-xs font-bold text-amber-600 hover:underline">
+                    ${t("update_rate")}
+                </button>` : ""}
+            </div>
+            ${this.options.showSummary ? `<div id="${this.id}-summary"></div>` : ""}
+            <p id="${this.id}-status" role="status" class="sr-only"></p>`;
+        // A fresh status node starts empty: let the next settled result be announced.
+        this.lastAnnounced = null;
 
         this.renderSummary();
     }
@@ -273,15 +287,13 @@ export class SplitPayment {
             .join("");
 
         const currency = this.currencyById(line.currencyId);
-        const rate = trimRate(line.override && line.rate !== "" ? line.rate : this.defaultRate(line.currencyId));
+        const rate = trimRate(this.defaultRate(line.currencyId));
         const base = this.currencies.find((c) => c.is_base);
         const rateText = currency?.is_base
             ? t("base_currency")
             : `1 ${esc(base?.code ?? "")} = ${esc(rate)} ${esc(currency?.code ?? "")}`;
-        const originalNote = this.options.originalRates?.[line.currencyId] !== undefined && !line.override
+        const originalNote = this.options.originalRates?.[line.currencyId] !== undefined
             ? ` <span class="text-slate-400">(${t("original_rate")})</span>` : "";
-
-        const canOverride = this.config.can_override_rates && !currency?.is_base;
 
         return `
             <div class="rounded-xl border border-slate-200 dark:border-slate-700 p-3 space-y-2" data-row="${index}">
@@ -299,89 +311,200 @@ export class SplitPayment {
                 </div>
                 <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                     <span data-rate-text>${rateText}${originalNote}</span>
-                    <span class="font-semibold" data-base-value="${index}"></span>
-                    ${canOverride ? `<button type="button" class="font-bold text-amber-600 hover:underline"
-                        onclick="window.SplitPay.override('${this.id}', ${index})">${line.override ? t("use_system_rate") : t("override_rate")}</button>` : ""}
+                    <span class="value-skeleton font-semibold tabular-nums" data-base-value="${index}"><span data-value></span></span>
                 </div>
-                ${line.override ? `
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <input type="text" inputmode="decimal" autocomplete="off" placeholder="${t("rate")} (≤ ${this.config.rate_max_decimals} ${t("decimals")})"
-                           value="${esc(line.rate)}" aria-label="${t("rate")}"
-                           class="rounded-lg border border-amber-300 bg-transparent px-3 py-2 text-sm tabular-nums"
-                           oninput="window.SplitPay.field('${this.id}', ${index}, 'rate', this.value)">
-                    <input type="text" placeholder="${t("override_reason")}" value="${esc(line.reason)}" aria-label="${t("override_reason")}"
-                           class="rounded-lg border border-amber-300 bg-transparent px-3 py-2 text-sm"
-                           oninput="window.SplitPay.field('${this.id}', ${index}, 'reason', this.value)">
-                </div>` : ""}
             </div>`;
     }
 
+    /**
+     * What the payment values currently show. Derived from the last server answer, so the summary,
+     * the line values and the caller's button can never disagree:
+     *   loading   a check is running (values shimmer, nothing in the summary is clickable)
+     *   error     the check itself failed (network/server): retry offered
+     *   rejected  the server refused the lines (e.g. inactive currency): its message is shown
+     *   empty     no amount entered yet
+     *   mismatch  amounts entered but over or under the target
+     *   success   exact match: ready to confirm
+     *   idle      nothing checked yet (not mounted)
+     */
+    get status() {
+        return this.loading ? "loading" : this.settledStatus();
+    }
+
+    settledStatus() {
+        if (this.previewError) return "error";
+        if (!this.preview) return "idle";
+        if (this.preview.valid === false && this.preview.message) return "rejected";
+        if (this.isValidAnswer()) return "success";
+        if (this.filledLines().length === 0) return "empty";
+
+        return "mismatch";
+    }
+
     renderSummary() {
-        // Per-row base values.
-        document.querySelectorAll(`#${this.id} [data-base-value]`).forEach((el) => el.replaceChildren());
-        const rows = this.preview?.lines ?? [];
-        let n = 0;
-        this.lines.forEach((l, i) => {
-            if (Number(l.amount) > 0) {
-                const row = rows[n++];
-                const el = document.querySelector(`#${this.id} [data-base-value="${i}"]`);
-                if (el && row) el.textContent = `≈ ${row.base_value} ${this.baseCode()}`;
-            }
-        });
+        const status = this.status;
+        const busy = status === "loading";
+
+        this.renderLineValues(busy);
 
         const box = document.getElementById(`${this.id}-summary`);
-        if (!box) return;
-
-        const base = this.baseCode();
-        let body;
-        let tone = "border-slate-200 dark:border-slate-700";
-
-        if (this.loading) {
-            body = `<p class="text-xs text-slate-400">${t("checking")}</p>`;
-        } else if (this.previewError) {
-            tone = "border-rose-300";
-            body = `<p class="text-sm text-rose-600">${esc(this.previewError)}</p>`;
-        } else if (!this.preview) {
-            body = "";
-        } else if (this.preview.valid === false && this.preview.message) {
-            tone = "border-rose-300";
-            body = `<p class="text-sm text-rose-600">${esc(this.preview.message)}</p>`;
-        } else {
-            const p = this.preview;
-            const exact = this.isValid();
-            const diffZero = p.difference === "0";
-            tone = exact ? "border-emerald-400" : "border-rose-300";
-
-            body = this.options.noTarget ? `
-                <p class="text-xs text-slate-500">${t("total_in_base")}</p>
-                <p class="text-sm font-bold tabular-nums">${esc(p.total)} ${base}</p>` : `
-                <div class="grid grid-cols-3 gap-2 text-center">
-                    <div><p class="text-[10px] uppercase text-slate-400 font-bold">${esc(this.options.targetName || t("required"))}</p>
-                         <p class="text-sm font-bold tabular-nums">${esc(p.target)} ${base}</p></div>
-                    <div><p class="text-[10px] uppercase text-slate-400 font-bold">${t("entered")}</p>
-                         <p class="text-sm font-bold tabular-nums">${esc(p.total)} ${base}</p></div>
-                    <div><p class="text-[10px] uppercase text-slate-400 font-bold">${t("difference")}</p>
-                         <p class="text-sm font-bold tabular-nums ${diffZero ? "text-emerald-600" : "text-rose-600"}">${diffZero ? "0" : esc(p.difference)} ${base}</p></div>
-                </div>
-                <p class="mt-2 text-xs font-semibold ${exact ? "text-emerald-600" : "text-rose-600"}">
-                    ${exact ? t("exact_match")
-                        : diffZero ? t("enter_lines")
-                        : p.difference_direction === "below"
-                            ? `${t("underpaid")} ${esc(p.difference)} ${base}`
-                            : `${t("overpaid")} ${esc(p.difference)} ${base}`}
-                </p>
-                ${(p.closing_options || []).length ? `
-                <div class="mt-2 flex flex-wrap gap-2 items-center">
-                    <span class="text-xs text-slate-500">${t("close_with")}</span>
-                    ${p.closing_options.map((o) => `
-                        <button type="button" class="px-2 py-1 rounded-lg bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300 text-xs font-bold hover:bg-primary-100"
-                                onclick="window.SplitPay.close('${this.id}', ${o.currency_id}, ${o.amount})">
-                            ${esc(o.code)} ${groupDigits(o.amount)}
-                        </button>`).join("")}
-                </div>` : ""}`;
+        if (box) {
+            box.innerHTML = this.summaryHtml(busy ? this.settledStatus() : status, busy);
+            box.dataset.state = status;
         }
 
-        box.innerHTML = `<div class="rounded-xl border-2 ${tone} px-4 py-3" aria-live="polite">${body}</div>`;
+        if (!busy) this.announce(status);
+    }
+
+    /** Per-line "≈ base value": kept in place and shimmering while a new answer is on its way. */
+    renderLineValues(busy) {
+        const rows = this.preview?.lines ?? [];
+        let n = 0;
+
+        this.lines.forEach((l, i) => {
+            const holder = document.querySelector(`#${this.id} [data-base-value="${i}"]`);
+            const value = holder?.querySelector("[data-value]");
+            if (!holder || !value) return;
+
+            const filled = Number(l.amount) > 0;
+            const row = filled ? rows[n++] : null;
+
+            if (busy && filled) {
+                // Keep the last text so the bar has the right width; a new line gets a placeholder.
+                if (!value.textContent.trim()) value.textContent = `≈ 0000 ${this.baseCode()}`;
+                holder.setAttribute("aria-busy", "true");
+                return;
+            }
+
+            holder.removeAttribute("aria-busy");
+            value.textContent = filled && row && !this.previewError
+                ? `${approx(row.base_value_display ?? row.base_value)} ${this.baseCode()}`
+                : "";
+        });
+    }
+
+    /**
+     * The summary component for one state. While busy it keeps the last answer's layout (or a
+     * placeholder on the first check) with every value shimmering and the closing chips inert, so
+     * nothing jumps and no stale amount can be clicked.
+     */
+    summaryHtml(state, busy) {
+        if (!busy && state === "error") {
+            return `
+                <div class="rounded-xl border-2 border-rose-300 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <p class="text-sm font-semibold text-rose-600">${t("check_failed")}</p>
+                        ${this.previewError ? `<p class="text-xs text-rose-500 mt-0.5">${esc(this.previewError)}</p>` : ""}
+                    </div>
+                    <button type="button" onclick="window.SplitPay.retry('${this.id}')"
+                            class="shrink-0 px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-900/20 text-rose-700 dark:text-rose-300 text-xs font-bold hover:bg-rose-100">
+                        ${t("retry")}
+                    </button>
+                </div>`;
+        }
+
+        if (!busy && state === "rejected") {
+            return `
+                <div class="rounded-xl border-2 border-rose-300 px-4 py-3">
+                    <p class="text-sm text-rose-600">${esc(this.preview.message)}</p>
+                </div>`;
+        }
+
+        if (!busy && state === "idle") return "";
+
+        // Value states (loading / empty / mismatch / success). On a first check or after an error
+        // there is no previous answer to keep: show the same layout with placeholders.
+        const p = ["empty", "mismatch", "success"].includes(state) ? this.preview : null;
+        const base = this.baseCode();
+        const placeholder = "0000";
+        const value = (v) => `<span data-value>${p ? esc(v) : placeholder} ${base}</span>`;
+        const success = !busy && state === "success";
+        const tone = busy || state === "empty"
+            ? "border-slate-200 dark:border-slate-700"
+            : success ? "border-emerald-400" : "border-rose-300";
+        const busyAttrs = busy ? `aria-busy="true"` : "";
+
+        if (this.options.noTarget) {
+            return `
+                <div class="value-skeleton rounded-xl border-2 ${tone} px-4 py-3" ${busyAttrs}>
+                    <p class="text-xs text-slate-500">${t("total_in_base")}</p>
+                    <p class="text-sm font-bold tabular-nums">${value(p?.total_display ?? p?.total)}</p>
+                </div>`;
+        }
+
+        const diffZero = p?.difference === "0";
+        const rawDifference = p?.difference_display ?? p?.difference ?? "";
+        const difference = esc(rawDifference);
+        const diffTone = busy || !p ? "" : diffZero ? "text-emerald-600" : state === "empty" ? "" : "text-rose-600";
+
+        let message;
+        let messageTone;
+        if (busy) {
+            message = t("checking");
+            messageTone = "text-slate-400";
+        } else if (success) {
+            message = `<span aria-hidden="true">✓</span> ${t("exact_match")}`;
+            messageTone = "text-emerald-600";
+        } else if (state === "empty") {
+            message = t("enter_lines");
+            messageTone = "text-slate-500";
+        } else {
+            message = p.difference_direction === "below"
+                ? `${t("underpaid")} ${difference} ${base}`
+                : `${t("overpaid")} ${difference} ${base}`;
+            messageTone = "text-rose-600";
+        }
+
+        const options = p?.closing_options ?? [];
+        const chips = options.length ? `
+            <div class="mt-2 flex flex-wrap gap-2 items-center" ${busy ? "inert" : ""}>
+                <span class="text-xs text-slate-500">${t("close_with")}</span>
+                ${options.map((o) => `
+                    <button type="button" data-value class="px-2 py-1 rounded-lg bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300 text-xs font-bold hover:bg-primary-100"
+                            onclick="window.SplitPay.close('${this.id}', ${o.currency_id}, ${o.amount})">
+                        ${esc(o.code)} ${groupDigits(o.amount)}
+                    </button>`).join("")}
+            </div>` : "";
+
+        return `
+            <div class="value-skeleton rounded-xl border-2 ${tone} px-4 py-3 transition-colors" ${busyAttrs}>
+                <div class="grid grid-cols-3 gap-2 text-center">
+                    <div><p class="text-[10px] uppercase text-slate-400 font-bold">${esc(this.options.targetName || t("required"))}</p>
+                         <p class="text-sm font-bold tabular-nums">${value(p?.target_display ?? p?.target)}</p></div>
+                    <div><p class="text-[10px] uppercase text-slate-400 font-bold">${t("entered")}</p>
+                         <p class="text-sm font-bold tabular-nums">${value(p?.total_display ?? p?.total)}</p></div>
+                    <div><p class="text-[10px] uppercase text-slate-400 font-bold">${t("difference")}</p>
+                         <p class="text-sm font-bold tabular-nums ${diffTone}">${value(diffZero ? "0" : rawDifference)}</p></div>
+                </div>
+                <p class="mt-2 text-xs font-semibold ${messageTone}">${message}</p>
+                ${chips}
+            </div>`;
+    }
+
+    /**
+     * One persistent role="status" node per editor. Only settled results are announced, and only when
+     * they change, so typing digit by digit does not make a screen reader repeat "Checking…".
+     */
+    announce(status) {
+        const node = document.getElementById(`${this.id}-status`);
+        if (!node) return;
+
+        const p = this.preview;
+        const base = this.currencies.find((c) => c.is_base)?.code ?? "";
+        const difference = p?.difference_display ?? p?.difference ?? "";
+        const message = {
+            error: t("check_failed"),
+            rejected: p?.message ?? "",
+            empty: t("enter_lines"),
+            success: t("exact_match"),
+            mismatch: p?.difference_direction === "below"
+                ? `${t("underpaid")} ${difference} ${base}`
+                : `${t("overpaid")} ${difference} ${base}`,
+        }[status] ?? "";
+
+        if (message === this.lastAnnounced) return;
+        this.lastAnnounced = message;
+        node.textContent = message;
     }
 
     baseCode() {
@@ -404,6 +527,15 @@ window.SplitPay = {
     add: (id) => instances.get(id)?.addLine(),
     remove: (id, i) => instances.get(id)?.removeLine(i),
     field: (id, i, f, v) => instances.get(id)?.setField(i, f, v),
-    override: (id, i) => instances.get(id)?.toggleOverride(i),
+    updateRates: () => openRateModal(),
+    retry: (id) => instances.get(id)?.schedulePreview(0),
     close: (id, currencyId, amount) => instances.get(id)?.applyClosing(currencyId, amount),
 };
+
+// A rate saved anywhere on the page (sidebar or another editor's "Update rate"): every mounted
+// editor takes the new rates + token at once, so its next submit is not rejected as stale.
+document.addEventListener("operations:rates-updated", (event) => {
+    for (const editor of instances.values()) {
+        if (editor.isMounted()) editor.applyRates(event.detail);
+    }
+});

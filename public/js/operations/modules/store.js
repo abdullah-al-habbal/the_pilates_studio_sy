@@ -2,7 +2,7 @@
 import { updateGlobalStats } from "./tabs.js";
 import { SplitPayment, loadPaymentConfig, paymentErrorMessage, RATE_STALE_CODE } from "./split-payment.js";
 
-// Active quick-sale split-payment editor (null while the server runs single-currency mode).
+// Active quick-sale split-payment editor (null if the rates could not be loaded).
 let saleSplit = null;
 
 const saleClientPicker = {
@@ -130,17 +130,15 @@ export async function showQuickSale(itemId) {
     saleSplit = null;
     try {
         const config = await loadPaymentConfig();
-        if (config.split_enabled) {
-            saleSplit = new SplitPayment(config, {
-                purpose: "merchandise",
-                params: () => ({
-                    merchandise_id: Number(document.getElementById("sale-merchandise-id")?.value),
-                    quantity: Math.max(1, parseInt(document.getElementById("sale-quantity")?.value || "1", 10) || 1),
-                }),
-                targetName: window.__("operations_ui.split_payment.total"),
-                onChange: () => updateSaleSubmit(),
-            });
-        }
+        saleSplit = new SplitPayment(config, {
+            purpose: "merchandise",
+            params: () => ({
+                merchandise_id: Number(document.getElementById("sale-merchandise-id")?.value),
+                quantity: Math.max(1, parseInt(document.getElementById("sale-quantity")?.value || "1", 10) || 1),
+            }),
+            targetName: window.__("operations_ui.split_payment.total"),
+            onChange: () => updateSaleSubmit(),
+        });
     } catch (e) {
         console.warn("Payment config unavailable", e);
     }

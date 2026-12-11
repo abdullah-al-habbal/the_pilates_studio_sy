@@ -8,11 +8,11 @@ use App\DTOs\Finance\PaymentLineDTO;
 use App\Enums\Finance\PaymentRateSourceEnum;
 use App\Exceptions\FinancialRuleException;
 use App\Models\Currency;
-use App\Models\User;
 
 /**
  * Turns raw request lines into validated, rate-resolved lines.
- * Server-side authority: whole units, active currency, one line per currency, audited overrides.
+ * Server-side authority: whole units, active currency, one line per currency. The rate is always the
+ * current system rate, or the original payment rate for currencies already paid (refunds).
  */
 final class PaymentLineResolver
 {
@@ -26,7 +26,7 @@ final class PaymentLineResolver
      *
      * @throws FinancialRuleException
      */
-    public function resolve(array $lines, ?User $actor, array $originalRates = [], ?string $ratesToken = null): array
+    public function resolve(array $lines, array $originalRates = [], ?string $ratesToken = null): array
     {
         if ($ratesToken !== null && ! hash_equals($this->rates->ratesToken(), $ratesToken)) {
             throw new FinancialRuleException(
@@ -58,37 +58,10 @@ final class PaymentLineResolver
             }
 
             $systemRate = $this->rates->currentRate($currency);
-            $defaultRate = $originalRates[$currencyId] ?? $systemRate;
-            $defaultSource = isset($originalRates[$currencyId])
+            $rate = $originalRates[$currencyId] ?? $systemRate;
+            $source = isset($originalRates[$currencyId])
                 ? PaymentRateSourceEnum::ORIGINAL_RATE
                 : PaymentRateSourceEnum::SYSTEM;
-
-            $rate = $defaultRate;
-            $source = $defaultSource;
-            $reason = null;
-
-            if ($line->rate !== null) {
-                if ($actor === null || ! $actor->isAdmin()) {
-                    throw new FinancialRuleException(FinancialRuleException::RATE_CHANGE_FORBIDDEN, 'You are not allowed to override exchange rates.');
-                }
-
-                $override = ExactMath::normalizeRate($line->rate);
-
-                if ($this->rates->isBase($currency) && $override !== ExactMath::storedRate(1)) {
-                    throw new FinancialRuleException(FinancialRuleException::RATE_INVALID, 'The base currency rate is fixed at 1.');
-                }
-
-                if ($override !== $defaultRate) {
-                    $reason = trim((string) $line->rateReason);
-
-                    if ($reason === '') {
-                        throw new FinancialRuleException(FinancialRuleException::RATE_INVALID, 'A reason is required for a manual rate override.');
-                    }
-
-                    $rate = $override;
-                    $source = PaymentRateSourceEnum::MANUAL_OVERRIDE;
-                }
-            }
 
             $resolved[] = new ResolvedLine(
                 currencyId: $currency->id,
@@ -98,7 +71,6 @@ final class PaymentLineResolver
                 rate: $rate,
                 source: $source,
                 systemRate: $systemRate,
-                overrideReason: $reason,
             );
         }
 

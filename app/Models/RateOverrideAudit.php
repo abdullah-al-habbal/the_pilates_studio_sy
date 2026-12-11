@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use LogicException;
 
-#[Fillable(['payable_type', 'payable_id', 'currency_id', 'system_rate', 'applied_rate', 'actor_id', 'reason'])]
+#[Fillable(['payable_type', 'payable_id', 'currency_id', 'system_rate', 'applied_rate', 'actor_id'])]
 class RateOverrideAudit extends Model
 {
     public const UPDATED_AT = null;

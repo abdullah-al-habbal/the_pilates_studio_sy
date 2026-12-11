@@ -10,6 +10,7 @@ use App\Models\Booking;
 use App\Models\CenterMerchandise;
 use App\Models\MerchandiseOrder;
 use App\Models\Package;
+use App\Services\Currency\CurrencyService;
 use App\Services\Currency\PricingService;
 use App\Services\Finance\Payments\ExactMath;
 use App\Services\Finance\Payments\ExactPaymentCalculator;
@@ -20,7 +21,6 @@ use App\Traits\ApiResponseTrait;
 use Brick\Math\BigRational;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -38,6 +38,7 @@ final readonly class PreviewPaymentAction
         private ExchangeRateService $rates,
         private PricingService $pricing,
         private RefundPaymentService $refunds,
+        private CurrencyService $currencies,
     ) {}
 
     public function __invoke(Request $request): JsonResponse
@@ -53,8 +54,6 @@ final readonly class PreviewPaymentAction
             'payments' => ['nullable', 'array', 'max:50'],
             'payments.*.currency_id' => ['required_with:payments', 'integer'],
             'payments.*.amount' => ['required_with:payments', 'integer', 'min:0'],
-            'payments.*.rate' => ['nullable'],
-            'payments.*.rate_reason' => ['nullable', 'string', 'max:500'],
         ]);
 
         $originalRates = [];
@@ -70,28 +69,36 @@ final readonly class PreviewPaymentAction
                 default => $this->refundTarget($data, $originalRates),
             };
 
-            // Zero-amount rows are an unfinished form row, not a payment line.
+            // Zero-amount rows are an unfinished form row, not a payment line. Raw (validated) rows, so
+            // a per-line rate is refused here exactly as on submit instead of being silently dropped.
             $lines = PaymentLineDTO::listFrom(array_values(array_filter(
-                $data['payments'] ?? [],
+                (array) $request->input('payments', []),
                 fn (array $l): bool => (int) ($l['amount'] ?? 0) > 0,
             ))) ?? [];
 
-            $resolved = $this->resolver->resolve($lines, Auth::user(), $originalRates);
+            $resolved = $this->resolver->resolve($lines, $originalRates);
             $target ??= $this->calculator->total($resolved);
         } catch (FinancialRuleException $e) {
             return $this->success(data: ['valid' => false, 'code' => $e->errorCode, 'message' => $e->getMessage()]);
         }
 
         $explain = $this->calculator->explain($target, $resolved, $this->rates->activeRates());
+        $difference = $this->calculator->difference($target, $resolved);
+        // Display text rounded to the base currency's decimals; the exact fields above stay authoritative.
+        $scale = $this->currencies->getBaseCurrency()->decimal_places;
 
         return $this->success(data: $explain + [
-            'valid' => ($resolved !== [] || $target->isZero()) && $this->calculator->difference($target, $resolved)->isZero(),
+            'valid' => ($resolved !== [] || $target->isZero()) && $difference->isZero(),
+            'target_display' => ExactMath::display($target, $scale),
+            'total_display' => ExactMath::display($this->calculator->total($resolved), $scale),
+            'difference_display' => ExactMath::display($difference->abs(), $scale),
             'lines' => array_map(fn ($l): array => [
                 'currency_id' => $l->currencyId,
                 'amount' => $l->amount,
                 'rate' => $l->rate,
                 'source' => $l->source->value,
                 'base_value' => ExactMath::format($l->value()),
+                'base_value_display' => ExactMath::display($l->value(), $scale),
             ], $resolved),
             'rates_token' => $this->rates->ratesToken(),
         ]);

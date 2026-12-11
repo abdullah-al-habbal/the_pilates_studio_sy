@@ -34,12 +34,6 @@ final readonly class ProcessMerchandiseRefundAction
             return $this->forbidden('Only main admin can process refunds.');
         }
 
-        $explicit = $request->has('lines') || $request->has('target');
-
-        if ($explicit && ! config('payments.split_enabled')) {
-            return $this->unprocessable('Multi-currency refunds are not enabled.', null, FinancialRuleException::LINES_NOT_ALLOWED);
-        }
-
         try {
             $order = MerchandiseOrder::query()->findOrFail($orderId);
 

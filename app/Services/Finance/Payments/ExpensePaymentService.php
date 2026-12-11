@@ -44,7 +44,7 @@ final class ExpensePaymentService
             throw new FinancialRuleException(FinancialRuleException::LINES_REQUIRED, 'At least one payment line is required.');
         }
 
-        $resolved = $this->resolver->resolve($lines, $actor, ratesToken: $ratesToken);
+        $resolved = $this->resolver->resolve($lines, ratesToken: $ratesToken);
 
         $this->ledger->record(PaymentDirectionEnum::OUT, PaymentEntry::TYPE_CLUB_EXPENSE, $expense->id, $resolved, $occurredAt, $actor);
 

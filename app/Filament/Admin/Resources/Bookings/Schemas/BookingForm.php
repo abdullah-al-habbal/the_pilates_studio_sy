@@ -275,7 +275,7 @@ class BookingForm
 
             Section::make('Payment')
                 ->icon('heroicon-o-banknotes')
-                ->visible(fn ($livewire): bool => ($livewire->record ?? null) === null && (bool) config('payments.split_enabled'))
+                ->visible(fn ($livewire): bool => ($livewire->record ?? null) === null)
                 ->schema([
                     Placeholder::make('_payment_summary')
                         ->label('Exact check')

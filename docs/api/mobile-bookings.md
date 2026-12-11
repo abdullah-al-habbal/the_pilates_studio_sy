@@ -14,6 +14,10 @@ purchase path in the mobile API.
 
 The price is always computed on the server. The client never sets an amount.
 
+`paid_amount` in a non-base currency is checked against the currency's **current** rate. Staff can change
+rates at any time (Operations quick rate update), so an app that cached a converted price gets 422 after a
+rate change: show the server message and refresh the price. A `rate` field sent by the app is ignored here.
+
 ## Behaviour: a purchase is a request
 
 There is no payment gateway, so nothing is paid when this endpoint returns. It creates a booking in

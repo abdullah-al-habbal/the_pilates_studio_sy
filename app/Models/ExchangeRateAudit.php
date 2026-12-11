@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use LogicException;
 
-#[Fillable(['currency_id', 'old_rate', 'new_rate', 'changed_by', 'reason', 'ip', 'changed_at'])]
+#[Fillable(['currency_id', 'old_rate', 'new_rate', 'changed_by', 'ip', 'changed_at'])]
 class ExchangeRateAudit extends Model
 {
     public $timestamps = false;

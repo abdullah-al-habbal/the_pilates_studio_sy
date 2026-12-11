@@ -60,7 +60,7 @@ final class PurchasePaymentService
             throw new FinancialRuleException(FinancialRuleException::LINES_REQUIRED, 'At least one payment line is required.');
         }
 
-        $resolved = $this->resolver->resolve($lines, $actor, ratesToken: $ratesToken);
+        $resolved = $this->resolver->resolve($lines, ratesToken: $ratesToken);
         $target = BigRational::of($priceBase);
 
         $this->assertExactMatch($target, $resolved);
@@ -71,8 +71,8 @@ final class PurchasePaymentService
     }
 
     /**
-     * Legacy single-currency request (currency only, server-computed amount). With the split feature
-     * on, the converted amount must be a whole number; otherwise the caller must send explicit lines.
+     * Single-currency request (currency only, server-computed amount). The converted amount must be
+     * a whole number; otherwise the caller must send explicit lines.
      *
      * @throws FinancialRuleException
      */
@@ -121,8 +121,8 @@ final class PurchasePaymentService
     }
 
     /**
-     * Legacy path (feature off): amount was computed by the old rounding conversion and is not
-     * required to match exactly. Still written to the ledger so reports stay complete.
+     * One line whose amount is not required to match the price exactly (back-dated purchases,
+     * resumed/converted bookings). Still written to the ledger so reports stay complete.
      */
     public function recordUnvalidatedSingleLine(
         Model $payable,
@@ -134,7 +134,6 @@ final class PurchasePaymentService
         CarbonInterface $occurredAt,
         ?string $idempotencyKey = null,
         ?string $rate = null,
-        ?string $overrideReason = null,
     ): void {
         if ($amount <= 0) {
             $this->markFree($payable, $idempotencyKey);
@@ -154,7 +153,6 @@ final class PurchasePaymentService
             rate: $applied,
             source: $overridden ? PaymentRateSourceEnum::MANUAL_OVERRIDE : PaymentRateSourceEnum::SYSTEM,
             systemRate: $systemRate,
-            overrideReason: $overridden ? ($overrideReason ?? 'Manual rate on a back-dated purchase') : null,
         );
 
         $this->ledger->record(PaymentDirectionEnum::IN, $payableType, (int) $payable->getKey(), [$line], $occurredAt, $actor);

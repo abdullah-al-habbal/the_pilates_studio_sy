@@ -7,17 +7,17 @@ namespace App\DTOs\Finance;
 use App\Exceptions\FinancialRuleException;
 
 /**
- * One payment / payout / expense line as submitted: whole currency units in one currency, with an
- * optional rate override (+ reason). Immutable and fully typed; the only way raw request data becomes
- * a line is {@see self::fromArray()} / {@see self::listFrom()}, so nothing downstream sees loose arrays.
+ * One payment / payout / expense line as submitted: whole currency units in one currency. The rate is
+ * never chosen per line: it is the currency's current rate (or, for refunds, the original payment rate).
+ * To use a different rate, update the currency rate itself (ExchangeRateService::updateRate()).
+ * Immutable and fully typed; the only way raw request data becomes a line is {@see self::fromArray()} /
+ * {@see self::listFrom()}, so nothing downstream sees loose arrays.
  */
 final readonly class PaymentLineDTO
 {
     public function __construct(
         public int $currencyId,
         public int $amount,
-        public ?string $rate = null,
-        public ?string $rateReason = null,
     ) {}
 
     /**
@@ -29,14 +29,19 @@ final readonly class PaymentLineDTO
             throw new FinancialRuleException(FinancialRuleException::AMOUNT_INVALID, 'Each payment line must be an object.');
         }
 
+        // Per-line rates were removed: refuse them loudly instead of silently paying at another rate.
         $rate = $raw['rate'] ?? null;
-        $reason = $raw['rate_reason'] ?? null;
+
+        if ($rate !== null && $rate !== '') {
+            throw new FinancialRuleException(
+                FinancialRuleException::RATE_CHANGE_FORBIDDEN,
+                'A payment line cannot carry its own exchange rate. Update the currency rate instead.',
+            );
+        }
 
         return new self(
             currencyId: self::wholeInt($raw['currency_id'] ?? null, 'currency'),
             amount: self::wholeInt($raw['amount'] ?? null, 'amount'),
-            rate: ($rate === null || $rate === '') ? null : (is_scalar($rate) ? trim((string) $rate) : self::invalidRate()),
-            rateReason: is_string($reason) ? $reason : null,
         );
     }
 
@@ -73,10 +78,5 @@ final readonly class PaymentLineDTO
         }
 
         throw new FinancialRuleException(FinancialRuleException::AMOUNT_INVALID, "The {$label} must be a whole number.");
-    }
-
-    private static function invalidRate(): never
-    {
-        throw new FinancialRuleException(FinancialRuleException::RATE_INVALID, 'The exchange rate must be a plain decimal number.');
     }
 }

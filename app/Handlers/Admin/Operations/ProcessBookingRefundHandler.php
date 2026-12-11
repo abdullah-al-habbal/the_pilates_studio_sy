@@ -6,7 +6,6 @@ namespace App\Handlers\Admin\Operations;
 
 use App\DTOs\Finance\RefundRequestDTO;
 use App\Enums\BookingStatusEnum;
-use App\Exceptions\FinancialRuleException;
 use App\Models\Refund;
 use App\Models\User;
 use App\Repositories\Eloquent\Booking\BookingEloquentRepository;
@@ -31,12 +30,6 @@ final readonly class ProcessBookingRefundHandler
      */
     public function handle(int $bookingId, ?int $amount, ?RefundRequestDTO $request = null): Refund
     {
-        $explicit = $request !== null && ($request->lines !== null || $request->targetKind !== null);
-
-        if ($explicit && ! config('payments.split_enabled')) {
-            throw new FinancialRuleException(FinancialRuleException::LINES_NOT_ALLOWED, 'Multi-currency refunds are not enabled.');
-        }
-
         $key = $request?->purchaseKey;
 
         return IdempotentWrite::run(

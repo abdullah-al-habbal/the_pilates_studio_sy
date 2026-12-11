@@ -26,8 +26,7 @@ final readonly class PricingService
     }
 
     /**
-     * Legacy single-currency conversion (used only while payments.split_enabled is off, and for
-     * display). Exact arithmetic with half-up rounding to whole units; never float.
+     * Single-currency conversion of a base amount (display, single-line flows, validation). Exact arithmetic with half-up rounding to whole units; never float.
      */
     public function calculateAmount(int $baseAmount, int $targetCurrencyId): int
     {

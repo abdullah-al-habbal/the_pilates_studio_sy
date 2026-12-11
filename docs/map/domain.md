@@ -9,7 +9,7 @@
   append-only `payment_entries` ledger (see [payment-ledger](../finance/payment-ledger.md));
   reports are per currency with exact per-line base conversion. Legacy snapshot columns remain
   for history.
-- Roles: `main_admin`, `admin`, `customer`. Rates/overrides: admin + main_admin. Refunds: main_admin.
+- Roles: `main_admin`, `admin`, `customer`. Rate updates (app-wide, no per-line override): admin + main_admin. Refunds: main_admin.
 - Modules: Operations POS (clients, packages, store, daily balance, approvals,
   notifications), Scheduler (daily sessions, attendance, walk-ins), Filament
   reports, Mobile API v1 (Sanctum), public landing site.

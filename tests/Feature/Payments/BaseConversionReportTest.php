@@ -44,7 +44,7 @@ final class BaseConversionReportTest extends PaymentTestCase
         $this->assign([$this->line($this->usd, 50), $this->line($this->syp, 1500000)])->assertCreated();
 
         $this->actingAs($this->admin);
-        app(ExchangeRateService::class)->updateRate($this->syp, '20000', $this->admin, 'devaluation');
+        app(ExchangeRateService::class)->updateRate($this->syp, '20000', $this->admin);
 
         $this->assertSame(100, $this->summary()['SYP']->totalRevenueInBase, 'the stored line rate (15,000) still applies');
     }

@@ -191,17 +191,15 @@ async function renderOrderForm() {
     state.split = null;
     try {
         const config = await loadPaymentConfig();
-        if (config.split_enabled) {
-            state.split = new SplitPayment(config, {
-                purpose: "merchandise",
-                params: () => ({
-                    merchandise_id: Number(state.selected?.id),
-                    quantity: Math.max(1, Number(document.getElementById("qo-quantity")?.value) || 1),
-                }),
-                targetName: window.__("operations_ui.split_payment.total"),
-                onChange: () => refreshButton(),
-            });
-        }
+        state.split = new SplitPayment(config, {
+            purpose: "merchandise",
+            params: () => ({
+                merchandise_id: Number(state.selected?.id),
+                quantity: Math.max(1, Number(document.getElementById("qo-quantity")?.value) || 1),
+            }),
+            targetName: window.__("operations_ui.split_payment.total"),
+            onChange: () => refreshButton(),
+        });
     } catch (e) {
         console.warn("Payment config unavailable", e);
     }
@@ -318,7 +316,7 @@ function refreshPreview() {
     showError(error);
 
     if (state.split) {
-        // Split mode: the editor owns the amount display (server-calculated); only re-check totals.
+        // The payment-lines editor owns the amount display (server-calculated); only re-check totals.
         state.split.schedulePreview();
         if (btn && !state.submitting) btn.disabled = true;
 
