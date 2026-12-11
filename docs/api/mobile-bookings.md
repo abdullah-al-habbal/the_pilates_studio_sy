@@ -5,12 +5,13 @@ purchase path in the mobile API.
 
 ## Request
 
-| Field | Required | Notes |
-|---|---|---|
-| `package_id` | yes | existing package |
-| `currency_id` | no | only used to check `paid_amount` |
-| `paid_amount` | no | whole units. Kept for old app versions: a value that differs from the server price in that currency is rejected (422); a correct value is ignored and never stored |
-| `Idempotency-Key` (header) | no | see below |
+```csv
+Field,Required,Notes
+`package_id`,yes,existing package
+`currency_id`,no,only used to check `paid_amount`
+`paid_amount`,no,whole units. Kept for old app versions: a value that differs from the server price in that currency is rejected (422); a correct value is ignored and never stored
+`Idempotency-Key` (header),no,see below
+```
 
 The price is always computed on the server. The client never sets an amount.
 
@@ -51,11 +52,12 @@ The app should show `pending_payment` as "waiting for the studio to confirm paym
 The key is scoped to the calling customer (stored as `sha256(user_id|key)`), so another customer
 sending the same string gets their own, unrelated request and can never read yours.
 
-| Case | Result |
-|---|---|
-| same customer, same key, same package | `201`, the original booking (no duplicate) |
-| same customer, same key, different package | `422` (`idempotency_key`), nothing created |
-| different customer, same key | independent request |
+```csv
+Case,Result
+"same customer, same key, same package","`201`, the original booking (no duplicate)"
+"same customer, same key, different package","`422` (`idempotency_key`), nothing created"
+"different customer, same key",independent request
+```
 
 Operations (staff) endpoints apply the same rule to refunds, expenses, package assignment, store and
 walk-in orders: a key may replay only the same request (same admin, client, item or refund target),

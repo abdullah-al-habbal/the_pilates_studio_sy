@@ -22,6 +22,7 @@ php artisan test --filter=Name   # single test
 @docs/rules/images-and-storage.md
 @docs/rules/deployment.md
 @docs/rules/testing.md
+@docs/rules/tables-csv.md
 
 Current state snapshot: `docs/STATE.md`. Payment ledger / split payments: `docs/finance/payment-ledger.md`.
 Release commits and syncing `production`/`dev`/`main`: `docs/rules/release-sync.md`.

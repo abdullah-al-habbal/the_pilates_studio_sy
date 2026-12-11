@@ -36,16 +36,17 @@ from Actions to Commands, Handlers, `PaymentLineResolver`, `PurchasePaymentServi
 else `AMOUNT_INVALID`).
 
 ## HTTP endpoints (session auth, prefix `admin/operations`)
-| Method + path | Who | Purpose |
-|---|---|---|
-| GET `finance/rates` | admin, main_admin | active currencies, rates, `rates_token`, `can_override_rates` (= may update rates) |
-| PUT `finance/rates/{currency}` | admin, main_admin | body `rate`, optional `expected_rate`; app-wide update; returns the fresh rates snapshot + page 1 of `recent_changes` / `recent_changes_meta`; 409 `RATE_CONFLICT`, 422 base currency / invalid rate |
-| GET `finance/rates/history?page=N` | admin, main_admin | rate changes, newest first, 5 per page (currency, old, new, who, when) + `recent_changes_meta` {`current_page`, `last_page`, `per_page`, `total`}; a page past the end returns the last page, `page` < 1 or non-integer is 422 |
-| POST `finance/payments/preview` | admin, main_admin (refund purposes: main_admin) | server-side exact total, difference, closing options, per-line base values; writes nothing |
-| GET `finance/rate-audits` | admin, main_admin | last 50 rate changes and back-dated manual rates |
-| POST `packages/{id}/assign`, `store/orders`, `store/walk-in-order`, `finance/expenses` | admin, main_admin | accept `payments[]`, `rates_token`, header `Idempotency-Key` |
-| GET `bookings/{id}/refund-preview`, POST `bookings/{id}/refund` | main_admin | package refund |
-| GET `store/orders/{id}/refund-preview`, POST `store/orders/{id}/refund` | main_admin | merchandise refund (money only, no restock) |
+```csv
+Method + path,Who,Purpose
+GET `finance/rates`,"admin, main_admin","active currencies, rates, `rates_token`, `can_override_rates` (= may update rates)"
+PUT `finance/rates/{currency}`,"admin, main_admin","body `rate`, optional `expected_rate`; app-wide update; returns the fresh rates snapshot + page 1 of `recent_changes` / `recent_changes_meta`; 409 `RATE_CONFLICT`, 422 base currency / invalid rate"
+GET `finance/rates/history?page=N`,"admin, main_admin","rate changes, newest first, 5 per page (currency, old, new, who, when) + `recent_changes_meta` {`current_page`, `last_page`, `per_page`, `total`}; a page past the end returns the last page, `page` < 1 or non-integer is 422"
+POST `finance/payments/preview`,"admin, main_admin (refund purposes: main_admin)","server-side exact total, difference, closing options, per-line base values; writes nothing"
+GET `finance/rate-audits`,"admin, main_admin",last 50 rate changes and back-dated manual rates
+"POST `packages/{id}/assign`, `store/orders`, `store/walk-in-order`, `finance/expenses`","admin, main_admin","accept `payments[]`, `rates_token`, header `Idempotency-Key`"
+"GET `bookings/{id}/refund-preview`, POST `bookings/{id}/refund`",main_admin,package refund
+"GET `store/orders/{id}/refund-preview`, POST `store/orders/{id}/refund`",main_admin,"merchandise refund (money only, no restock)"
+```
 
 Customer API (`Api/V1/BookingResource`) exposes only the customer's own payment lines; rate audit data is never exposed
 to customers. Errors carry `code` (`PAYMENT_TOTAL_MISMATCH`, `PAYMENT_RATE_STALE`, `AMOUNT_INVALID`, ...).

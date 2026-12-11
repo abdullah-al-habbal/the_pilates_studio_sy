@@ -14,26 +14,28 @@ Filament forms + rate management; per-line exact base conversion in reports; leg
 Details: [finance/payment-ledger.md](finance/payment-ledger.md).
 
 ## Results (this snapshot)
-| Check | Result |
-|---|---|
-| `php artisan test` (full) | 476 passed, 1760 assertions (2026-12-11) |
-| `tests/Feature/Payments` | 132 passed, 696 assertions; `tests/Feature/Api` 20 passed, 105 assertions (2026-12-11) |
-| Browser E2E (Playwright-core + system Chrome, local dev DB) | POS multi-currency assign, partial then full refund, refund in an unpaid currency, multi-currency expense (admin pending / main_admin approved), admin 403s, 4 parallel duplicate-key requests, Filament booking create (under/exact): all as expected. Scripts are not in the repo. |
-| `./vendor/bin/pint --test` | passed (whole repo) |
-| `node --check` on `public/js/operations/**/*.js` | all OK |
-| `php artisan finance:verify-payments --legacy` (local dev DB) | no violations |
-| Browser E2E 2026-12-11 (Playwright-core + system Chrome, throwaway seeded DB `pilates_e2e_tmp` on `:8003`, script not in repo) | Assign New Package payment states: empty (Assign disabled), loading (shimmer, `aria-busy`, chips `inert`, Assign disabled), mismatch, success, network error + Retry, reduced motion (flat placeholder, no animation), Arabic RTL + dark; $100 + 434000 SYP exact at 15500, rate changed to 14000 with the modal open, 392000 SYP exact and saved with rate 14000 in the ledger; a refused submit keeps its message visible; mobile purchase at the old rate refused (422), at the new rate `pending_payment`, confirmed by Assign, payment lines returned by `GET /api/v1/bookings/{id}`. 0 failures. |
-| ESLint / TypeScript / PHPStan | not configured in the repo, not run |
+```csv
+Check,Result
+`php artisan test` (full),"476 passed, 1760 assertions (2026-12-11)"
+`tests/Feature/Payments`,"132 passed, 696 assertions; `tests/Feature/Api` 20 passed, 105 assertions (2026-12-11)"
+"Browser E2E (Playwright-core + system Chrome, local dev DB)","POS multi-currency assign, partial then full refund, refund in an unpaid currency, multi-currency expense (admin pending / main_admin approved), admin 403s, 4 parallel duplicate-key requests, Filament booking create (under/exact): all as expected. Scripts are not in the repo."
+`./vendor/bin/pint --test`,passed (whole repo)
+`node --check` on `public/js/operations/**/*.js`,all OK
+`php artisan finance:verify-payments --legacy` (local dev DB),no violations
+"Browser E2E 2026-12-11 (Playwright-core + system Chrome, throwaway seeded DB `pilates_e2e_tmp` on `:8003`, script not in repo)","Assign New Package payment states: empty (Assign disabled), loading (shimmer, `aria-busy`, chips `inert`, Assign disabled), mismatch, success, network error + Retry, reduced motion (flat placeholder, no animation), Arabic RTL + dark; $100 + 434000 SYP exact at 15500, rate changed to 14000 with the modal open, 392000 SYP exact and saved with rate 14000 in the ledger; a refused submit keeps its message visible; mobile purchase at the old rate refused (422), at the new rate `pending_payment`, confirmed by Assign, payment lines returned by `GET /api/v1/bookings/{id}`. 0 failures."
+ESLint / TypeScript / PHPStan,"not configured in the repo, not run"
+```
 
 ## Active configuration
-| Item | Value |
-|---|---|
-| Local `.env` | `APP_ENV=local`, `APP_DEBUG=true`, `APP_URL=http://127.0.0.1:8000`, DB `pilates_studio_backend_dev_db` (MySQL) |
-| Test DB | `pilates_studio_test_db` (`phpunit.xml`) |
-| Dev server (hosted) | https://dev.pilatesstudiosy.com (server `.env`: `APP_ENV=local`, `APP_URL` has stray `/dev`; see known-gaps) |
-| Production (hosted) | https://pilatesstudiosy.com (debug off since 2026-12-07) |
-| Deploy | push `dev` -> dev server, push `production` -> production (GitHub Actions); frontend assets built in CI |
-| Health check | `/api/v1/public/app-version` |
+```csv
+Item,Value
+Local `.env`,"`APP_ENV=local`, `APP_DEBUG=true`, `APP_URL=http://127.0.0.1:8000`, DB `pilates_studio_backend_dev_db` (MySQL)"
+Test DB,`pilates_studio_test_db` (`phpunit.xml`)
+Dev server (hosted),"https://dev.pilatesstudiosy.com (server `.env`: `APP_ENV=local`, `APP_URL` has stray `/dev`; see known-gaps)"
+Production (hosted),https://pilatesstudiosy.com (debug off since 2026-12-07)
+Deploy,"push `dev` -> dev server, push `production` -> production (GitHub Actions); frontend assets built in CI"
+Health check,`/api/v1/public/app-version`
+```
 
 ## Local URLs
 App/admin `http://127.0.0.1:8000` (login `/admin/login`, operations `/admin/operations`), vite `:5173`.

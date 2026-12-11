@@ -14,17 +14,19 @@ detail in `docs/` and link to it.
 
 ## Docs
 
-| Need | File |
-|------|------|
-| Standards | `docs/rules/non-negotiables.md`, `docs/rules/layer-model.md` |
-| Images (`Storage::disk('public')->url()` only) | `docs/rules/images-and-storage.md` |
-| Deploy, `[fresh-migrate]` | `docs/rules/deployment.md` |
-| Commit and branch sync | `docs/rules/release-sync.md` |
-| Tests | `docs/rules/testing.md` |
-| Current project state (timestamped snapshot) | `docs/STATE.md` |
-| Payment ledger, split payments, refunds, exchange rates | `docs/finance/payment-ledger.md` |
-| Commands, schedule | `docs/ops/commands.md` |
-| Hostinger status, cron, queue, email, open ops tasks | `docs/ops/hostinger.md` |
+```csv
+Need,File
+Standards,"`docs/rules/non-negotiables.md`, `docs/rules/layer-model.md`"
+Images (`Storage::disk('public')->url()` only),`docs/rules/images-and-storage.md`
+"Deploy, `[fresh-migrate]`",`docs/rules/deployment.md`
+Commit and branch sync,`docs/rules/release-sync.md`
+Tests,`docs/rules/testing.md`
+"Tables (CSV, in docs and in replies)",`docs/rules/tables-csv.md`
+Current project state (timestamped snapshot),`docs/STATE.md`
+"Payment ledger, split payments, refunds, exchange rates",`docs/finance/payment-ledger.md`
+"Commands, schedule",`docs/ops/commands.md`
+"Hostinger status, cron, queue, email, open ops tasks",`docs/ops/hostinger.md`
+```
 
 ## Graph
 

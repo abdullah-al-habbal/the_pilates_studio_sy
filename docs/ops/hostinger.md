@@ -8,27 +8,29 @@ Deploy mechanics (branches, CI, assets) live in [../rules/deployment.md](../rule
 
 ## Hostinger infrastructure status
 
-| | Production | Dev |
-|---|---|---|
-| Domain | `pilatesstudiosy.com` | `dev.pilatesstudiosy.com` |
-| Deploy branch | `production` | `dev` |
-| App root (Verified) | `/home/u781700792/domains/pilatesstudiosy.com/public_html/production` | `/home/u781700792/domains/dev.pilatesstudiosy.com/public_html/dev` |
-| `APP_ENV` (Verified) | `production` | `local` (see known-gaps) |
-| `APP_DEBUG` / `LOG_LEVEL` (Verified effective, from cached config) | `false` / `warning` since 2026-12-07 | not checked; `.env` not hardened |
-| `.env` permissions (Verified) | `600` since 2026-12-07 | `644` (should be `600`) |
-| Config cache (Verified) | cached, rebuilt 2026-12-07 13:58 UTC | cached by every deploy |
-| `QUEUE_CONNECTION` (Verified) | `database` | `database` |
-| `MAIL_MAILER` (Verified) | `log` (mail is written to the log, not sent) | `log` (email not in scope for Dev) |
-| Database (Verified in `.env`) | `u781700792_prod_pilates` | `u781700792_pilatesDevDB` |
+```csv
+,Production,Dev
+Domain,`pilatesstudiosy.com`,`dev.pilatesstudiosy.com`
+Deploy branch,`production`,`dev`
+App root (Verified),`/home/u781700792/domains/pilatesstudiosy.com/public_html/production`,`/home/u781700792/domains/dev.pilatesstudiosy.com/public_html/dev`
+`APP_ENV` (Verified),`production`,`local` (see known-gaps)
+"`APP_DEBUG` / `LOG_LEVEL` (Verified effective, from cached config)",`false` / `warning` since 2026-12-07,not checked; `.env` not hardened
+`.env` permissions (Verified),`600` since 2026-12-07,`644` (should be `600`)
+Config cache (Verified),"cached, rebuilt 2026-12-07 13:58 UTC",cached by every deploy
+`QUEUE_CONNECTION` (Verified),`database`,`database`
+`MAIL_MAILER` (Verified),"`log` (mail is written to the log, not sent)",`log` (email not in scope for Dev)
+Database (Verified in `.env`),`u781700792_prod_pilates`,`u781700792_pilatesDevDB`
+```
 
 Each environment is a separate checkout with its own `.env` and database. Shell access: `ssh hostinger-pilates`.
 
 ## SSL and Force HTTPS (Reported)
 
-| | Production | Dev |
-|---|---|---|
-| SSL certificate | Active | Active |
-| Force HTTPS | Enabled | Enabled |
+```csv
+,Production,Dev
+SSL certificate,Active,Active
+Force HTTPS,Enabled,Enabled
+```
 
 ## PHP versions
 
@@ -68,11 +70,12 @@ Hostinger Agent reported (Reported) that **no Cron Jobs exist**. A shell check w
 
 Source: `routes/console/console.php` (the only console route file loaded, via `bootstrap/app.php`).
 
-| Task | Command | Frequency | Overlap guard | Env condition |
-|---|---|---|---|---|
-| 1-hour reminders | `sessions:send-reminders` | every 5 minutes | none | none |
-| 24-hour reminders | `sessions:remind-24h` | daily 08:00 (app timezone) | none | none |
-| Log cleanup | `logs:cleanup` | **not scheduled** (only in the stale `routes/console.php`) | n/a | n/a |
+```csv
+Task,Command,Frequency,Overlap guard,Env condition
+1-hour reminders,`sessions:send-reminders`,every 5 minutes,none,none
+24-hour reminders,`sessions:remind-24h`,daily 08:00 (app timezone),none,none
+Log cleanup,`logs:cleanup`,**not scheduled** (only in the stale `routes/console.php`),n/a,n/a
+```
 
 Artisan paths (Verified: both files exist, mode 644, so run them through `php`, not directly):
 
@@ -139,15 +142,16 @@ Only Production email is in scope. Dev stays on `MAIL_MAILER=log`; do not create
 
 **DNS (observed by the user in the Hostinger DNS zone of `pilatesstudiosy.com`; presence only):**
 
-| Type | Name | Value |
-|---|---|---|
-| MX | `@` | `mx1.hostinger.com` (priority 5) |
-| MX | `@` | `mx2.hostinger.com` (priority 10) |
-| TXT | `@` | `v=spf1 include:_spf.mail.hostinger.com ~all` |
-| CNAME | `hostingermail-a._domainkey` | `hostingermail-a.dkim.mail.hostinger.com` |
-| CNAME | `hostingermail-b._domainkey` | `hostingermail-b.dkim.mail.hostinger.com` |
-| CNAME | `hostingermail-c._domainkey` | `hostingermail-c.dkim.mail.hostinger.com` |
-| TXT | `_dmarc` | `v=DMARC1; p=none` |
+```csv
+Type,Name,Value
+MX,`@`,`mx1.hostinger.com` (priority 5)
+MX,`@`,`mx2.hostinger.com` (priority 10)
+TXT,`@`,`v=spf1 include:_spf.mail.hostinger.com ~all`
+CNAME,`hostingermail-a._domainkey`,`hostingermail-a.dkim.mail.hostinger.com`
+CNAME,`hostingermail-b._domainkey`,`hostingermail-b.dkim.mail.hostinger.com`
+CNAME,`hostingermail-c._domainkey`,`hostingermail-c.dkim.mail.hostinger.com`
+TXT,`_dmarc`,`v=DMARC1; p=none`
+```
 
 Records being present is **not** proof that SPF/DKIM pass or that mail is delivered; that is only shown by a
 real test message (headers show `spf=pass`, `dkim=pass`). DMARC `p=none` is monitor-only. No DNS record was
