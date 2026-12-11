@@ -47,8 +47,8 @@ final class DailyBalanceService
         ?array $currencies = null,
         bool $convertToBase = false,
     ): Collection {
-        $start = Carbon::parse($start)->startOfDay();
-        $end = Carbon::parse($end)->endOfDay();
+        $start = Carbon::parse($start->toDateString(), StudioTime::timezone())->startOfDay();
+        $end = Carbon::parse($end->toDateString(), StudioTime::timezone())->endOfDay();
         $baseCurrency = $this->currencyService->getBaseCurrency();
 
         $creatorId = $this->resolveCreatorScope();

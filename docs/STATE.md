@@ -19,8 +19,8 @@ Complete and deployed to Dev for QA: offer engine (decisions in [features/waitli
 queued bilingual push + in-app notifications, mobile accept/decline, list filters and search, profile summary,
 `can_join`/`join_blocker` on session cards, scheduler Assign seat, Filament Waitlist resource. Arabic texts approved
 by the product owner (2026-12-12). Mobile contract: [api/mobile-waitlist.md](api/mobile-waitlist.md).
-`composer run test` 2026-12-12: 617 passed; 2 failures in `tests/Feature/Payments` (`BaseConversionReportTest`,
-`MerchandiseAndExpenseSplitTest`) also fail on `f567d20`, before any waitlist work.
+`composer run test` 2026-12-12: 621 passed (daily balance now uses studio-day edges; the two payment tests that failed
+between 00:00 and 03:00 studio time pass).
 
 ## Results (this snapshot)
 ```csv
@@ -55,7 +55,6 @@ App/admin `http://127.0.0.1:8000` (login `/admin/login`, operations `/admin/oper
   devices; QA uses test accounts.
 - Mobile purchases are `pending_payment` until staff record the money (no gateway); stale ones are cancelled hourly (`bookings:cancel-stale-pending`, TTL `PENDING_PURCHASE_TTL_HOURS`, default 72). Browser-verified locally (card, cancel, dark, mobile 390px).
 - Migration `2026_12_10_000200` (payment_confirmed_at, pending status) applied to the local dev DB only; not run on Dev or Production.
-- Report range boundaries (custom date/period) still use UTC day edges (defaults and `expense_date` now use the studio day); see known-gaps.
 - Browser E2E still to do: the quick rate modal UI itself (sidebar + inside Assign New Package, admin and main_admin) and the `PAYMENT_RATE_STALE` refresh when another admin changes a rate (the 2026-12-11 run changed the rate through the same API + `operations:rates-updated` event the modal uses).
 - Migration `2026_12_11_000100` (drops audit `reason` columns) is **applied on the local dev DB and on Dev (deploy of `2cc4318`, 2026-12-11, CI run 48814284005 green, health check 200) and pending on Production**. On Production it deletes any stored reason texts. Until it runs, `rate_override_audits.reason` is NOT NULL, so a back-dated purchase with a manual rate fails on that DB. The deploy workflow runs `migrate --force` a few seconds after the code sync, so Production gets it with the code.
 - Review limitations in [ops/known-gaps.md](ops/known-gaps.md) (Plan v5 section) and pending ops tasks in [ops/hostinger.md](ops/hostinger.md).

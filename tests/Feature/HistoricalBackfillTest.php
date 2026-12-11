@@ -24,6 +24,7 @@ use App\Services\Booking\HistoricalBackfillService;
 use App\Services\Currency\PricingService;
 use App\Services\Finance\DailyBalanceService;
 use App\Services\Validation\HistoricalBackfillValidatorService;
+use App\Support\Time\StudioTime;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -537,7 +538,7 @@ final class HistoricalBackfillTest extends TestCase
         $this->backfill($purchasedAt);
 
         $summary = app(DailyBalanceService::class)
-            ->getSummary(now()->toDateString())
+            ->getSummary(StudioTime::now()->toDateString())
             ->firstWhere('currencyId', $this->currency->id);
 
         $this->assertSame(0, $summary->packageRevenue);

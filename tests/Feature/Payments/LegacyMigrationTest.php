@@ -13,6 +13,7 @@ use App\Models\PaymentEntry;
 use App\Models\Refund;
 use App\Models\User;
 use App\Services\Finance\DailyBalanceService;
+use App\Support\Time\StudioTime;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
 
@@ -192,7 +193,7 @@ final class LegacyMigrationTest extends PaymentTestCase
         $this->simulatePreLedgerState();
         $this->migration->up();
 
-        $summary = app(DailyBalanceService::class)->getSummary(now()->toDateString())->keyBy('currencyCode');
+        $summary = app(DailyBalanceService::class)->getSummary(StudioTime::now()->toDateString())->keyBy('currencyCode');
         $this->assertSame(100, $summary['USD']->totalRevenue);
     }
 }

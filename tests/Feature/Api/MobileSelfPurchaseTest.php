@@ -13,6 +13,7 @@ use App\Models\PaymentEntry;
 use App\Models\User;
 use App\Services\BookingSession\BookingSessionService;
 use App\Services\Finance\DailyBalanceService;
+use App\Support\Time\StudioTime;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Test;
@@ -40,7 +41,7 @@ final class MobileSelfPurchaseTest extends PaymentTestCase
     private function revenueToday(): int
     {
         $this->actingAs($this->mainAdmin);
-        $summary = app(DailyBalanceService::class)->getSummary(now()->toDateString(), null, false)->keyBy('currencyCode');
+        $summary = app(DailyBalanceService::class)->getSummary(StudioTime::now()->toDateString(), null, false)->keyBy('currencyCode');
 
         return (int) ($summary['USD']->totalRevenue ?? 0) + (int) ($summary['SYP']->totalRevenue ?? 0);
     }

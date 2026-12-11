@@ -8,6 +8,7 @@ use App\Enums\BookingStatusEnum;
 use App\Models\Booking;
 use App\Models\Package;
 use App\Models\PaymentEntry;
+use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -60,16 +61,16 @@ class BookingEloquentRepository
             ->where('payment_entries.direction', 'in')
             ->whereNull('b.deleted_at')
             ->when($creatorId, fn ($q) => $q->where('b.created_by', $creatorId))
-            ->when($startDate, fn ($q) => $q->where('b.purchased_at', '>=', $startDate))
-            ->when($endDate, fn ($q) => $q->where('b.purchased_at', '<=', $endDate));
+            ->when($startDate, fn ($q) => $q->where('b.purchased_at', '>=', Carbon::instance($startDate)->utc()))
+            ->when($endDate, fn ($q) => $q->where('b.purchased_at', '<=', Carbon::instance($endDate)->utc()));
     }
 
     public function getTotalCount(?CarbonInterface $startDate = null, ?CarbonInterface $endDate = null, ?int $creatorId = null): int
     {
         return (int) Booking::query()
             ->when($creatorId, fn ($q) => $q->where('created_by', $creatorId))
-            ->when($startDate, fn ($q) => $q->where('purchased_at', '>=', $startDate))
-            ->when($endDate, fn ($q) => $q->where('purchased_at', '<=', $endDate))
+            ->when($startDate, fn ($q) => $q->where('purchased_at', '>=', Carbon::instance($startDate)->utc()))
+            ->when($endDate, fn ($q) => $q->where('purchased_at', '<=', Carbon::instance($endDate)->utc()))
             ->count();
     }
 

@@ -7,6 +7,7 @@ namespace App\Repositories\Eloquent\MerchandiseOrder;
 use App\Models\CenterMerchandise;
 use App\Models\MerchandiseOrder;
 use App\Models\PaymentEntry;
+use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -77,16 +78,16 @@ class MerchandiseOrderEloquentRepository
             ->where('payment_entries.direction', 'in')
             ->whereNull('o.deleted_at')
             ->when($creatorId, fn ($q) => $q->where('o.created_by', $creatorId))
-            ->when($startDate, fn ($q) => $q->where('o.ordered_at', '>=', $startDate))
-            ->when($endDate, fn ($q) => $q->where('o.ordered_at', '<=', $endDate));
+            ->when($startDate, fn ($q) => $q->where('o.ordered_at', '>=', Carbon::instance($startDate)->utc()))
+            ->when($endDate, fn ($q) => $q->where('o.ordered_at', '<=', Carbon::instance($endDate)->utc()));
     }
 
     public function getTotalCount(?CarbonInterface $startDate = null, ?CarbonInterface $endDate = null, ?int $creatorId = null): int
     {
         return MerchandiseOrder::query()
             ->when($creatorId, fn ($q) => $q->where('created_by', $creatorId))
-            ->when($startDate, fn ($q) => $q->where('ordered_at', '>=', $startDate))
-            ->when($endDate, fn ($q) => $q->where('ordered_at', '<=', $endDate))
+            ->when($startDate, fn ($q) => $q->where('ordered_at', '>=', Carbon::instance($startDate)->utc()))
+            ->when($endDate, fn ($q) => $q->where('ordered_at', '<=', Carbon::instance($endDate)->utc()))
             ->count();
     }
 

@@ -8,6 +8,7 @@ use App\Filament\Admin\Pages\Reports;
 use App\Models\ClubExpense;
 use App\Services\Finance\DailyBalanceService;
 use App\Services\Finance\Payments\ExchangeRateService;
+use App\Support\Time\StudioTime;
 use Filament\Facades\Filament;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +24,7 @@ final class BaseConversionReportTest extends PaymentTestCase
     {
         $this->actingAs($this->mainAdmin);
 
-        return app(DailyBalanceService::class)->getSummary(now()->toDateString(), null, true)->keyBy('currencyCode');
+        return app(DailyBalanceService::class)->getSummary(StudioTime::now()->toDateString(), null, true)->keyBy('currencyCode');
     }
 
     #[Test]

@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Repositories\Eloquent\Booking\BookingEloquentRepository;
 use App\Services\Finance\DailyBalanceService;
 use App\Services\Finance\ExchangeRateSnapshotService;
+use App\Support\Time\StudioTime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
@@ -168,7 +169,7 @@ final class BookingPurchasedAtTest extends TestCase
         ]);
 
         $summary = app(DailyBalanceService::class)
-            ->getSummary(now()->toDateString())
+            ->getSummary(StudioTime::now()->toDateString())
             ->firstWhere('currencyId', $this->currency->id);
 
         $this->assertNotNull($summary);

@@ -35,7 +35,7 @@ final class FreezeValidityAndPaymentsTest extends PaymentTestCase
     {
         $this->actingAs($this->mainAdmin);
 
-        return (int) app(DailyBalanceService::class)->getSummary(now()->toDateString(), null, false)->keyBy('currencyCode')['USD']->totalRevenue;
+        return (int) app(DailyBalanceService::class)->getSummary(StudioTime::now()->toDateString(), null, false)->keyBy('currencyCode')['USD']->totalRevenue;
     }
 
     private function studioDay(Carbon $c): string

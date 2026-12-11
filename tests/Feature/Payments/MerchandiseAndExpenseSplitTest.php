@@ -12,6 +12,8 @@ use App\Models\MerchandiseOrder;
 use App\Models\PaymentEntry;
 use App\Repositories\Eloquent\ClubExpense\ClubExpenseEloquentRepository;
 use App\Services\Finance\DailyBalanceService;
+use App\Support\Time\StudioTime;
+use Carbon\CarbonImmutable;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Test;
 
@@ -152,6 +154,24 @@ final class MerchandiseAndExpenseSplitTest extends PaymentTestCase
     }
 
     #[Test]
+    public function the_daily_balance_follows_the_studio_day_after_midnight(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-11 22:30:00', 'UTC'));
+        $this->assign([$this->line($this->usd, 100), $this->line($this->syp, 750000)])->assertCreated();
+        $this->actingAs($this->mainAdmin)->postJson('/admin/operations/finance/expenses', ['category_name' => 'X', 'payments' => [$this->line($this->usd, 10)]])->assertCreated();
+
+        $today = app(DailyBalanceService::class)->getSummary()->keyBy('currencyCode');
+        $studioDay = app(DailyBalanceService::class)->getSummary('2026-12-12')->keyBy('currencyCode');
+        $dayBefore = app(DailyBalanceService::class)->getSummary('2026-12-11')->keyBy('currencyCode');
+
+        $this->assertSame(100, $today['USD']->totalRevenue);
+        $this->assertSame(10, $today['USD']->totalExpenses);
+        $this->assertSame(100, $studioDay['USD']->totalRevenue);
+        $this->assertSame(0, $dayBefore['USD']->totalRevenue);
+        $this->assertSame(0, $dayBefore['USD']->totalExpenses);
+    }
+
+    #[Test]
     public function the_daily_balance_reads_the_ledger_in_both_directions_per_currency(): void
     {
         // in: 150 USD purchase paid 100 USD + 750000 SYP
@@ -163,7 +183,7 @@ final class MerchandiseAndExpenseSplitTest extends PaymentTestCase
             'target' => ['kind' => 'whole_base', 'amount' => 20], 'lines' => [$this->line($this->usd, 20)],
         ])->assertOk();
 
-        $summary = app(DailyBalanceService::class)->getSummary(now()->toDateString())->keyBy('currencyCode');
+        $summary = app(DailyBalanceService::class)->getSummary(StudioTime::now()->toDateString())->keyBy('currencyCode');
 
         $this->assertSame(100, $summary['USD']->totalRevenue);
         $this->assertSame(10, $summary['USD']->totalExpenses);

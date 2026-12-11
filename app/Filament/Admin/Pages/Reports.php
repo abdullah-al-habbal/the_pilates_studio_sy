@@ -11,6 +11,7 @@ use App\Repositories\Eloquent\Classes\ClassesEloquentRepository;
 use App\Repositories\Eloquent\MerchandiseOrder\MerchandiseOrderEloquentRepository;
 use App\Services\Currency\CurrencyService;
 use App\Services\Finance\DailyBalanceService;
+use App\Support\Time\StudioTime;
 use BackedEnum;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Toggle;
@@ -86,9 +87,9 @@ class Reports extends Page implements HasInfolists
 
     public function mount(): void
     {
-        $this->dailyDate = now()->toDateString();
-        $this->month = now()->format('Y-m');
-        $this->year = now()->format('Y');
+        $this->dailyDate = StudioTime::now()->toDateString();
+        $this->month = StudioTime::now()->format('Y-m');
+        $this->year = StudioTime::now()->format('Y');
 
         $this->selectedCurrencies = Currency::where('is_active', true)->pluck('code')->toArray();
         $this->currencyChecks = array_fill_keys($this->selectedCurrencies, true);
@@ -113,7 +114,7 @@ class Reports extends Page implements HasInfolists
     {
         $service = app(DailyBalanceService::class);
         $currency = app(CurrencyService::class)->getDefaultCurrency();
-        $summary = $service->getSummary(now()->toDateString(), [$currency->code]);
+        $summary = $service->getSummary(StudioTime::now()->toDateString(), [$currency->code]);
         $item = $summary->firstWhere('currencyCode', $currency->code);
 
         if (! $item) {
@@ -192,8 +193,8 @@ class Reports extends Page implements HasInfolists
         [$start, $end] = $this->getPeriodDates();
 
         if ($start === null || $end === null) {
-            $start = Carbon::today()->startOfDay();
-            $end = Carbon::today()->endOfDay();
+            $start = Carbon::parse(StudioTime::now()->toDateString());
+            $end = $start->copy();
         }
 
         return app(DailyBalanceService::class)->getSummaryForRange(
