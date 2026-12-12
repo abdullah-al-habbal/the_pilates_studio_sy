@@ -82,6 +82,9 @@ return [
         'open_spots' => 'Open spots',
         'urgent_badge' => 'Urgent spot',
         'search_placeholder' => 'Search client by name or phone',
+        'select_client' => 'Select an available client from the list.',
+        'no_available_clients' => 'No eligible clients are available to add.',
+        'all_clients_queued' => 'All available clients are already on this waitlist.',
         'replace' => 'Replace and add',
         // Refusals shown to staff in the scheduler, keyed by ErrorCodeEnum.
         'errors' => [

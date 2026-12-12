@@ -124,6 +124,8 @@
                     walkin.validateField('email', e.target.value.trim());
                 } else {
                     delete state.walkin.newErrors.email;
+                    // Invalidate any in-flight availability check for the previous value.
+                    walkin.validateField('email', '');
                     render.walkinNew();
                 }
             });

@@ -26,9 +26,16 @@
         replace: null,
         users: [],
         confirmId: null,
+        sessionId: null,
     });
 
     state.waitlist = fresh();
+    let requestVersion = 0;
+
+    const isCurrent = (version, sessionId) =>
+        version === requestVersion
+        && state.modal.sessionId === sessionId
+        && state.waitlist.sessionId === sessionId;
 
     const formatTime = (iso) => {
         const date = iso ? new Date(iso) : null;
@@ -69,11 +76,16 @@
 
     S.waitlist = {
         reset: () => {
+            requestVersion++;
             state.waitlist = fresh();
         },
 
         render: () => {
             const w = state.waitlist;
+
+            if (w.confirmId !== null && !w.entries.some((entry) => entry.id === w.confirmId)) {
+                w.confirmId = null;
+            }
 
             ui.text('waitlist-count', w.entries.length);
             ui.text('waitlist-open-spots', w.openVacancies);
@@ -109,11 +121,20 @@
             }
 
             const options = ui.$('waitlist-add-options');
+            const queued = new Set(w.entries.map((e) => e.user?.id));
+            const availableUsers = w.users.filter((u) => !queued.has(u.id));
             if (options) {
-                const queued = new Set(w.entries.map((e) => e.user?.id));
-                options.replaceChildren(...w.users
-                    .filter((u) => !queued.has(u.id))
+                options.replaceChildren(...availableUsers
                     .map((u) => Object.assign(document.createElement('option'), { value: u.label })));
+            }
+
+            const addEmpty = ui.$('waitlist-add-empty');
+            if (addEmpty) {
+                const show = w.canAdd && !w.loading && availableUsers.length === 0;
+                addEmpty.hidden = !show;
+                if (show) addEmpty.textContent = w.users.length === 0
+                    ? t('no_available_clients')
+                    : t('all_clients_queued');
             }
 
             const submit = ui.$('waitlist-add-submit');
@@ -125,9 +146,13 @@
         },
 
         load: async (sessionId) => {
+            const version = ++requestVersion;
+            state.waitlist.sessionId = sessionId;
             state.waitlist.loading = true;
+            state.waitlist.saving = false;
             state.waitlist.error = '';
             state.waitlist.replace = null;
+            state.waitlist.confirmId = null;
             S.waitlist.render();
 
             try {
@@ -135,6 +160,7 @@
                     api.getWaitlist(sessionId),
                     state.waitlist.users.length ? null : api.getUsers(sessionId),
                 ]);
+                if (!isCurrent(version, sessionId)) return;
                 state.waitlist.state = queue.data.state ?? '';
                 state.waitlist.stateMessage = queue.data.state_message ?? '';
                 state.waitlist.canAdd = Boolean(queue.data.can_add);
@@ -144,20 +170,25 @@
                 state.waitlist.freeSpots = Number(queue.data.free_spots) || 0;
                 if (users?.success) state.waitlist.users = users.data;
             } catch (err) {
-                console.error('[Scheduler:waitlist] Load failed:', err);
-                state.waitlist.error = err.message || window.__('scheduler_ui.api.network_error');
+                if (isCurrent(version, sessionId)) {
+                    state.waitlist.error = err.message || window.__('scheduler_ui.api.network_error');
+                }
             } finally {
-                state.waitlist.loading = false;
-                S.waitlist.render();
+                if (isCurrent(version, sessionId)) {
+                    state.waitlist.loading = false;
+                    S.waitlist.render();
+                }
             }
         },
 
         add: async () => {
+            if (state.waitlist.saving) return;
             const label = (ui.val('waitlist-add-input') || '').trim();
             const user = state.waitlist.users.find((u) => u.label === label);
 
             if (!user) {
-                state.waitlist.error = t('search_placeholder');
+                state.waitlist.replace = null;
+                state.waitlist.error = t('select_client');
                 S.waitlist.render();
                 ui.$('waitlist-add-input')?.focus();
                 return;
@@ -165,7 +196,10 @@
 
             state.waitlist.saving = true;
             state.waitlist.error = '';
+            state.waitlist.confirmId = null;
             S.waitlist.render();
+            const sessionId = state.modal.sessionId;
+            const version = ++requestVersion;
 
             // After a time-conflict refusal the same submit, once more for the same client, replaces
             // the overlapping entry (the server does both in one transaction).
@@ -173,11 +207,13 @@
             const replaceEntryId = pending && pending.userId === user.id ? pending.entryId : null;
 
             try {
-                await api.addToWaitlist(state.modal.sessionId, user.id, replaceEntryId);
+                await api.addToWaitlist(sessionId, user.id, replaceEntryId);
+                if (!isCurrent(version, sessionId)) return;
                 state.waitlist.replace = null;
                 ui.val('waitlist-add-input', '');
                 await S.waitlist.afterChange();
             } catch (err) {
+                if (!isCurrent(version, sessionId)) return;
                 if (err.code === 'WAITLIST_TIME_CONFLICT' && err.conflict) {
                     state.waitlist.replace = { userId: user.id, entryId: err.conflict.entry_id };
                     state.waitlist.error = err.message;
@@ -186,8 +222,10 @@
                     await S.waitlist.refreshAfterRefusal(err);
                 }
             } finally {
-                state.waitlist.saving = false;
-                S.waitlist.render();
+                if (isCurrent(version, sessionId)) {
+                    state.waitlist.saving = false;
+                    S.waitlist.render();
+                }
             }
         },
 
@@ -204,30 +242,42 @@
             state.waitlist.saving = true;
             state.waitlist.error = '';
             S.waitlist.render();
+            const sessionId = state.modal.sessionId;
+            const version = ++requestVersion;
 
             try {
-                await api.removeFromWaitlist(state.modal.sessionId, entryId);
+                await api.removeFromWaitlist(sessionId, entryId);
+                if (!isCurrent(version, sessionId)) return;
                 await S.waitlist.afterChange();
             } catch (err) {
-                await S.waitlist.refreshAfterRefusal(err);
+                if (isCurrent(version, sessionId)) await S.waitlist.refreshAfterRefusal(err);
             } finally {
-                state.waitlist.saving = false;
-                S.waitlist.render();
+                if (isCurrent(version, sessionId)) {
+                    state.waitlist.saving = false;
+                    S.waitlist.render();
+                }
             }
         },
 
         assign: async (entryId = null) => {
+            if (state.waitlist.saving) return;
             state.waitlist.saving = true;
             state.waitlist.error = '';
+            state.waitlist.confirmId = null;
             S.waitlist.render();
+            const sessionId = state.modal.sessionId;
+            const version = ++requestVersion;
             try {
-                await api.assignWaitlistSeat(state.modal.sessionId, entryId);
+                await api.assignWaitlistSeat(sessionId, entryId);
+                if (!isCurrent(version, sessionId)) return;
                 await S.waitlist.afterChange();
             } catch (err) {
-                await S.waitlist.refreshAfterRefusal(err);
+                if (isCurrent(version, sessionId)) await S.waitlist.refreshAfterRefusal(err);
             } finally {
-                state.waitlist.saving = false;
-                S.waitlist.render();
+                if (isCurrent(version, sessionId)) {
+                    state.waitlist.saving = false;
+                    S.waitlist.render();
+                }
             }
         },
 
@@ -239,6 +289,7 @@
                 await S.waitlist.load(state.modal.sessionId);
             }
             state.waitlist.error = message;
+            S.waitlist.render();
         },
 
         afterChange: async () => {
@@ -250,6 +301,16 @@
             ui.$('waitlist-add-form')?.addEventListener('submit', (e) => {
                 e.preventDefault();
                 S.waitlist.add();
+            });
+
+            ui.$('waitlist-add-input')?.addEventListener('input', () => {
+                const label = (ui.val('waitlist-add-input') || '').trim();
+                const user = state.waitlist.users.find((u) => u.label === label);
+                if (!user || !state.waitlist.replace || state.waitlist.replace.userId !== user.id) {
+                    state.waitlist.replace = null;
+                    state.waitlist.error = '';
+                }
+                S.waitlist.render();
             });
 
             ui.$('waitlist-list')?.addEventListener('click', (e) => {

@@ -35,6 +35,7 @@
             {{ __('waitlist.admin.add_client') }}
         </button>
     </form>
+    <p id="waitlist-add-empty" class="hidden text-xs text-gray-500 dark:text-gray-400"></p>
     <p id="waitlist-error" class="hidden text-xs font-bold text-red-600" role="alert"></p>
 
     <div id="waitlist-skeleton" class="hidden space-y-3">
