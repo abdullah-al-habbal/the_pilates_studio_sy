@@ -73,7 +73,7 @@
                        hover:bg-gray-100 dark:hover:bg-gray-800 transition-all">
                 {{ __('dashboard.scheduler_ui.capacity_modal.cancel') }}
             </button>
-            <button id="btn-save-capacity" type="button"
+            <button id="btn-save-capacity" type="button" :disabled="capacity.saving || capacity.error != ''"
                 class="px-5 py-2.5 rounded-xl text-sm font-bold text-white
                        bg-primary-600 shadow-lg shadow-primary-500/20
                        hover:bg-primary-500 active:scale-95 transition-all

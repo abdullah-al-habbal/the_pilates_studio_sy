@@ -25,7 +25,7 @@
     <div id="err-general"
         class="hidden p-4 rounded-xl bg-danger-50 dark:bg-danger-900/20 border border-danger-100 dark:border-danger-800 text-danger-700 dark:text-danger-400 text-[10px] font-bold">
     </div>
-    <button id="btn-submit-new" type="button"
+    <button id="btn-submit-new" type="button" disabled>
         class="w-full py-4 bg-primary-600 hover:bg-primary-500 disabled:opacity-30 text-white rounded-2xl font-black uppercase tracking-widest text-sm shadow-xl shadow-primary-500/20 active:scale-[0.98] transition-all">
         <div class="flex items-center justify-center gap-3">
             <span id="btn-submit-new-text">{{ __('dashboard.scheduler_ui.modal.register_walkin_button') }}</span>
