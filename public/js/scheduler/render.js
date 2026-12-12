@@ -41,7 +41,15 @@
         header: () => {
             ui.text('resolved-date', state.resolvedDate);
             ui.text('sessions-count', state.sessions.length);
-            if (state.loading) {
+            const busy = !!state.loading;
+            const controls = ['btn-today', 'btn-refresh', 'input-date', 'input-instructor', 'input-category'];
+            controls.forEach((id) => {
+                const el = ui.$(id);
+                if (!el) return;
+                el.disabled = busy;
+            });
+
+            if (busy) {
                 ui.show('loading-badge');
                 ui.cls('refresh-icon', 'animate-spin', 'add');
             } else {
@@ -84,8 +92,9 @@
             ui.text('page-last',    last_page);
             const prev = ui.$('btn-prev');
             const next = ui.$('btn-next');
-            if (prev) prev.disabled = current_page <= 1;
-            if (next) next.disabled = current_page >= last_page;
+            const busy = !!state.loading;
+            if (prev) prev.disabled = busy || current_page <= 1;
+            if (next) next.disabled = busy || current_page >= last_page;
         },
 
         modal: () => {

@@ -6,6 +6,7 @@
 
     let applyingUrl = false;
     let pendingRestore = false;
+    let sessionsRequestId = 0;
 
     const syncUrl = (mode = 'push') => {
         if (applyingUrl) return;
@@ -130,11 +131,15 @@
             // A silent refresh keeps the current cards on screen and the scroll where it was.
             const silent = opts && opts.silent === true;
             const pageY  = window.scrollY;
+            const requestId = ++sessionsRequestId;
+            let shouldRetry = false;
+
             if (!silent) {
                 state.loading = true;
                 state.error   = null;
                 render.all();
             }
+
             try {
                 const json = await api.getSessions(
                     state.selectedDate,
@@ -143,6 +148,9 @@
                     state.selectedInstructorId,
                     state.selectedCategoryId
                 );
+
+                if (requestId !== sessionsRequestId) return;
+
                 if (json.success) {
                     state.sessions     = json.data;
                     state.meta         = { ...state.meta, ...json.meta };
@@ -154,7 +162,7 @@
                     if (!silent && state.meta.last_page > 0 && state.meta.current_page > state.meta.last_page) {
                         state.meta.current_page = state.meta.last_page;
                         S.urlState?.sync?.({ mode: 'replace' });
-                        return S.events.loadSessions(opts);
+                        shouldRetry = true;
                     }
                 } else {
                     state.error = {
@@ -163,15 +171,22 @@
                     };
                 }
             } catch (err) {
+                if (requestId !== sessionsRequestId) return;
                 console.error('[Scheduler:events] loadSessions error:', err);
                 state.error = {
                     title:   window.__('scheduler_ui.events.connection_lost'),
                     message: window.__('scheduler_ui.events.check_connection'),
                 };
             } finally {
-                state.loading = false;
-                render.all();
-                if (silent) window.scrollTo(window.scrollX, pageY);
+                if (requestId === sessionsRequestId && !shouldRetry) {
+                    state.loading = false;
+                    render.all();
+                    if (silent) window.scrollTo(window.scrollX, pageY);
+                }
+            }
+
+            if (shouldRetry && requestId === sessionsRequestId) {
+                return S.events.loadSessions(opts);
             }
         },
 
