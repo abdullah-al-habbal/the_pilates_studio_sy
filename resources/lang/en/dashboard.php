@@ -800,7 +800,7 @@ return [
             'step_information' => 'Information', 'step_schedule' => 'Schedule', 'step_datetime' => 'Date & Time', 'step_capacity' => 'Capacity', 'step_review' => 'Review', 'back' => 'Back',
             'title_en' => 'English title', 'title_ar' => 'Arabic title', 'description_en' => 'English description', 'description_ar' => 'Arabic description', 'status' => 'Status', 'instructor' => 'Instructor',
             'specific_days' => 'Specific weekdays', 'automated' => 'Automated recurrence', 'choose_days' => 'Choose days', 'recurrence' => 'Recurrence', 'start_date' => 'Start date', 'end_date' => 'End date', 'start_time' => 'Start time', 'end_time' => 'End time',
-            'capacity_hint' => 'The default capacity applies to newly generated sessions.', 'spots' => 'spots', 'sessions_generated' => 'sessions will be generated', 'conflicts' => 'conflicts', 'preview_pending' => 'The exact preview will load before saving.',
+            'capacity_hint' => 'The default capacity applies to newly generated sessions.', 'spots' => 'spots', 'sessions_generated' => 'sessions will be generated', 'conflicts' => 'conflicts', 'review_heading' => 'Review before saving', 'no_conflicts' => 'No scheduling conflicts.', 'generated_dates' => 'Generated dates', 'date_range' => 'Dates', 'time_range' => 'Time', 'preview_pending' => 'The exact preview will load before saving.',
             'schedule_locked' => 'This schedule is locked because it has customer bookings.', 'images' => 'Images', 'add_session' => 'Add session', 'edit_session' => 'Edit session',
         ],
     ],

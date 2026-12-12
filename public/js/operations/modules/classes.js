@@ -446,7 +446,59 @@ function stepInformation(form, options) {
 function stepSchedule(form, options) { const locked = Boolean(state.wizard?.record?.is_schedule_locked); const disabled = locked ? 'disabled' : ''; return `<div class="space-y-5">${locked ? `<p class="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">${escapeHtml(t('schedule_locked', 'This schedule is locked because it has customer bookings.'))}</p>` : ''}<div class="flex gap-3"><label><input type="radio" name="schedule_mode" data-class-field="schedule_mode" value="weekdays" ${form.schedule_mode === 'weekdays' ? 'checked' : ''} ${disabled}> ${escapeHtml(t('specific_days', 'Specific weekdays'))}</label><label><input type="radio" name="schedule_mode" data-class-field="schedule_mode" value="interval" ${form.schedule_mode === 'interval' ? 'checked' : ''} ${disabled}> ${escapeHtml(t('automated', 'Automated recurrence'))}</label></div>${form.schedule_mode === 'weekdays' ? `<div><p class="font-bold mb-2">${escapeHtml(t('choose_days', 'Choose days'))}</p><div class="grid grid-cols-2 md:grid-cols-4 gap-2">${options.weekdays.map((day) => `<label class="rounded-xl border p-3"><input type="checkbox" data-class-field="weekdays" value="${day.value}" ${form.weekdays.includes(day.value) ? 'checked' : ''} ${disabled}> ${escapeHtml(day.label)}</label>`).join('')}</div></div>` : `<label>${escapeHtml(t('recurrence', 'Recurrence'))}<select data-class-field="recurrence_pattern_id" class="field" ${disabled}>${options.recurrence_patterns.map((item) => `<option value="${item.id}" ${Number(form.recurrence_pattern_id) === item.id ? 'selected' : ''}>${escapeHtml(display(item.label))}</option>`).join('')}</select></label>`}</div>`; }
 function stepDateTime(form) { const disabled = state.wizard?.record?.is_schedule_locked ? 'disabled' : ''; return `<div class="grid md:grid-cols-2 gap-4"><label>${escapeHtml(t('start_date', 'Start date'))}<input type="text" data-operations-picker="date" data-class-field="start_date" value="${escapeHtml(form.start_date)}" class="field" ${disabled}></label><label>${escapeHtml(t('end_date', 'End date'))}<input type="text" data-operations-picker="date" data-class-field="end_date" value="${escapeHtml(form.end_date)}" class="field" ${disabled}></label><label>${escapeHtml(t('start_time', 'Start time'))}<input type="text" data-operations-picker="time" data-class-field="start_time" value="${escapeHtml(form.start_time)}" class="field" ${disabled}></label><label>${escapeHtml(t('end_time', 'End time'))}<input type="text" data-operations-picker="time" data-class-field="end_time" value="${escapeHtml(form.end_time)}" class="field" ${disabled}></label></div>`; }
 function stepCapacity(form) { return `<div class="space-y-4"><label>${escapeHtml(t('capacity', 'Capacity'))}<input min="1" max="999" type="number" data-class-field="total_spots" value="${escapeHtml(form.total_spots)}" class="field"></label><p class="text-sm text-slate-500">${escapeHtml(t('capacity_hint', 'The default capacity applies to newly generated sessions.'))}</p></div>`; }
-function stepReview(form, preview, options) { const recurrence = form.schedule_mode === 'weekdays' ? form.weekdays.map((day) => options.weekdays.find((item) => item.value === day)?.label || day).join(', ') : display(options.recurrence_patterns.find((item) => Number(item.id) === Number(form.recurrence_pattern_id))?.label); return `<div class="space-y-4"><div class="rounded-xl bg-slate-50 dark:bg-slate-800 p-4"><b>${escapeHtml(form.title.en)}</b><p>${escapeHtml(recurrence)}</p><p>${escapeHtml(form.start_date)} – ${escapeHtml(form.end_date)} · ${escapeHtml(formatTime(form.start_time))} – ${escapeHtml(formatTime(form.end_time))}</p><p>${form.total_spots} ${escapeHtml(t('spots', 'spots'))}</p></div>${preview ? `<div class="rounded-xl ${preview.conflict_count ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'} p-4"><b>${preview.count} ${escapeHtml(t('sessions_generated', 'sessions will be generated'))}</b><p>${escapeHtml(preview.dates.join(', '))}${preview.has_more_dates ? '…' : ''}</p>${preview.conflict_count ? `<p>${preview.conflict_count} ${escapeHtml(t('conflicts', 'conflicts'))}: ${escapeHtml(preview.conflicts.map((item) => item.description).join('; '))}</p>` : ''}</div>` : `<p class="text-slate-500">${escapeHtml(t('preview_pending', 'The exact preview will load before saving.'))}</p>`}</div>`; }
+function reviewItem(label, value, extra = '') {
+    return `<div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 ${extra}">
+        <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">${escapeHtml(label)}</dt>
+        <dd class="mt-1 text-base font-semibold text-slate-900 dark:text-white break-words">${value}</dd>
+    </div>`;
+}
+
+function reviewPreview(preview) {
+    if (!preview) {
+        return `<p class="rounded-xl border border-dashed border-slate-300 dark:border-slate-600 p-4 text-sm text-slate-500">${escapeHtml(t('preview_pending', 'The exact preview will load before saving.'))}</p>`;
+    }
+    const hasConflicts = Number(preview.conflict_count) > 0;
+    const tone = hasConflicts
+        ? 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200'
+        : 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200';
+    const chips = (preview.dates ?? []).map((date) => `<li class="rounded-lg bg-white/70 dark:bg-slate-900/60 px-2.5 py-1 text-xs font-medium tabular-nums" dir="ltr">${escapeHtml(date)}</li>`).join('');
+    const conflicts = hasConflicts
+        ? `<div class="mt-4 border-t border-rose-200 dark:border-rose-800 pt-3"><p class="text-sm font-bold">${preview.conflict_count} ${escapeHtml(t('conflicts', 'conflicts'))}</p><ul class="mt-2 space-y-1 text-sm list-disc ps-5">${(preview.conflicts ?? []).map((item) => `<li>${escapeHtml(item.description)}</li>`).join('')}</ul></div>`
+        : `<p class="mt-3 text-sm font-medium">${escapeHtml(t('no_conflicts', 'No scheduling conflicts.'))}</p>`;
+
+    return `<section class="rounded-2xl border p-5 ${tone}" aria-live="polite">
+        <div class="flex items-baseline gap-3"><span class="text-4xl font-black tabular-nums">${preview.count}</span><span class="text-sm font-semibold">${escapeHtml(t('sessions_generated', 'sessions will be generated'))}</span></div>
+        ${chips ? `<p class="mt-4 text-xs font-semibold uppercase tracking-wide opacity-80">${escapeHtml(t('generated_dates', 'Generated dates'))}</p><ul class="mt-2 flex flex-wrap gap-2">${chips}${preview.has_more_dates ? '<li class="px-1 text-sm font-bold" aria-hidden="true">…</li>' : ''}</ul>` : ''}
+        ${conflicts}
+    </section>`;
+}
+
+function stepReview(form, preview, options) {
+    const weekdays = form.schedule_mode === 'weekdays'
+        ? form.weekdays.map((day) => options.weekdays.find((item) => item.value === day)?.label || day).join(document.documentElement.lang?.startsWith('ar') ? '، ' : ', ')
+        : display(options.recurrence_patterns.find((item) => Number(item.id) === Number(form.recurrence_pattern_id))?.label);
+    const record = state.wizard?.record;
+    const instructor = (options.instructors ?? []).find((item) => Number(item.id) === Number(form.instructor_id))?.name || record?.instructor?.display_name || t('no_instructor', 'No instructor');
+    const category = (options.categories ?? []).find((item) => Number(item.id) === Number(form.class_category_id))?.name || record?.category?.display_name || '—';
+    const ltr = (value) => `<span dir="ltr" class="tabular-nums">${escapeHtml(value)}</span>`;
+
+    return `<div class="space-y-5">
+        <header class="rounded-2xl bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-800 dark:to-slate-900 border border-slate-200 dark:border-slate-700 p-5">
+            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">${escapeHtml(t('review_heading', 'Review before saving'))}</p>
+            <h3 class="mt-1 text-xl font-bold text-slate-900 dark:text-white break-words" style="text-wrap: balance">${escapeHtml(form.title.en || '—')}</h3>
+            ${form.title.ar ? `<p class="mt-0.5 text-lg text-slate-600 dark:text-slate-300 break-words" dir="rtl" lang="ar">${escapeHtml(form.title.ar)}</p>` : ''}
+        </header>
+        <dl class="grid gap-3 sm:grid-cols-2">
+            ${reviewItem(t('instructor', 'Instructor'), escapeHtml(instructor))}
+            ${reviewItem(t('category', 'Category'), escapeHtml(category))}
+            ${reviewItem(t('recurrence', 'Recurrence'), escapeHtml(weekdays || '—'), 'sm:col-span-2')}
+            ${reviewItem(t('date_range', 'Dates'), `${ltr(form.start_date)} <span aria-hidden="true">→</span> ${ltr(form.end_date)}`)}
+            ${reviewItem(t('time_range', 'Time'), `${ltr(formatTime(form.start_time))} <span aria-hidden="true">→</span> ${ltr(formatTime(form.end_time))}`)}
+            ${reviewItem(t('capacity', 'Capacity'), `${escapeHtml(form.total_spots)} ${escapeHtml(t('spots', 'spots'))}`, 'sm:col-span-2')}
+        </dl>
+        ${reviewPreview(preview)}
+    </div>`;
+}
 
 async function nextWizard() {
     captureWizard(); const wizard = state.wizard;
