@@ -5,6 +5,7 @@
     const { state, api, render, modal, ui, walkin } = S;
 
     let applyingUrl = false;
+    let pendingRestore = false;
 
     const syncUrl = (mode = 'push') => {
         if (applyingUrl) return;
@@ -182,51 +183,59 @@
         },
 
         restoreFromUrl: async () => {
-            const restored = S.urlState?.read?.();
-            if (!restored) return;
+            if (applyingUrl) {
+                pendingRestore = true;
+                return;
+            }
 
             applyingUrl = true;
             try {
-                const listChanged = restored.date !== state.selectedDate
-                    || restored.page !== state.meta.current_page
-                    || restored.instructorId !== state.selectedInstructorId
-                    || restored.categoryId !== state.selectedCategoryId;
+                do {
+                    pendingRestore = false;
+                    const restored = S.urlState?.read?.();
+                    if (!restored) break;
 
-                state.selectedDate = restored.date;
-                state.meta.current_page = restored.page;
-                state.selectedInstructorId = restored.instructorId;
-                state.selectedCategoryId = restored.categoryId;
+                    const listChanged = restored.date !== state.selectedDate
+                        || restored.page !== state.meta.current_page
+                        || restored.instructorId !== state.selectedInstructorId
+                        || restored.categoryId !== state.selectedCategoryId;
 
-                ui.val('input-date', state.selectedDate);
-                if (S.datePicker?.setDate) {
-                    S.datePicker.setDate(state.selectedDate, false);
-                }
-                S.render.instructorDropdown();
-                S.render.categoryDropdown();
+                    state.selectedDate = restored.date;
+                    state.meta.current_page = restored.page;
+                    state.selectedInstructorId = restored.instructorId;
+                    state.selectedCategoryId = restored.categoryId;
 
-                if (listChanged || state.sessions.length === 0) {
-                    await S.events.loadSessions();
-                }
-
-                const targetSessionId = restored.sessionId;
-                const targetTab = restored.tab || 'attendees';
-
-                if (!targetSessionId) {
-                    if (state.modal.show) {
-                        S.modal.close({ history: 'none' });
+                    ui.val('input-date', state.selectedDate);
+                    if (S.datePicker?.setDate) {
+                        S.datePicker.setDate(state.selectedDate, false);
                     }
-                    return;
-                }
+                    S.render.instructorDropdown();
+                    S.render.categoryDropdown();
 
-                if (state.modal.show && String(state.modal.sessionId) === String(targetSessionId)) {
-                    if (state.modal.tab !== targetTab) {
-                        S.modal.switchTab(targetTab, { history: 'none' });
+                    if (listChanged || state.sessions.length === 0) {
+                        await S.events.loadSessions();
                     }
-                    return;
-                }
 
-                // Open modal without writing URL (URL already represents this state).
-                await S.modal.open(targetSessionId, { tab: targetTab, history: 'none' });
+                    const targetSessionId = restored.sessionId;
+                    const targetTab = restored.tab || 'attendees';
+
+                    if (!targetSessionId) {
+                        if (state.modal.show) {
+                            S.modal.close({ history: 'none' });
+                        }
+                        continue;
+                    }
+
+                    if (state.modal.show && String(state.modal.sessionId) === String(targetSessionId)) {
+                        if (state.modal.tab !== targetTab) {
+                            S.modal.switchTab(targetTab, { history: 'none' });
+                        }
+                        continue;
+                    }
+
+                    // Open modal without writing URL (URL already represents this state).
+                    await S.modal.open(targetSessionId, { tab: targetTab, history: 'none' });
+                } while (pendingRestore);
             } finally {
                 applyingUrl = false;
             }
