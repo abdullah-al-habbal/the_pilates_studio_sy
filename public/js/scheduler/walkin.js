@@ -3,29 +3,36 @@
     'use strict';
 
     const { state, api, render, modal, ui } = S;
-
-    function debounce(fn, ms) {
-        let timer;
-        return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), ms); };
-    }
+    let usersRequestId = 0;
+    const fieldValidationIds = {};
+    const fieldValidationTimers = {};
 
     S.walkin = {
         loadUsers: async (sessionId) => {
             if (state.walkin.usersLoaded && state.walkin.loadedSessionId === sessionId) return;
+            const requestId = ++usersRequestId;
             state.walkin.usersLoading = true;
+            state.walkin.usersError = '';
             state.walkin.loadedSessionId = sessionId;
             render.walkinExisting();
             try {
                 const json = await api.getUsers(sessionId);
+                if (requestId !== usersRequestId) return;
                 if (json.success) {
                     state.walkin.allUsers  = json.data;
                     state.walkin.usersLoaded = true;
+                } else {
+                    state.walkin.usersError = json.message || window.__('scheduler_ui.walkin.users_load_failed');
                 }
             } catch (err) {
-                console.error('[Scheduler:walkin] Load users failed:', err);
+                if (requestId === usersRequestId) {
+                    state.walkin.usersError = err.message || window.__('scheduler_ui.walkin.users_load_failed');
+                }
             } finally {
-                state.walkin.usersLoading = false;
-                render.walkinExisting();
+                if (requestId === usersRequestId) {
+                    state.walkin.usersLoading = false;
+                    render.walkinExisting();
+                }
             }
         },
 
@@ -72,24 +79,33 @@
             render.walkinNew();
         },
 
-        validateField: debounce(async (field, value) => {
-            if (!value || value.length < 3) {
-                delete state.walkin.newErrors[field];
-                render.walkinNew();
-                return;
-            }
-            try {
-                const json = await api.validateField(field, value);
-                if (json.success && !json.data.available) {
-                    const label = field === 'phone_number' ? window.__('scheduler_ui.walkin.phone_label') : window.__('scheduler_ui.walkin.email_label');
-                    state.walkin.newErrors[field] = [window.__('scheduler_ui.walkin.already_registered').replace(':label', label)];
-                } else {
+        validateField: (field, value) => {
+            const requestId = (fieldValidationIds[field] || 0) + 1;
+            fieldValidationIds[field] = requestId;
+            clearTimeout(fieldValidationTimers[field]);
+
+            fieldValidationTimers[field] = setTimeout(async () => {
+                if (!value || value.length < 3) {
+                    if (requestId !== fieldValidationIds[field]) return;
                     delete state.walkin.newErrors[field];
+                    render.walkinNew();
+                    return;
                 }
-                render.walkinNew();
-            } catch (_) {
-            }
-        }, 500),
+                try {
+                    const json = await api.validateField(field, value);
+                    if (requestId !== fieldValidationIds[field]) return;
+                    if (json.success && !json.data.available) {
+                        const label = field === 'phone_number' ? window.__('scheduler_ui.walkin.phone_label') : window.__('scheduler_ui.walkin.email_label');
+                        state.walkin.newErrors[field] = [window.__('scheduler_ui.walkin.already_registered').replace(':label', label)];
+                    } else {
+                        delete state.walkin.newErrors[field];
+                    }
+                    render.walkinNew();
+                } catch (_) {
+                    // Availability checks are advisory; submit still performs authoritative validation.
+                }
+            }, 500);
+        },
 
         submitExisting: async () => {
             if (!state.walkin.selected.length || state.walkin.submitting) return;
@@ -124,7 +140,15 @@
 
         submitNew: async () => {
             const newUser = state.walkin.newUser;
-            if (!newUser.fullname || !newUser.phone_number || state.walkin.submitting) return;
+            if (state.walkin.submitting) return;
+
+            if (!newUser.fullname || !newUser.phone_number) {
+                state.walkin.newSubmitAttempted = true;
+                if (!newUser.fullname) state.walkin.newErrors.fullname = [window.__('scheduler_ui.walkin.fullname_required')];
+                if (!newUser.phone_number) state.walkin.newErrors.phone_number = [window.__('scheduler_ui.walkin.phone_required')];
+                render.walkinNew();
+                return;
+            }
 
             const hasValidationErrors = Object.keys(state.walkin.newErrors).length > 0;
             if (hasValidationErrors) {
@@ -143,6 +167,7 @@
 
                 if (json.success) {
                     state.walkin.newUser = { fullname: '', phone_number: '', email: '', password: '' };
+                    state.walkin.newSubmitAttempted = false;
                     ui.val('input-fullname', '');
                     ui.val('input-phone',    '');
                     ui.val('input-email',    '');

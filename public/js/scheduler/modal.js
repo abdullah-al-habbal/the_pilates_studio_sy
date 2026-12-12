@@ -28,7 +28,8 @@
                 selected: [],
                 dropdownOpen: false,
                 newUser: { fullname: '', phone_number: '', email: '', password: '' },
-                newErrors: {}
+                newErrors: {},
+                newSubmitAttempted: false,
             };
 
             state.capacity = { show: false, saving: false, error: '' };

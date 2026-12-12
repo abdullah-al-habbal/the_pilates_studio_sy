@@ -107,11 +107,15 @@
 
             ui.$('input-fullname')?.addEventListener('input', (e) => {
                 state.walkin.newUser.fullname = e.target.value;
+                delete state.walkin.newErrors.fullname;
+                render.walkinNew();
             });
 
             ui.$('input-phone')?.addEventListener('input', (e) => {
                 state.walkin.newUser.phone_number = e.target.value;
+                delete state.walkin.newErrors.phone_number;
                 walkin.validateField('phone_number', e.target.value);
+                render.walkinNew();
             });
 
             ui.$('input-email')?.addEventListener('input', (e) => {

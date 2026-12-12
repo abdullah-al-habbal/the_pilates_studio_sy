@@ -242,12 +242,33 @@
 
             if (w.dropdownOpen) {
                 ui.show('walkin-dropdown');
-                const users = S.walkin.filter();
-                if (users.length === 0) {
-                    ui.html('walkin-dropdown',
-                        `<div class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400 italic">${window.__('scheduler_ui.render.no_members_found')}</div>`);
+                if (w.usersError) {
+                    ui.html('walkin-dropdown', `<div class="px-4 py-3 text-sm text-danger-600 dark:text-danger-400">
+                        <p class="font-bold">${w.usersError}</p>
+                        <button type="button" onclick="Scheduler.walkin.loadUsers(${state.modal.sessionId})"
+                                class="mt-2 text-xs font-black uppercase tracking-wide underline">
+                            ${window.__('scheduler_ui.walkin.retry_users')}
+                        </button>
+                    </div>`);
+                } else if (w.usersLoading) {
+                    ui.html('walkin-dropdown', `<div class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400 italic">
+                        ${window.__('scheduler_ui.walkin.loading_users')}
+                    </div>`);
                 } else {
-                    ui.html('walkin-dropdown', users.map(u => `
+                    const users = S.walkin.filter();
+                    let emptyMessage = '';
+                    if (users.length === 0) {
+                        const query = w.search.toLowerCase().trim();
+                        emptyMessage = query
+                            ? window.__('scheduler_ui.walkin.no_matching_users')
+                            : w.allUsers.length === 0
+                                ? window.__('scheduler_ui.walkin.no_eligible_users')
+                                : window.__('scheduler_ui.walkin.all_users_selected');
+                    }
+                    ui.html('walkin-dropdown',
+                        users.length === 0
+                            ? `<div class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400 italic">${emptyMessage}</div>`
+                            : users.map(u => `
                         <button onclick="Scheduler.walkin.select(${JSON.stringify(u).replace(/"/g, '&quot;')})"
                                 class="w-full text-left px-4 py-3 rounded-xl
                                        hover:bg-primary-50 dark:hover:bg-primary-900/20
@@ -332,6 +353,15 @@
                     ui.hide(`err-${domSuffix}`);
                 }
             });
+
+            if (w.newSubmitAttempted && !w.newUser.fullname && !w.newErrors.fullname) {
+                ui.show('err-fullname');
+                ui.text('err-fullname', window.__('scheduler_ui.walkin.fullname_required'));
+            }
+            if (w.newSubmitAttempted && !w.newUser.phone_number && !w.newErrors.phone_number) {
+                ui.show('err-phone');
+                ui.text('err-phone', window.__('scheduler_ui.walkin.phone_required'));
+            }
         },
 
         modalToast: () => {
