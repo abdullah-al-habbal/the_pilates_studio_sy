@@ -383,7 +383,10 @@ function validateWizardStepsThrough(lastStep) {
 }
 
 async function previewWizardSchedule(wizard) {
-    wizard.preview = (await OperationsAPI.previewClass(schedulePayload(wizard.form))).data;
+    // An edit sends the class id so the server judges the form against this class's own sessions.
+    const payload = schedulePayload(wizard.form);
+    if (wizard.record?.id) payload.class_id = wizard.record.id;
+    wizard.preview = (await OperationsAPI.previewClass(payload)).data;
 }
 
 async function goToWizardStep(requestedStep) {
@@ -416,7 +419,7 @@ function renderWizard() {
     const labels = [t('step_information', 'Information'), t('step_schedule', 'Schedule'), t('step_datetime', 'Date & time'), t('step_capacity', 'Capacity'), t('step_review', 'Review')];
     const stepper = `<div class="flex gap-2 mb-6 overflow-x-auto">${labels.map((label, index) => `<button data-wizard-step="${index + 1}" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-bold ${wizard.step === index + 1 ? 'bg-primary-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">${index + 1}. ${escapeHtml(label)}</button>`).join('')}</div>`;
     let content = wizard.step === 1 ? stepInformation(form, options) : wizard.step === 2 ? stepSchedule(form, options) : wizard.step === 3 ? stepDateTime(form) : wizard.step === 4 ? stepCapacity(form) : stepReview(form, wizard.preview, options);
-    const wizardMarkup = `${stepper}<div id="class-wizard-errors" class="hidden mb-4 rounded-xl bg-rose-50 text-rose-700 p-3 text-sm"></div>${content}<div class="flex justify-between gap-3 mt-7"><button id="wizard-back" ${wizard.step === 1 ? 'disabled' : ''} class="px-4 py-2 rounded-xl border disabled:opacity-40">${escapeHtml(t('back', 'Back'))}</button><button id="wizard-next" class="px-4 py-2 rounded-xl bg-primary-600 text-white font-bold">${escapeHtml(wizard.step === 5 ? (wizard.record ? t('save', 'Save changes') : t('create_sessions', 'Create class and sessions')) : t('next', 'Next'))}</button></div>`;
+    const wizardMarkup = `${stepper}<div id="class-wizard-errors" class="hidden mb-4 rounded-xl bg-rose-50 text-rose-700 p-3 text-sm"></div>${content}<div class="flex justify-between gap-3 mt-7"><button id="wizard-back" ${wizard.step === 1 ? 'disabled' : ''} class="px-4 py-2 rounded-xl border disabled:opacity-40">${escapeHtml(t('back', 'Back'))}</button><button id="wizard-next" ${reviewBlocksSave(wizard) ? 'disabled aria-disabled="true"' : ''} class="px-4 py-2 rounded-xl bg-primary-600 text-white font-bold disabled:opacity-40 disabled:cursor-not-allowed">${escapeHtml(wizard.step === 5 ? (wizard.record ? t('save', 'Save changes') : t('create_sessions', 'Create class and sessions')) : t('next', 'Next'))}</button></div>`;
     const pageContainer = document.getElementById('class-wizard-page');
     if (wizard.pageMode && pageContainer) pageContainer.innerHTML = wizardMarkup;
     else OperationsUI.openModal(escapeHtml(wizard.record ? t('edit', 'Edit class') : t('create', 'Create class')), wizardMarkup);
@@ -453,24 +456,56 @@ function reviewItem(label, value, extra = '') {
     </div>`;
 }
 
+function reviewNotice(tone, title, body = '') {
+    const tones = {
+        info: 'border-sky-200 bg-sky-50 text-sky-900 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200',
+        warn: 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200',
+        error: 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200',
+    };
+    return `<section class="rounded-2xl border p-5 ${tones[tone]}" aria-live="polite"><p class="text-base font-bold">${escapeHtml(title)}</p>${body ? `<p class="mt-1 text-sm">${escapeHtml(body)}</p>` : ''}</section>`;
+}
+
+function conflictList(preview) {
+    return `<div class="mt-4 border-t border-rose-200 dark:border-rose-800 pt-3"><p class="text-sm font-bold">${preview.conflict_count} ${escapeHtml(t('conflicts', 'conflicts'))}</p><ul class="mt-2 space-y-1 text-sm list-disc ps-5">${(preview.conflicts ?? []).map((item) => `<li>${escapeHtml(item.description)}</li>`).join('')}</ul></div>`;
+}
+
+// What saving will do, in the server's words: unchanged | blocked | regenerate | create.
 function reviewPreview(preview) {
     if (!preview) {
         return `<p class="rounded-xl border border-dashed border-slate-300 dark:border-slate-600 p-4 text-sm text-slate-500">${escapeHtml(t('preview_pending', 'The exact preview will load before saving.'))}</p>`;
     }
     const hasConflicts = Number(preview.conflict_count) > 0;
+
+    if (preview.mode === 'blocked') {
+        return reviewNotice('error', t('review_blocked_title', 'The schedule cannot be changed'), t('review_blocked_body', 'Customers have booked sessions of this class, so its dates and times are fixed. Create a new class instead.'));
+    }
+    if (preview.mode === 'unchanged') {
+        const notice = reviewNotice('info', t('review_unchanged_title', 'The schedule is unchanged'), t('review_unchanged_body', 'Saving keeps the :count existing sessions exactly as they are.').replace(':count', preview.existing_sessions ?? 0));
+        return hasConflicts
+            ? `${notice}<section class="rounded-2xl border border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200 p-5 mt-4"><p class="text-sm font-bold">${escapeHtml(t('review_activation_conflicts', 'Activating this class would overlap other sessions.'))}</p>${conflictList(preview)}</section>`
+            : notice;
+    }
+
     const tone = hasConflicts
         ? 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200'
         : 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200';
     const chips = (preview.dates ?? []).map((date) => `<li class="rounded-lg bg-white/70 dark:bg-slate-900/60 px-2.5 py-1 text-xs font-medium tabular-nums" dir="ltr">${escapeHtml(date)}</li>`).join('');
-    const conflicts = hasConflicts
-        ? `<div class="mt-4 border-t border-rose-200 dark:border-rose-800 pt-3"><p class="text-sm font-bold">${preview.conflict_count} ${escapeHtml(t('conflicts', 'conflicts'))}</p><ul class="mt-2 space-y-1 text-sm list-disc ps-5">${(preview.conflicts ?? []).map((item) => `<li>${escapeHtml(item.description)}</li>`).join('')}</ul></div>`
-        : `<p class="mt-3 text-sm font-medium">${escapeHtml(t('no_conflicts', 'No scheduling conflicts.'))}</p>`;
+    const replaces = preview.mode === 'regenerate' && Number(preview.existing_sessions) > 0
+        ? `<p class="mt-3 rounded-lg bg-amber-100/80 dark:bg-amber-900/30 text-amber-900 dark:text-amber-200 px-3 py-2 text-sm">${escapeHtml(t('review_replaces', 'Saving replaces all :count existing sessions, including any you added or edited one by one.').replace(':count', preview.existing_sessions))}</p>`
+        : '';
 
     return `<section class="rounded-2xl border p-5 ${tone}" aria-live="polite">
         <div class="flex items-baseline gap-3"><span class="text-4xl font-black tabular-nums">${preview.count}</span><span class="text-sm font-semibold">${escapeHtml(t('sessions_generated', 'sessions will be generated'))}</span></div>
         ${chips ? `<p class="mt-4 text-xs font-semibold uppercase tracking-wide opacity-80">${escapeHtml(t('generated_dates', 'Generated dates'))}</p><ul class="mt-2 flex flex-wrap gap-2">${chips}${preview.has_more_dates ? '<li class="px-1 text-sm font-bold" aria-hidden="true">…</li>' : ''}</ul>` : ''}
-        ${conflicts}
+        ${replaces}
+        ${hasConflicts ? conflictList(preview) : `<p class="mt-3 text-sm font-medium">${escapeHtml(t('no_conflicts', 'No scheduling conflicts.'))}</p>`}
     </section>`;
+}
+
+// The review step cannot save while the server says the save would be refused.
+function reviewBlocksSave(wizard) {
+    const preview = wizard.preview;
+    return wizard.step === 5 && Boolean(preview) && (preview.mode === 'blocked' || Number(preview.conflict_count) > 0);
 }
 
 function stepReview(form, preview, options) {

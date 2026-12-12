@@ -41,6 +41,7 @@ final readonly class SessionConflictDetector
         ?int $instructorId,
         ?int $classId,
         ?int $ignoreSessionId = null,
+        ?int $excludeClassId = null,
     ): array {
         if ($dates === []) {
             return [];
@@ -81,6 +82,12 @@ final readonly class SessionConflictDetector
                         }
                     },
                 ),
+            )
+            // Every session of this class is about to be replaced (schedule regeneration), so none of
+            // them can collide with the candidate batch.
+            ->when(
+                $excludeClassId !== null,
+                fn (Builder $query) => $query->where('class_sessions.class_id', '!=', $excludeClassId),
             )
             ->when(
                 $ignoreSessionId !== null,

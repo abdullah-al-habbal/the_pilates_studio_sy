@@ -193,7 +193,13 @@ final readonly class ClassesManagementAction
 
     public function preview(ClassPreviewRequest $request): JsonResponse
     {
-        $attributes = $this->normalizer->normalize($request->validated());
+        $classId = $request->validated('class_id');
+        $attributes = $this->normalizer->normalize($request->safe()->except('class_id'));
+
+        if ($classId !== null) {
+            return response()->json(['data' => $this->preview->previewExisting((int) $classId, $attributes)]);
+        }
+
         $pattern = isset($attributes['recurrence_pattern_id'])
             ? RecurrencePattern::find($attributes['recurrence_pattern_id'])
             : null;
