@@ -10,6 +10,7 @@ use App\Handlers\Admin\Scheduler\ProcessNewWalkInHandler;
 use App\Http\Requests\Admin\Scheduler\ProcessNewWalkInRequest;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 final class ProcessNewWalkInAction
@@ -28,6 +29,11 @@ final class ProcessNewWalkInAction
             return $this->created(
                 code: SuccessCodeEnum::CREATED,
                 message: 'New walk‑in user added successfully.',
+            );
+        } catch (ValidationException $e) {
+            return $this->unprocessable(
+                message: collect($e->errors())->flatten()->first() ?? 'Validation failed.',
+                errors: $e->errors(),
             );
         } catch (Throwable $e) {
             report($e);

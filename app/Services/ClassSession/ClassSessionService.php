@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace App\Services\ClassSession;
 
+use App\Enums\BookingSessionStatusEnum;
 use App\Models\BookingSession;
 use App\Models\ClassSession;
 use App\Repositories\Eloquent\ClassSession\ClassSessionEloquentRepository;
@@ -13,6 +14,7 @@ use App\Services\BookingSession\BookingSessionService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Validation\ValidationException;
 
 class ClassSessionService
 {
@@ -81,6 +83,51 @@ class ClassSessionService
     public function getAvailableSpots(int $id): int
     {
         return $this->repository->getAvailableSpots($id);
+    }
+
+    /**
+     * A walk-in is still a booking: it follows the same class and session lifecycle as
+     * a customer booking, and cannot bypass a closed session or an inactive class.
+     *
+     * Call this after the class session row is locked so the capacity count cannot race.
+     *
+     * @throws ValidationException
+     */
+    public function assertAcceptsWalkIns(ClassSession $session, int $requested = 1): void
+    {
+        if (! $session->isScheduled()) {
+            throw ValidationException::withMessages([
+                'session' => __('dashboard.scheduler_ui.walkin.session_not_scheduled'),
+            ]);
+        }
+
+        if (! ($session->class?->isActive() ?? false)) {
+            throw ValidationException::withMessages([
+                'session' => __('dashboard.scheduler_ui.walkin.class_inactive'),
+            ]);
+        }
+
+        $capacity = (int) ($session->total_spots ?? 0);
+
+        if ($capacity <= 0) {
+            throw ValidationException::withMessages([
+                'session' => __('dashboard.scheduler_ui.walkin.no_capacity'),
+            ]);
+        }
+
+        $reserved = $session->bookingSessions()
+            ->where('status', BookingSessionStatusEnum::RESERVED->value)
+            ->count();
+        $available = max(0, $capacity - $reserved);
+
+        if ($requested > $available) {
+            throw ValidationException::withMessages([
+                'user_ids' => __('dashboard.scheduler_ui.walkin.not_enough_spots', [
+                    'available' => $available,
+                    'requested' => $requested,
+                ]),
+            ]);
+        }
     }
 
     public function countUpcomingFullSessions(): int

@@ -7,6 +7,7 @@ namespace App\Handlers\Admin\Scheduler;
 use App\Commands\Admin\Scheduler\ProcessExistingWalkInCommand;
 use App\Repositories\Eloquent\ClassSession\ClassSessionEloquentRepository;
 use App\Services\BookingSession\BookingSessionService;
+use App\Services\ClassSession\ClassSessionService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -15,6 +16,7 @@ final readonly class ProcessExistingWalkInHandler
     public function __construct(
         private BookingSessionService $bookingSessionService,
         private ClassSessionEloquentRepository $classSessionRepo,
+        private ClassSessionService $classSessionService,
     ) {}
 
     public function handle(ProcessExistingWalkInCommand $command): array
@@ -25,15 +27,8 @@ final readonly class ProcessExistingWalkInHandler
 
         DB::transaction(function () use ($command, &$added, &$messages, &$errors): void {
             $session = $this->classSessionRepo->findOrFailForUpdate($command->sessionId);
-            $capacity = (int) ($session->total_spots ?? 0);
-            $reserved = $this->classSessionRepo->countReserved($command->sessionId);
-            $available = $capacity > 0 ? max(0, $capacity - $reserved) : PHP_INT_MAX;
 
-            if ($capacity > 0 && count($command->userIds) > $available) {
-                throw ValidationException::withMessages([
-                    'user_ids' => "Only {$available} spot(s) remaining — cannot add " . count($command->userIds) . ' walk-in(s).',
-                ]);
-            }
+            $this->classSessionService->assertAcceptsWalkIns($session, count($command->userIds));
 
             $adminId = (int) auth()->id();
             foreach ($command->userIds as $userId) {

@@ -56,6 +56,9 @@ Entry statuses: `waiting`, `offered` (live) and `booked`, `booked_by_admin`, `bo
   `admin_assign` (Filament reserve, batch add, walk-in).
 - Session cancelled or deleted → `ClassSessionObserver` closes the waitlist at once. Bulk deletes and class
   deactivation are closed by `waitlist:process`.
+- The scheduler daily list and month dots exclude sessions whose class is inactive or deleted, matching the
+  public API. Both walk-in paths (new and existing member) refuse those sessions plus cancelled sessions, with
+  the same readable reason instead of a misleading "0 spots left".
 - Lock order: `class_sessions` row → waitlist rows → `bookings` (same as `BookingSessionService::reserve`).
 - Admin tab: urgent banner for urgent vacancies; a plain "open spots" line for automatic ones.
 - QA-dependent rules are settings: `waitlist_join_requires_credits` (Q3), `waitlist_max_active_per_user` (Q6),

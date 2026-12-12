@@ -123,6 +123,7 @@ class ClassSessionEloquentRepository
             ->when($categoryId, fn ($q, $id) => $q->whereHas('class', fn ($q) => $q->where('class_category_id', $id)))
             ->whereDate('date', $date)
             ->where('status', 'scheduled')
+            ->whereHas('class', fn (Builder $query) => $query->where('status', ClassStatusEnum::ACTIVE->value))
             ->orderBy('start_time')
             ->paginate($perPage, ['*'], 'page', $page);
     }
@@ -193,6 +194,7 @@ class ClassSessionEloquentRepository
             ->whereYear('date', $year)
             ->whereMonth('date', $month)
             ->where('status', 'scheduled')
+            ->whereHas('class', fn (Builder $query) => $query->where('status', ClassStatusEnum::ACTIVE->value))
             ->pluck('date')
             ->map(fn ($date) => Carbon::parse($date)->format('Y-m-d'))
             ->unique()

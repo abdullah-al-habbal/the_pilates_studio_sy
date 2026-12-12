@@ -11,6 +11,7 @@ use App\Handlers\Admin\Scheduler\ProcessExistingWalkInHandler;
 use App\Http\Requests\Admin\Scheduler\ProcessExistingWalkInRequest;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 final class ProcessExistingWalkInAction
@@ -46,6 +47,11 @@ final class ProcessExistingWalkInAction
             return $this->unprocessable(
                 message: $result['messages'][0] ?? 'No users could be added.',
                 errors: $result['errors'],
+            );
+        } catch (ValidationException $e) {
+            return $this->unprocessable(
+                message: collect($e->errors())->flatten()->first() ?? 'Validation failed.',
+                errors: $e->errors(),
             );
         } catch (Throwable $e) {
             report($e);

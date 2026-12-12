@@ -309,6 +309,8 @@
                 fullname:     'fullname',
                 phone_number: 'phone',
                 email:        'email',
+                session:      'general',
+                user_ids:     'general',
                 general:      'general',
             };
 

@@ -226,6 +226,10 @@ return [
         ],
         'walkin' => [
             'no_spots' => 'No more spots available in this session.',
+            'session_not_scheduled' => 'This session is cancelled or no longer scheduled. Walk-ins cannot be added.',
+            'class_inactive' => 'This class is deactivated or deleted. Walk-ins cannot be added.',
+            'no_capacity' => 'This session has no capacity. Walk-ins cannot be added.',
+            'not_enough_spots' => 'Only :available spot(s) remaining — cannot add :requested walk-in(s).',
             'phone_label' => 'phone number',
             'email_label' => 'email',
             'already_registered' => 'This :label is already registered.',

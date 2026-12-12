@@ -111,7 +111,10 @@
                     S.toaster.error(state.walkin.error);
                 }
             } catch (err) {
-                state.walkin.error = err.message || window.__('scheduler_ui.walkin.connection_failed');
+                const firstError = err.errors
+                    ? Object.values(err.errors).flat().filter(Boolean)[0]
+                    : null;
+                state.walkin.error = firstError || err.message || window.__('scheduler_ui.walkin.connection_failed');
                 S.toaster.error(state.walkin.error);
             } finally {
                 state.walkin.submitting = false;
