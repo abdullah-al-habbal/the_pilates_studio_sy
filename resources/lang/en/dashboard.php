@@ -987,6 +987,7 @@ return [
         'booking_sessions' => [
             'singular' => 'Booking Session',
             'plural' => 'Booking Sessions',
+            'navigation' => ['label' => 'Booking Sessions'],
             'fields' => [
                 'booking' => 'Booking',
                 'cancellation_reason' => 'Cancellation reason',

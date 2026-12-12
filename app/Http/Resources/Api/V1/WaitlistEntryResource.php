@@ -25,8 +25,8 @@ class WaitlistEntryResource extends JsonResource
             'status_label' => $this->status->getLabel(),
             'is_active' => $this->isLive(),
             // 1-based place in the queue; null once the entry is closed.
-            'position' => $this->getAttribute('queue_position'),
-            'waiting_count' => $this->getAttribute('queue_size'),
+            'position' => $this->resource->getAttributes()['queue_position'] ?? null,
+            'waiting_count' => $this->resource->getAttributes()['queue_size'] ?? null,
             'joined_at' => $this->joined_at?->toISOString(),
             'resolved_at' => $this->resolved_at?->toISOString(),
             'added_by_staff' => $this->added_by_admin_id !== null,

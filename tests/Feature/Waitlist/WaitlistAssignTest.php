@@ -10,6 +10,7 @@ use App\Enums\Waitlist\WaitlistVacancyFilledViaEnum;
 use App\Models\User;
 use App\Models\WaitlistVacancy;
 use App\Services\BookingSession\BookingSessionService;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use PHPUnit\Framework\Attributes\Test;
@@ -23,8 +24,15 @@ final class WaitlistAssignTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Model::preventAccessingMissingAttributes();
         Notification::fake();
         $this->actingAs(User::factory()->admin()->create());
+    }
+
+    protected function tearDown(): void
+    {
+        Model::preventAccessingMissingAttributes(false);
+        parent::tearDown();
     }
 
     #[Test]

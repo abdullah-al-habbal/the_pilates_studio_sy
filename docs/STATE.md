@@ -19,7 +19,10 @@ Complete and deployed to Dev for QA: offer engine (decisions in [features/waitli
 queued bilingual push + in-app notifications, mobile accept/decline, list filters and search, profile summary,
 `can_join`/`join_blocker` on session cards, scheduler Assign seat, Filament Waitlist resource. Arabic texts approved
 by the product owner (2026-12-12). Mobile contract: [api/mobile-waitlist.md](api/mobile-waitlist.md).
-`composer run test` 2026-12-12: 622 passed (daily balance now uses studio-day edges; the two payment tests that failed
+Browser check 2026-12-12 (Playwright-core + system Chrome, throwaway DB, script not in repo): scheduler Waitlist tab
+(queue, offer expiry, Assign seat refreshes the queue, no JS errors) and Filament Waitlist (search by name, phone,
+Arabic class title), English and Arabic. It found Assign seat answering 500 under strict models (Dev runs
+`APP_ENV=local`); fixed. `composer run test` 2026-12-12: 622 passed (daily balance now uses studio-day edges; the two payment tests that failed
 between 00:00 and 03:00 studio time pass).
 
 ## Results (this snapshot)

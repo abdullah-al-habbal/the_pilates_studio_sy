@@ -320,6 +320,7 @@ return [
         'booking_sessions' => [
             'singular' => 'جلسة حجز',
             'plural' => 'جلسات الحجز',
+            'navigation' => ['label' => 'جلسات الحجز'],
             'fields' => [
                 'booking' => 'الحجز',
                 'cancellation_reason' => 'سبب الإلغاء',

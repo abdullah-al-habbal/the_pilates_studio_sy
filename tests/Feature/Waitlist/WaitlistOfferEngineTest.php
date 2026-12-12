@@ -22,6 +22,7 @@ use App\Services\BookingSession\BookingSessionService;
 use App\Services\Waitlist\WaitlistOfferService;
 use App\Services\Waitlist\WaitlistService;
 use App\Support\Time\StudioTime;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -37,8 +38,15 @@ final class WaitlistOfferEngineTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Model::preventAccessingMissingAttributes();
         Notification::fake();
         $this->withoutMiddleware([CheckAppVersionMiddleware::class, EnsureActivePackageMiddleware::class]);
+    }
+
+    protected function tearDown(): void
+    {
+        Model::preventAccessingMissingAttributes(false);
+        parent::tearDown();
     }
 
     /**
