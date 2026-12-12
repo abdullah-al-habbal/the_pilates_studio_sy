@@ -207,6 +207,26 @@
                 if (listChanged || state.sessions.length === 0) {
                     await S.events.loadSessions();
                 }
+
+                const targetSessionId = restored.sessionId;
+                const targetTab = restored.tab || 'attendees';
+
+                if (!targetSessionId) {
+                    if (state.modal.show) {
+                        S.modal.close({ history: 'none' });
+                    }
+                    return;
+                }
+
+                if (state.modal.show && String(state.modal.sessionId) === String(targetSessionId)) {
+                    if (state.modal.tab !== targetTab) {
+                        S.modal.switchTab(targetTab, { history: 'none' });
+                    }
+                    return;
+                }
+
+                // Open modal without writing URL (URL already represents this state).
+                await S.modal.open(targetSessionId, { tab: targetTab, history: 'none' });
             } finally {
                 applyingUrl = false;
             }

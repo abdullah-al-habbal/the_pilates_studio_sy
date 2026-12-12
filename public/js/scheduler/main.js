@@ -17,5 +17,14 @@ document.addEventListener('DOMContentLoaded', () => {
     events.loadInstructors();
     events.loadCategories();
     events.initFlatpickr();
-    events.loadSessions();
+
+    const initialLoad = events.loadSessions();
+    if (restored?.sessionId) {
+        Promise.resolve(initialLoad).finally(() => {
+            const current = urlState?.read?.();
+            if (current?.sessionId) {
+                S.modal.open(current.sessionId, { tab: current.tab, history: 'none' });
+            }
+        });
+    }
 });

@@ -3,11 +3,14 @@
     const { state, api, render } = S;
 
     S.modal = {
-        open: async (sessionId) => {
+        open: async (sessionId, opts = {}) => {
+            const restoredTab = S.urlState?.cleanTab?.(opts.tab) ?? 'attendees';
+            const historyMode = opts.history ?? 'push';
+
             state.modal = {
                 show: true,
                 loading: false,
-                tab: 'attendees',
+                tab: restoredTab,
                 session: null,
                 bookings: [],
                 successMsg: '',
@@ -30,24 +33,52 @@
             state.capacity = { show: false, saving: false, error: '' };
             S.waitlist?.reset();
 
+            if (historyMode !== 'none') {
+                S.urlState?.sync?.({ mode: historyMode });
+            }
+
             render.modal();
-            await S.modal.fetchDetails(sessionId);
+            const ok = await S.modal.fetchDetails(sessionId);
+
+            if (!ok) {
+                S.toaster?.error?.(state.modal.error || window.__('scheduler_ui.api.network_error'));
+                S.modal.close({ history: 'replace' });
+                return;
+            }
+
+            if (restoredTab === 'walkin') {
+                S.walkin.loadUsers(sessionId);
+            }
+            if (restoredTab === 'waitlist') {
+                S.waitlist.load(sessionId);
+            }
         },
 
-        close: () => {
+        close: (opts = {}) => {
             state.modal.show = false;
+            state.modal.sessionId = null;
             state.capacity = { show: false, saving: false, error: '' };
             render.modal();
+
+            const historyMode = opts.history ?? 'push';
+            if (historyMode !== 'none') {
+                S.urlState?.sync?.({ mode: historyMode });
+            }
         },
 
-        switchTab: (tab) => {
-            state.modal.tab = tab;
+        switchTab: (tab, opts = {}) => {
+            if (!state.modal.show) return;
+            state.modal.tab = S.urlState?.cleanTab?.(tab) ?? tab;
             render.modalTabs();
-            if (tab === 'walkin') {
+            if (state.modal.tab === 'walkin') {
                 S.walkin.loadUsers(state.modal.sessionId);
             }
-            if (tab === 'waitlist') {
+            if (state.modal.tab === 'waitlist') {
                 S.waitlist.load(state.modal.sessionId);
+            }
+            const historyMode = opts.history ?? 'replace';
+            if (historyMode !== 'none') {
+                S.urlState?.sync?.({ mode: historyMode });
             }
         },
 
@@ -56,6 +87,7 @@
             state.modal.error = '';
             render.modalHeader();
             render.attendeesTab();
+            let ok = false;
             
             try {
                 const json = await api.getSession(sessionId);
@@ -64,6 +96,10 @@
                     state.modal.bookings = json.data.bookings.map(b => ({ ...b, _pending: false }));
                     // Tab label count before the waitlist tab is opened.
                     S.ui.text('waitlist-count', json.data.waitlist_count ?? 0);
+                    ok = true;
+                } else {
+                    state.modal.error = json.message || window.__('scheduler_ui.modal_errors.load_attendees_failed');
+                    state.modal.bookings = [];
                 }
             } catch (err) {
                 console.error('Session Details Error:', err);
@@ -75,6 +111,8 @@
                 render.attendeesTab();
                 render.walkinTab();
             }
+
+            return ok;
         },
 
         openCapacityModal: () => {
