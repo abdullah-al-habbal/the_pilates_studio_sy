@@ -19,10 +19,14 @@ final class WaitlistException extends DomainException
     public function __construct(
         public readonly ErrorCodeEnum $errorCode,
         ?string $message = null,
+        /** @var array<string, string> placeholders for the language line (:class, :time) */
+        public readonly array $replace = [],
+        /** @var array<string, mixed> structured detail returned to the client (time conflicts) */
+        public readonly array $conflict = [],
     ) {
         $key = 'waitlist.errors.' . $errorCode->value;
         $this->hasCustomMessage = $message !== null;
 
-        parent::__construct($message ?? (Lang::has($key) ? __($key) : $errorCode->getMessage()));
+        parent::__construct($message ?? (Lang::has($key) ? __($key, $replace) : $errorCode->getMessage()));
     }
 }

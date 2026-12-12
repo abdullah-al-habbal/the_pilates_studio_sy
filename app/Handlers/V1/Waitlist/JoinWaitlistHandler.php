@@ -21,7 +21,7 @@ final readonly class JoinWaitlistHandler
         $user = User::query()->findOrFail($command->userId);
         $admin = $command->addedByAdminId !== null ? User::query()->findOrFail($command->addedByAdminId) : null;
 
-        $entry = $this->waitlist->join($user, $command->classSessionId, $admin);
+        $entry = $this->waitlist->join($user, $command->classSessionId, $admin, $command->replaceEntryId);
 
         return $this->presenter->prepare($this->waitlist->findForUser($user->id, $entry->id));
     }

@@ -17,6 +17,7 @@ class JoinWaitlistRequest extends FormRequest
     {
         return [
             'class_session_id' => ['required', 'integer', 'bail', 'exists:class_sessions,id'],
+            'replace_entry_id' => ['nullable', 'integer'],
         ];
     }
 }

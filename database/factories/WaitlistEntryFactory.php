@@ -24,6 +24,26 @@ class WaitlistEntryFactory extends Factory
         ];
     }
 
+    public function forSession(ClassSession $session): static
+    {
+        return $this->state(fn () => ['class_session_id' => $session->id]);
+    }
+
+    public function forUser(User $user): static
+    {
+        return $this->state(fn () => ['user_id' => $user->id]);
+    }
+
+    public function offered(): static
+    {
+        return $this->status(WaitlistEntryStatusEnum::OFFERED);
+    }
+
+    public function addedByStaff(User $admin): static
+    {
+        return $this->state(fn () => ['added_by_admin_id' => $admin->id]);
+    }
+
     public function status(WaitlistEntryStatusEnum $status): static
     {
         return $this->state(fn () => [

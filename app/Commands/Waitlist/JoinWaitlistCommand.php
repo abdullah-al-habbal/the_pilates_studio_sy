@@ -10,5 +10,6 @@ final readonly class JoinWaitlistCommand
         public int $userId,
         public int $classSessionId,
         public ?int $addedByAdminId = null,
+        public ?int $replaceEntryId = null,
     ) {}
 }

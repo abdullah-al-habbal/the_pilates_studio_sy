@@ -27,6 +27,7 @@ final class AddToWaitlistAction
                 sessionId: $sessionId,
                 userId: (int) $request->validated('user_id'),
                 adminId: (int) $request->user()->id,
+                replaceEntryId: $request->validated('replace_entry_id') !== null ? (int) $request->validated('replace_entry_id') : null,
             ));
 
             return $this->created(['id' => $entry->id, 'status' => $entry->status->value]);

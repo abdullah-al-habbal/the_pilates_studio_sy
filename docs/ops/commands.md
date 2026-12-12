@@ -16,6 +16,7 @@ Artisan commands:
 Command,Purpose,Schedule
 `sessions:send-reminders`,1-hour session reminders,every 5 min
 `sessions:remind-24h`,24-hour reminders,daily 08:00
+`php artisan db:seed --class=WaitlistQaSeeder`,"waitlist QA accounts and every scenario (idempotent, refuses production, not in DatabaseSeeder); password `password`",manual (local/Dev)
 `waitlist:process`,"close waitlist entries of started / cancelled sessions and closed accounts",every minute
 `finance:backfill-exchange-snapshots`,backfill missing snapshots,manual
 `finance:verify-daily-balance`,verify daily totals,manual

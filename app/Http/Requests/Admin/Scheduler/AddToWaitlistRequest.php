@@ -17,6 +17,7 @@ final class AddToWaitlistRequest extends FormRequest
     {
         return [
             'user_id' => ['required', 'integer', 'exists:users,id'],
+            'replace_entry_id' => ['nullable', 'integer'],
         ];
     }
 }

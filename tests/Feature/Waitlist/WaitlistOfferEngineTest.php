@@ -52,9 +52,12 @@ final class WaitlistOfferEngineTest extends TestCase
     /**
      * @return array{0: ClassSession, 1: WaitlistEntry, 2: WaitlistEntry}
      */
-    private function freedSeatWithTwoWaiting(int $firstCredits = 4): array
+    private function freedSeatWithTwoWaiting(int $firstCredits = 4, int $spots = 1): array
     {
-        $session = $this->classSessionAt(1);
+        $session = $this->classSessionAt($spots);
+        for ($i = 1; $i < $spots; $i++) {
+            $this->reserve($session);
+        }
         $holder = $this->client();
         $reservation = $this->reserve($session, $holder);
         $first = $this->waiting($session, $this->client($firstCredits));
@@ -236,7 +239,7 @@ final class WaitlistOfferEngineTest extends TestCase
     #[Test]
     public function a_held_seat_keeps_the_session_full_so_new_clients_can_queue(): void
     {
-        [$session] = $this->freedSeatWithTwoWaiting();
+        [$session] = $this->freedSeatWithTwoWaiting(spots: 3);
         $newcomer = $this->client();
 
         $this->assertSame(WaitlistSessionStateEnum::OPEN, app(WaitlistService::class)->sessionState($session->refresh()));

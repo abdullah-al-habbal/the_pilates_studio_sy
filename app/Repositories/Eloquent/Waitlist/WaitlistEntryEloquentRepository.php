@@ -8,6 +8,7 @@ use App\Enums\ClassSessionStatusEnum;
 use App\Enums\ClassStatusEnum;
 use App\Enums\UserStatusEnum;
 use App\Enums\Waitlist\WaitlistEntryStatusEnum;
+use App\Models\ClassSession;
 use App\Models\WaitlistEntry;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -90,6 +91,42 @@ class WaitlistEntryEloquentRepository
             ->whereIn('class_session_id', $classSessionIds)
             ->get()
             ->keyBy(fn (WaitlistEntry $entry): int => (int) $entry->class_session_id);
+    }
+
+    /**
+     * The user's live entries whose session overlaps $session in time (same date, half-open
+     * ranges: a class ending exactly when another starts does not overlap). Oldest session first.
+     *
+     * @return Collection<int, WaitlistEntry>
+     */
+    public function liveOverlappingForUser(int $userId, ClassSession $session): Collection
+    {
+        return $this->model->newQuery()
+            ->with('classSession.class')
+            ->live()
+            ->where('user_id', $userId)
+            ->where('class_session_id', '!=', $session->id)
+            ->whereHas('classSession', function (Builder $query) use ($session): void {
+                $query->whereDate('date', $session->date->format('Y-m-d'))
+                    ->where('start_time', '<', $session->end_time)
+                    ->where('end_time', '>', $session->start_time);
+            })
+            ->orderBy('class_session_id')
+            ->get();
+    }
+
+    /**
+     * All of the user's live entries with their session and class, for conflict checks over a page of sessions.
+     *
+     * @return Collection<int, WaitlistEntry>
+     */
+    public function liveWithSessionsForUser(int $userId): Collection
+    {
+        return $this->model->newQuery()
+            ->with('classSession.class')
+            ->live()
+            ->where('user_id', $userId)
+            ->get();
     }
 
     public function countLiveForSession(int $classSessionId): int

@@ -71,7 +71,12 @@ final class WaitlistApiFilterTest extends TestCase
         $session->class->update(['title' => ['en' => 'Mat Flow', 'ar' => 'تدفق الحصيرة']]);
         $session->class->instructor->update(['name' => ['en' => 'Lina', 'ar' => 'لينا']]);
         $entry = $this->waiting($session, $this->me);
-        $this->waiting($this->fullSession(), $this->me);
+        // The factory picks random titles ("Mat Essentials" would match the search), so name this one.
+        $other = $this->fullSession();
+        $other->class->update(['title' => ['en' => 'Barre Burn', 'ar' => 'باري']]);
+        $other->class->instructor->update(['name' => ['en' => 'Omar', 'ar' => 'عمر']]);
+        $other->class->category->update(['name' => ['en' => 'Reformer', 'ar' => 'ريفورمر']]);
+        $this->waiting($other, $this->me);
 
         $this->assertSame([$entry->id], $this->ids('search=Mat'));
         $this->assertSame([$entry->id], $this->ids('search=' . urlencode('الحصيرة')));
@@ -149,8 +154,9 @@ final class WaitlistApiFilterTest extends TestCase
     public function the_session_list_reports_the_join_limit(): void
     {
         $this->setting('waitlist_max_active_per_user', '1');
-        $this->waiting($this->fullSession(), $this->me);
-        $open = $this->fullSession();
+        $day = StudioTime::now()->addWeek();
+        $this->waiting($this->fullSession(1, $day->setTime(8, 0)), $this->me);
+        $open = $this->fullSession(1, $day->setTime(11, 0));
 
         $this->getJson("/api/v1/public/class-sessions/{$open->id}")
             ->assertOk()

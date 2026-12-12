@@ -67,6 +67,8 @@ enum ErrorCodeEnum: string
     case WAITLIST_NO_PENDING_OFFER = 'WAITLIST_NO_PENDING_OFFER';
     case WAITLIST_OFFER_EXPIRED = 'WAITLIST_OFFER_EXPIRED';
     case WAITLIST_NO_FREE_SPOT = 'WAITLIST_NO_FREE_SPOT';
+    case WAITLIST_FULL = 'WAITLIST_FULL';
+    case WAITLIST_TIME_CONFLICT = 'WAITLIST_TIME_CONFLICT';
 
     // Mobile app errors
     case APP_VERSION_REQUIRED = 'APP_VERSION_REQUIRED';
@@ -136,6 +138,8 @@ enum ErrorCodeEnum: string
             self::WAITLIST_NO_PENDING_OFFER => 'There is no spot offer waiting for your answer',
             self::WAITLIST_OFFER_EXPIRED => 'The time to confirm this spot has run out',
             self::WAITLIST_NO_FREE_SPOT => 'This class has no free spot to assign',
+            self::WAITLIST_FULL => 'The waitlist of this session is full',
+            self::WAITLIST_TIME_CONFLICT => 'You are already on a waitlist that overlaps this session in time',
             self::CANCELLATION_WINDOW_PASSED => 'Cancellation window has passed (24h before session)',
             self::OUT_OF_STOCK => 'This item is out of stock',
             self::SESSION_FULL => 'This session has reached full capacity',
@@ -192,6 +196,8 @@ enum ErrorCodeEnum: string
             self::WAITLIST_NO_PENDING_OFFER => 422,
             self::WAITLIST_OFFER_EXPIRED => 422,
             self::WAITLIST_NO_FREE_SPOT => 422,
+            self::WAITLIST_FULL => 422,
+            self::WAITLIST_TIME_CONFLICT => 409,
             default => 400,
         };
     }

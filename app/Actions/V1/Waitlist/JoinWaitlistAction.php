@@ -31,6 +31,7 @@ final readonly class JoinWaitlistAction
             $entry = $this->handler->handle(new JoinWaitlistCommand(
                 userId: (int) $request->user()->id,
                 classSessionId: (int) $request->validated('class_session_id'),
+                replaceEntryId: $request->validated('replace_entry_id') !== null ? (int) $request->validated('replace_entry_id') : null,
             ));
 
             return $this->created(new WaitlistEntryResource($entry));

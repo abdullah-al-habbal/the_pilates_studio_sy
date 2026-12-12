@@ -34,10 +34,14 @@ final readonly class GetSessionWaitlistHandler
         $queue = $this->waitlist->liveQueue($sessionId)->values();
         $open = $this->vacancies->openForSession($sessionId);
 
+        $full = $state->acceptsJoins() && $queue->count() >= (int) $session->total_spots;
+
         return [
             'state' => $state->value,
-            'state_message' => $state->message($freeSpots, $queue->count()),
-            'can_add' => $state->acceptsJoins(),
+            'state_message' => $full ? __('waitlist.admin.errors.WAITLIST_FULL') : $state->message($freeSpots, $queue->count()),
+            'can_add' => $state->acceptsJoins() && ! $full,
+            'waitlist_full' => $full,
+            'max_entries' => (int) $session->total_spots,
             'capacity' => (int) $session->total_spots,
             'free_spots' => $freeSpots,
             'open_vacancies' => $open->count(),

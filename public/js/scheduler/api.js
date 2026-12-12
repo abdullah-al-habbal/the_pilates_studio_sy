@@ -50,7 +50,12 @@
 
         if (!response.ok) {
             const err = await response.json().catch(() => ({}));
-            throw { status: response.status, message: err.message || window.__('scheduler_ui.api.network_error') };
+            throw {
+                status:   response.status,
+                message:  err.message || window.__('scheduler_ui.api.network_error'),
+                code:     err.code,
+                conflict: err.errors?.conflict,
+            };
         }
 
         return response.json();
@@ -114,10 +119,10 @@
         getWaitlist: (sessionId) =>
             request(ROUTES.waitlist(sessionId)),
 
-        addToWaitlist: (sessionId, userId) =>
+        addToWaitlist: (sessionId, userId, replaceEntryId = null) =>
             request(ROUTES.waitlist(sessionId), {
                 method: 'POST',
-                body:   JSON.stringify({ user_id: userId }),
+                body:   JSON.stringify({ user_id: userId, replace_entry_id: replaceEntryId }),
             }),
 
         removeFromWaitlist: (sessionId, entryId) =>

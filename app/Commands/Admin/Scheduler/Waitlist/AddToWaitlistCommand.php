@@ -10,5 +10,6 @@ final readonly class AddToWaitlistCommand
         public int $sessionId,
         public int $userId,
         public int $adminId,
+        public ?int $replaceEntryId = null,
     ) {}
 }

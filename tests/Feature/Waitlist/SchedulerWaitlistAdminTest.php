@@ -34,7 +34,7 @@ final class SchedulerWaitlistAdminTest extends TestCase
     #[Test]
     public function the_tab_lists_the_queue_in_order_with_eligibility(): void
     {
-        $session = $this->fullSession();
+        $session = $this->fullSession(3);
         $first = $this->waiting($session);
         $second = $this->waiting($session, $this->client(credits: 0));
         WaitlistVacancy::factory()->create(['class_session_id' => $session->id, 'mode' => WaitlistVacancyModeEnum::URGENT->value]);

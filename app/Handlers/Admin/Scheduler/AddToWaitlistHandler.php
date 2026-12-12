@@ -21,6 +21,7 @@ final readonly class AddToWaitlistHandler
             User::query()->findOrFail($command->userId),
             $command->sessionId,
             User::query()->findOrFail($command->adminId),
+            $command->replaceEntryId,
         );
     }
 }

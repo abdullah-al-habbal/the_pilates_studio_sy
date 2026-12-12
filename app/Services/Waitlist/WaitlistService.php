@@ -43,6 +43,8 @@ use Illuminate\Support\Facades\DB;
  *
  * Lock order (same as BookingSessionService::reserve): class_sessions row first, then waitlist rows,
  * then bookings. Every write that changes a session's waitlist holds that session's row lock.
+ * join() is the one exception: it locks the client's users row before the class_sessions rows, so
+ * that one client's joins (and the per-client limit / overlap check) serialise.
  *
  * Always on: there is no setting that switches the waitlist off. Whether one session takes new
  * clients is sessionState().
@@ -68,17 +70,59 @@ final readonly class WaitlistService
     /**
      * Puts a client at the end of a full session's waitlist. $admin is set when staff add them.
      *
+     * Refused when the waitlist already holds as many live entries as the session has spots, and when
+     * the client waits for another session that overlaps in time. $replaceEntryId answers that second
+     * refusal: the overlapping entry is closed (`left`) and the new one created in the same transaction.
+     *
+     * Lock order: the client's `users` row (serialises that client's joins, so the per-client limit and
+     * the overlap check cannot be raced), then the involved `class_sessions` rows in ascending id, then
+     * waitlist rows.
+     *
      * @throws WaitlistException
      */
-    public function join(User $user, int $classSessionId, ?User $admin = null): WaitlistEntry
+    public function join(User $user, int $classSessionId, ?User $admin = null, ?int $replaceEntryId = null): WaitlistEntry
     {
         try {
-            return DB::transaction(function () use ($user, $classSessionId, $admin): WaitlistEntry {
-                $session = $this->classSessions->findWithTrashedForUpdate($classSessionId)
+            return DB::transaction(function () use ($user, $classSessionId, $admin, $replaceEntryId): WaitlistEntry {
+                User::query()->whereKey($user->id)->lockForUpdate()->first();
+
+                $probe = $this->classSessions->findWithTrashed($classSessionId)
                     ?? throw new WaitlistException(ErrorCodeEnum::WAITLIST_NOT_AVAILABLE, __('waitlist.states.not_found'));
 
+                $lockIds = $this->entries->liveOverlappingForUser($user->id, $probe)
+                    ->pluck('class_session_id')
+                    ->push($probe->id)
+                    ->map(fn ($id): int => (int) $id)
+                    ->unique()
+                    ->sort()
+                    ->values();
+
+                $session = null;
+                foreach ($lockIds as $id) {
+                    $locked = $this->classSessions->findWithTrashedForUpdate($id);
+                    $session = $id === (int) $probe->id ? $locked : $session;
+                }
+                $session ??= throw new WaitlistException(ErrorCodeEnum::WAITLIST_NOT_AVAILABLE, __('waitlist.states.not_found'));
+
                 $this->assertSessionAcceptsWaitlist($session);
+                $this->assertWaitlistHasRoom($user, $session);
+
+                $conflicts = $this->entries->liveOverlappingForUser($user->id, $session);
+
+                if ($replaceEntryId !== null && $conflicts->isNotEmpty()) {
+                    if ($conflicts->count() > 1 || (int) $conflicts->first()->id !== $replaceEntryId) {
+                        throw $this->timeConflict($conflicts->first());
+                    }
+
+                    $this->closeOne((int) $conflicts->first()->class_session_id, $replaceEntryId, WaitlistEntryStatusEnum::LEFT);
+                    $conflicts = new Collection;
+                }
+
                 $this->assertUserMayJoin($user, $session);
+
+                if ($conflicts->isNotEmpty()) {
+                    throw $this->timeConflict($conflicts->first());
+                }
 
                 $entry = $this->entries->create([
                     'class_session_id' => $session->id,
@@ -93,6 +137,7 @@ final readonly class WaitlistService
                     'class_session_id' => $session->id,
                     'user_id' => $user->id,
                     'added_by_admin_id' => $admin?->id,
+                    'replaced_entry_id' => $replaceEntryId,
                 ]);
 
                 return $entry;
@@ -258,6 +303,7 @@ final readonly class WaitlistService
         $mine = $user !== null ? $this->entries->liveForUserInSessions($user->id, $ids) : new Collection;
         $reservedIn = $user !== null ? array_flip($this->bookingSessions->reservedSessionIdsForUser($user->id, $ids)) : [];
         $clientBlocker = $user !== null ? $this->clientBlocker($user) : null;
+        $liveEntries = $user !== null ? $this->entries->liveWithSessionsForUser($user->id) : new Collection;
         $cards = [];
 
         foreach ($sessions as $id => $session) {
@@ -268,18 +314,29 @@ final readonly class WaitlistService
             $entry = $mine->get($id);
             $offer = $entry?->pendingOffer;
 
+            $capacity = (int) $session->total_spots;
+            $waiting = $counts[$id] ?? 0;
+            $clash = $entry === null && $state->acceptsJoins()
+                ? $liveEntries->first(fn (WaitlistEntry $other): bool => $this->sessionsOverlap($other->classSession, $session))
+                : null;
+
             $blocker = match (true) {
                 $entry !== null => 'already_waiting',
                 isset($reservedIn[$id]) => 'already_reserved',
                 ! $state->acceptsJoins() => $state->value,
                 $user === null => 'login_required',
+                $waiting >= $capacity => 'waitlist_full',
+                $clientBlocker !== null && $clientBlocker !== 'limit_reached' => $clientBlocker,
+                $clash !== null => 'time_conflict',
                 default => $clientBlocker,
             };
 
             $cards[$id] = [
                 'available' => $state->acceptsJoins(),
                 'state' => $state->value,
-                'count' => $counts[$id] ?? 0,
+                'count' => $waiting,
+                'max_entries' => $capacity,
+                'conflict' => $blocker === 'time_conflict' ? $this->conflictPayload($clash) : null,
                 'held_spots' => $heldHere,
                 'bookable_spots' => max(0, $free - $heldHere),
                 'can_join' => $blocker === null,
@@ -708,6 +765,70 @@ final readonly class WaitlistService
                 $state->message($this->bookableSpots($session)),
             );
         }
+    }
+
+    /**
+     * A session's waitlist holds at most as many live entries (waiting + offered) as the session has spots.
+     * Lowering the capacity below the current count removes nobody; it only stops new joins.
+     *
+     * @throws WaitlistException
+     */
+    private function assertWaitlistHasRoom(User $user, ClassSession $session): void
+    {
+        // A client who already waits or holds a booking gets that more useful refusal from assertUserMayJoin.
+        if ($this->entries->findLiveForUserAndSession($user->id, $session->id) !== null
+            || $this->bookingSessions->existsForUserAndClassSession($user->id, $session->id)) {
+            return;
+        }
+
+        if ($this->entries->countLiveForSession($session->id) >= (int) $session->total_spots) {
+            throw new WaitlistException(ErrorCodeEnum::WAITLIST_FULL);
+        }
+    }
+
+    private function sessionsOverlap(?ClassSession $a, ClassSession $b): bool
+    {
+        return $a !== null
+            && (int) $a->id !== (int) $b->id
+            && $a->date->format('Y-m-d') === $b->date->format('Y-m-d')
+            && (string) $a->start_time < (string) $b->end_time
+            && (string) $a->end_time > (string) $b->start_time;
+    }
+
+    private function timeConflict(WaitlistEntry $entry): WaitlistException
+    {
+        $conflict = $this->conflictPayload($entry);
+
+        return new WaitlistException(
+            ErrorCodeEnum::WAITLIST_TIME_CONFLICT,
+            replace: ['class' => $conflict['class_title'], 'time' => $conflict['time_label']],
+            conflict: $conflict,
+        );
+    }
+
+    /**
+     * Structured description of the overlapping entry, returned to clients and staff.
+     *
+     * @return array<string, mixed>
+     */
+    public function conflictPayload(WaitlistEntry $entry): array
+    {
+        $session = $entry->classSession;
+        $start = substr((string) $session->start_time, 0, 5);
+        $end = substr((string) $session->end_time, 0, 5);
+
+        return [
+            'entry_id' => (int) $entry->id,
+            'status' => $entry->status->value,
+            'class_session_id' => (int) $session->id,
+            'class_title' => (string) ($session->class?->title ?? ''),
+            'date' => $session->date->format('Y-m-d'),
+            'start_time' => $start,
+            'end_time' => $end,
+            'starts_at' => $session->startsAt()?->toISOString(),
+            'ends_at' => $session->endsAt()?->toISOString(),
+            'time_label' => $session->date->format('Y-m-d') . ' ' . $start . '-' . $end,
+        ];
     }
 
     /**

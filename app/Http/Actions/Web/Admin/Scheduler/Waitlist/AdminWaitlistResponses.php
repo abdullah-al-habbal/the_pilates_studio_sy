@@ -22,10 +22,10 @@ trait AdminWaitlistResponses
             // Staff see the rule in their own voice ("This client …"); session-state messages
             // (WAITLIST_NOT_AVAILABLE, NOT_FOUND) already read the same for both.
             $key = 'waitlist.admin.errors.' . $e->errorCode->value;
-            $message = ! $e->hasCustomMessage && Lang::has($key) ? __($key) : $e->getMessage();
+            $message = ! $e->hasCustomMessage && Lang::has($key) ? __($key, $e->replace) : $e->getMessage();
 
             // `errors` lets the scheduler's request() helper show the message as a field error on 422.
-            return $this->error($e->errorCode, $message, $e->errorCode->getStatusCode(), ['waitlist' => [$message]]);
+            return $this->error($e->errorCode, $message, $e->errorCode->getStatusCode(), ['waitlist' => [$message]] + ($e->conflict === [] ? [] : ['conflict' => $e->conflict]));
         }
 
         Log::error('[Waitlist:Admin] ' . $operation . ' failed', $context + [

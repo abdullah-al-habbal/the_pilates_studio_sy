@@ -22,7 +22,12 @@ trait WaitlistActionResponses
     private function waitlistError(Throwable $e, string $operation, array $context = []): JsonResponse
     {
         if ($e instanceof WaitlistException) {
-            return $this->error($e->errorCode, $e->getMessage(), $e->errorCode->getStatusCode());
+            return $this->error(
+                $e->errorCode,
+                $e->getMessage(),
+                $e->errorCode->getStatusCode(),
+                $e->conflict === [] ? null : ['conflict' => $e->conflict],
+            );
         }
 
         Log::error('[Waitlist] ' . $operation . ' failed', $context + [

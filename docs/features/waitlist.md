@@ -60,9 +60,8 @@ Entry statuses: `waiting`, `offered` (live) and `booked`, `booked_by_admin`, `bo
 - Admin tab: urgent banner for urgent vacancies; a plain "open spots" line for automatic ones.
 - QA-dependent rules are settings: `waitlist_join_requires_credits` (Q3), `waitlist_max_active_per_user` (Q6),
   `waitlist_allow_inside_cancellation_window` (Q7).
-- `waitlist_max_active_per_user` is a soft limit: a join holds only its own session's row lock, so two joins to
-  *different* sessions at the same moment can both pass the count and leave the client one entry over. Accepted
-  (no harm beyond one extra entry); a strict limit would need a per-user lock.
+- `waitlist_max_active_per_user` is strict: `join()` takes the client's `users` row lock first, so two concurrent
+  joins cannot both pass the count.
 - Every freed seat is recorded while clients wait (no switch to skip it); `onSeatsFreed` only skips sessions
   that are not scheduled, deleted or already started.
 - Client refusals (API) are in the client voice (`waitlist.errors.*`) and follow `x-locale`.
@@ -71,16 +70,53 @@ Entry statuses: `waiting`, `offered` (live) and `booked`, `booked_by_admin`, `bo
 - `class_session_id` on entries and vacancies cascades on delete: a class force delete or schedule regeneration
   (allowed once no `booking_sessions` remain) removes the sessions' waitlist history with them.
 
+## Capacity cap and time conflicts
+
+- **Cap:** live entries (`waiting` + `offered`) of a session never exceed its `total_spots` (8 spots: at most 8
+  waiting). `WaitlistService::join()` refuses the next one with `WAITLIST_FULL` (client and staff voice, en/ar);
+  session cards say `join_blocker = waitlist_full` with `count` / `max_entries`; the scheduler tab hides the add form
+  and shows the full notice. Lowering capacity below the live count removes nobody, it only stops new joins. A
+  client who already waits or has booked hears that first.
+- **Overlap:** one client cannot have two live entries on sessions that overlap (same date, half-open times).
+  Refusal: 409 `WAITLIST_TIME_CONFLICT` with `conflict` metadata (`WaitlistService::conflictPayload`); cards:
+  `join_blocker = time_conflict` + `conflict`.
+- **Switch:** `replace_entry_id` on the API join and the admin add. Lock order inside `join()`: `users` row of the
+  client (serialises that client's joins, which also closes the per-client limit race), then the involved
+  `class_sessions` rows in ascending id, then waitlist rows (and bookings elsewhere). The old entry is closed as
+  `left` through `closeOne`, so a held offer goes to the next client. Admin tab: first Add shows the conflict, the
+  button becomes "Replace and add", the second click sends `replace_entry_id`.
+- Session cards cost one extra `waitlist_entries` query (the client's live entries) for the overlap check.
+
+## QA data
+
+`php artisan db:seed --class=WaitlistQaSeeder` (never in production, not part of `DatabaseSeeder`, safe to run twice).
+Accounts `qa.waitlist.*@example.test`, password `password`; classes titled `[QA-WL] ...`. It prints a scenario table:
+
+```csv
+Scenario,Account to use
+Normal queue (6/6 seats),qa.waitlist.queue.1 .. 3
+Waitlist full 3/3,"qa.waitlist.newcomer (blocker `waitlist_full`)"
+Pending offer holding the free seat,"qa.waitlist.offer.holder, offer.next"
+Closed entries (expired, declined, left, booked, booked by admin, removed, closed, skipped, withdrawn offer),qa.waitlist.history
+Time-conflict pair A / B,qa.waitlist.switch (waits on A; join B then switch)
+Urgent vacancy,qa.waitlist.urgent
+Inside 24 h,"qa.waitlist.newcomer (`join_window_closed` while Q7 forbids it)"
+Blockers,"nocredits, frozen, staff (`not_customer`), limit (`limit_reached`)"
+Notifications en/ar,qa.waitlist.history (six waitlist types)
+```
+
+To reseed, delete the `[QA-WL]` classes and the `qa.waitlist.*` users first.
+
 ## Endpoints
 
 ```csv
 Method,Path,Who
 GET,`/api/v1/waitlists?type=active|history|both`,client (profile section)
-POST,`/api/v1/waitlists` {class_session_id},client
+POST,`/api/v1/waitlists` {class_session_id, replace_entry_id?},client
 GET,`/api/v1/waitlists/{id}`,client
 DELETE,`/api/v1/waitlists/{id}`,client (leave)
 GET,`/admin/scheduler/sessions/{id}/waitlist`,admin (modal tab)
-POST,`/admin/scheduler/sessions/{id}/waitlist` {user_id},admin
+POST,`/admin/scheduler/sessions/{id}/waitlist` {user_id, replace_entry_id?},admin
 DELETE,`/admin/scheduler/sessions/{id}/waitlist/{entryId}`,admin
 ```
 

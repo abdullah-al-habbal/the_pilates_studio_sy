@@ -1,6 +1,6 @@
 # Current project state
 
-Snapshot: **2026-12-12 (waitlist offer engine, notifications, mobile API and dashboard)**, branch `feature/waitlist`, deployed to Dev for QA. Update this file when state changes.
+Snapshot: **2026-12-12 (waitlist offer engine, notifications, mobile API and dashboard)**, branch `dev`, pushed to `origin/dev` for QA. Update this file when state changes.
 
 ## Stack (installed)
 PHP 8.5.4 locally (`composer.json` requires `^8.4`), Laravel 13.29, Filament v5, MySQL, Sanctum, Spatie Translatable (en/ar),
@@ -24,6 +24,12 @@ Browser check 2026-12-12 (Playwright-core + system Chrome, throwaway DB, script 
 Arabic class title), English and Arabic. It found Assign seat answering 500 under strict models (Dev runs
 `APP_ENV=local`); fixed. `composer run test` 2026-12-12: 622 passed (daily balance now uses studio-day edges; the two payment tests that failed
 between 00:00 and 03:00 studio time pass).
+
+Audit 04 (2026-12-12, live code): the per-session cap (`WAITLIST_FULL`, live entries <= capacity), overlapping-time
+refusal (`WAITLIST_TIME_CONFLICT` 409 with `conflict` metadata), atomic switch (`replace_entry_id`, client row then
+sessions in ascending id) and `WaitlistQaSeeder` were missing and are now built and pushed to `origin/dev`. The per-client
+limit race is closed by the client row lock. Docs: [features/waitlist.md](features/waitlist.md), [api/mobile-waitlist.md](api/mobile-waitlist.md).
+No migration. `composer run test`: 644 passed (2519 assertions); pint passes; `node --check public/js/scheduler/*.js` OK.
 
 ## Results (this snapshot)
 ```csv

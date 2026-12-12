@@ -10,7 +10,7 @@ header (`en` or `ar`). Times are ISO 8601 UTC. Rules and lifecycle: [../features
 Method,Path,Auth,Body / query,Success
 GET,/public/class-sessions,optional,existing filters,200: each session has `available_spots` `held_spots` `is_full` and a `waitlist` block
 GET,/public/class-sessions/{id},optional,,200: same session shape
-POST,/waitlists,Sanctum,`class_session_id`,201: the entry (`status` = `waiting`)
+POST,/waitlists,Sanctum,"`class_session_id`, optional `replace_entry_id` (switch, see Time conflicts)",201: the entry (`status` = `waiting`)
 GET,/waitlists,Sanctum,"`type` (active|history|both), `per_page` (1-50), filters below","200: `data.active` and/or `data.history`, each `{items, meta}`"
 GET,/waitlists/{id},Sanctum,,200: the entry
 POST,/waitlists/{id}/accept,Sanctum,,"201: `{entry, booking_session}`"
@@ -62,7 +62,9 @@ Statuses: live `waiting`, `offered`; final `booked`, `booked_by_admin`, `booked_
 Field,Type,Notes
 `available`,bool,the session takes new waitlist entries (state `open`)
 `state`,string,"`open`, `free_spots`, `started`, `cancelled`, `class_inactive`, `no_capacity`, `join_window_closed`"
-`count`,int,clients waiting
+`count`,int,clients waiting (live entries: `waiting` + `offered`)
+`max_entries`,int,waitlist cap = the session's capacity; `count` >= `max_entries` blocks joins
+`conflict`,object|null,"set when `join_blocker` = `time_conflict`: the overlapping entry (see Time conflicts)"
 `held_spots`,int,seats held for a pending offer (not bookable by others)
 `bookable_spots`,int,seats the signed-in client can book now (= top-level `available_spots`)
 `can_join`,bool,show the Join button
@@ -78,11 +80,34 @@ null,can join,Join waitlist
 `free_spots`,seats are free,Book
 `started` / `cancelled` / `class_inactive` / `no_capacity` / `join_window_closed`,session state,no button; show the state
 `login_required`,guest,Sign in
+`waitlist_full`,"the waitlist already holds as many clients as the class has spots (`count` = `max_entries`)",no button; show the full message
+`time_conflict`,client waits for another class that overlaps in time,"Switch button: show `conflict`, then POST with `replace_entry_id`"
 `frozen` / `deactivated`,account problem,no button; show the reason
 `not_customer`,staff account,no button
 `no_credits`,no active package with credits,Buy a package
 `limit_reached`,on the most waitlists allowed,no button; show the limit message
 ```
+
+## Time conflicts and switching
+
+A client cannot wait for two sessions that overlap (same date, `start < other end` and `end > other start`;
+back-to-back classes do not overlap). The refusal is HTTP 409 `WAITLIST_TIME_CONFLICT`; the message names the
+class and time in the request language (`x-locale`), and `errors.conflict` carries:
+
+```csv
+Field,Notes
+`entry_id`,the overlapping waitlist entry (send it as `replace_entry_id`)
+`status`,`waiting` or `offered` (warn the client: switching gives up a held offer)
+`class_session_id` / `class_title` / `date` / `start_time` / `end_time`,the session they already wait for
+`starts_at` / `ends_at`,ISO instants in the studio timezone
+`time_label`,ready-made text for the dialog
+```
+
+Switch: `POST /waitlists {class_session_id, replace_entry_id}`. One transaction locks the client row, then both
+sessions in ascending id, closes the old entry as `left` (a held offer goes to the next client) and creates the
+new one. Any refusal (full, limit, closed session) rolls back both. A `replace_entry_id` that is not the
+conflicting entry answers 409 again; when nothing conflicts any more it is a normal join. The cap is checked
+first (before the conflict check); a client already waiting or booked hears that more specific refusal before either.
 
 ## Button matrix
 
@@ -90,6 +115,8 @@ null,can join,Join waitlist
 Situation,Buttons
 "Session has `available_spots` > 0",Book (normal reservation)
 "Full, `can_join` = true",Join waitlist
+"Full, `join_blocker` = `time_conflict`","Switch (confirm with `conflict`, then `replace_entry_id`)"
+"Full, `join_blocker` = `waitlist_full`","No button; waitlist full message"
 "`my_entry.status` = `waiting`","Position N of M, Leave"
 "`my_entry.status` = `offered`","Countdown from `offer.seconds_remaining`, Accept, Decline"
 History entry,"Status label only (`status_label`)"
@@ -123,6 +150,8 @@ preferred language setting; in-app items follow `x-locale`.
 `ALREADY_RESERVED`,422,already booked this session
 `NO_ACTIVE_BOOKING`,422,no active package with credits (join or accept)
 `WAITLIST_LIMIT_REACHED`,422,on the most waitlists allowed
+`WAITLIST_FULL`,422,"live entries >= session capacity (8 spots: 9th refused; 20 spots: 21st)"
+`WAITLIST_TIME_CONFLICT`,409,"overlaps another live entry of the client; `errors.conflict` describes it"
 `WAITLIST_ENTRY_CLOSED`,422,the entry is no longer live
 `WAITLIST_ENTRY_NOT_FOUND`,404,unknown entry or someone else's
 `WAITLIST_NO_PENDING_OFFER`,422,accept/decline without a pending offer

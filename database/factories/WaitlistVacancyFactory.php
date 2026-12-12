@@ -15,6 +15,11 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 #[UseModel(WaitlistVacancy::class)]
 class WaitlistVacancyFactory extends Factory
 {
+    public function urgent(): static
+    {
+        return $this->state(fn () => ['mode' => WaitlistVacancyModeEnum::URGENT->value]);
+    }
+
     public function definition(): array
     {
         return [

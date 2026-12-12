@@ -32,7 +32,7 @@ final class WaitlistApiTest extends TestCase
     #[Test]
     public function a_client_joins_a_full_session_and_gets_their_place_in_the_queue(): void
     {
-        $session = $this->fullSession();
+        $session = $this->fullSession(2);
         $first = $this->client();
         $second = $this->client();
 
@@ -137,9 +137,10 @@ final class WaitlistApiTest extends TestCase
         $client = $this->client();
         Sanctum::actingAs($client);
 
-        $this->postJson('/api/v1/waitlists', ['class_session_id' => $this->fullSession()->id])->assertCreated();
-        $this->postJson('/api/v1/waitlists', ['class_session_id' => $this->fullSession()->id])->assertCreated();
-        $this->postJson('/api/v1/waitlists', ['class_session_id' => $this->fullSession()->id])
+        $day = StudioTime::now()->addWeek();
+        $this->postJson('/api/v1/waitlists', ['class_session_id' => $this->fullSession(1, $day->setTime(8, 0))->id])->assertCreated();
+        $this->postJson('/api/v1/waitlists', ['class_session_id' => $this->fullSession(1, $day->setTime(10, 0))->id])->assertCreated();
+        $this->postJson('/api/v1/waitlists', ['class_session_id' => $this->fullSession(1, $day->setTime(12, 0))->id])
             ->assertStatus(422)
             ->assertJsonPath('code', 'WAITLIST_LIMIT_REACHED');
     }
@@ -194,7 +195,7 @@ final class WaitlistApiTest extends TestCase
     #[Test]
     public function rejoining_after_leaving_goes_to_the_end_of_the_queue(): void
     {
-        $session = $this->fullSession();
+        $session = $this->fullSession(2);
         $client = $this->client();
         Sanctum::actingAs($client);
 
@@ -270,7 +271,7 @@ final class WaitlistApiTest extends TestCase
     {
         $client = $this->client();
         $sessions = collect(range(1, 4))->map(function () use ($client) {
-            $session = $this->fullSession();
+            $session = $this->fullSession(2);
             $this->waiting($session);
             $this->waiting($session, $client);
 
@@ -295,7 +296,8 @@ final class WaitlistApiTest extends TestCase
             $this->assertSame(2, $card['waitlist']['my_entry']['position']);
         }
 
-        $this->assertSame(3 + $sessions->count(), $waitlistQueries);
+        // 3 fixed queries + the client's live entries (conflict check) + one position query per session waited on.
+        $this->assertSame(4 + $sessions->count(), $waitlistQueries);
     }
 
     #[Test]

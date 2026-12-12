@@ -48,6 +48,8 @@ return [
         'WAITLIST_NO_PENDING_OFFER' => 'There is no spot offer waiting for your answer.',
         'WAITLIST_OFFER_EXPIRED' => 'The time to confirm this spot has run out.',
         'WAITLIST_NO_FREE_SPOT' => 'This class has no free spot to assign.',
+        'WAITLIST_FULL' => 'This class\'s waitlist is full. You cannot join it right now.',
+        'WAITLIST_TIME_CONFLICT' => 'You are already on the waitlist for :class (:time), which overlaps this class. Switch to this class instead?',
     ],
 
     'notifications' => [
@@ -80,6 +82,7 @@ return [
         'open_spots' => 'Open spots',
         'urgent_badge' => 'Urgent spot',
         'search_placeholder' => 'Search client by name or phone',
+        'replace' => 'Replace and add',
         // Refusals shown to staff in the scheduler, keyed by ErrorCodeEnum.
         'errors' => [
             'ALREADY_ON_WAITLIST' => 'This client is already on the waitlist for this class.',
@@ -94,6 +97,8 @@ return [
             'WAITLIST_NO_PENDING_OFFER' => 'This client has no pending spot offer.',
             'WAITLIST_OFFER_EXPIRED' => 'This client\'s spot offer has expired.',
             'WAITLIST_NO_FREE_SPOT' => 'This class has no free spot to assign. Free a spot or raise the capacity first.',
+            'WAITLIST_FULL' => 'This class\'s waitlist is full (it holds as many clients as the class has spots).',
+            'WAITLIST_TIME_CONFLICT' => 'This client is already on the waitlist for :class (:time), which overlaps this class. Replace that entry?',
         ],
         'offer_pending' => 'Spot offered',
         'assign_confirm' => 'Book the free spot for this client? One credit is used from their active package.',

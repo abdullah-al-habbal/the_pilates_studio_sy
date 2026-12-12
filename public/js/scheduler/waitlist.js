@@ -23,6 +23,7 @@
         openVacancies: 0,
         freeSpots: 0,
         hasUrgent: false,
+        replace: null,
         users: [],
         confirmId: null,
     });
@@ -116,12 +117,17 @@
             }
 
             const submit = ui.$('waitlist-add-submit');
-            if (submit) submit.disabled = w.saving;
+            if (submit) {
+                submit.disabled = w.saving;
+                const label = w.replace ? t('replace') : t('add_client');
+                if (submit.textContent.trim() !== label) submit.textContent = label;
+            }
         },
 
         load: async (sessionId) => {
             state.waitlist.loading = true;
             state.waitlist.error = '';
+            state.waitlist.replace = null;
             S.waitlist.render();
 
             try {
@@ -161,12 +167,24 @@
             state.waitlist.error = '';
             S.waitlist.render();
 
+            // After a time-conflict refusal the same submit, once more for the same client, replaces
+            // the overlapping entry (the server does both in one transaction).
+            const pending = state.waitlist.replace;
+            const replaceEntryId = pending && pending.userId === user.id ? pending.entryId : null;
+
             try {
-                await api.addToWaitlist(state.modal.sessionId, user.id);
+                await api.addToWaitlist(state.modal.sessionId, user.id, replaceEntryId);
+                state.waitlist.replace = null;
                 ui.val('waitlist-add-input', '');
                 await S.waitlist.afterChange();
             } catch (err) {
-                await S.waitlist.refreshAfterRefusal(err);
+                if (err.code === 'WAITLIST_TIME_CONFLICT' && err.conflict) {
+                    state.waitlist.replace = { userId: user.id, entryId: err.conflict.entry_id };
+                    state.waitlist.error = err.message;
+                } else {
+                    state.waitlist.replace = null;
+                    await S.waitlist.refreshAfterRefusal(err);
+                }
             } finally {
                 state.waitlist.saving = false;
                 S.waitlist.render();
