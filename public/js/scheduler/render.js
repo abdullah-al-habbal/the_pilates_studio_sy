@@ -159,6 +159,14 @@
                     ui.text('modal-time',        `${s.start_time} – ${s.end_time}`);
                     ui.text('modal-instructor',  s.instructor);
 
+                    // Seat count display
+                    if (s.capacity > 0) {
+                        ui.show('modal-seats');
+                        ui.text('modal-seats-count', `${s.reserved} / ${s.capacity}${s.is_full ? ' full' : s.available_spots > 0 ? `, ${s.available_spots} available` : ''}`);
+                    } else {
+                        ui.hide('modal-seats');
+                    }
+
                     const btn = ui.$('btn-adjust-capacity');
                     if (btn) btn.classList.remove('hidden');
                 }

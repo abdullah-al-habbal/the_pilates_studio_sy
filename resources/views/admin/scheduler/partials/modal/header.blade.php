@@ -11,6 +11,11 @@
             <span id="modal-time" class="text-xs font-bold text-gray-500 dark:text-gray-400 tabular-nums"></span>
             <span class="text-gray-300 dark:text-gray-600 text-xs">•</span>
             <span id="modal-instructor" class="text-xs font-medium text-gray-500 dark:text-gray-400"></span>
+
+        <!-- Seat count display -->
+        <div id="modal-seats" class="hidden mt-2 text-[10px] font-black uppercase tracking-widest text-gray-500 dark:text-gray-400">
+            <span id="modal-seats-count"></span>
+        </div>
         </div>
     </div>
     <div id="modal-header-skeleton" class="hidden space-y-2 flex-1 mr-8">

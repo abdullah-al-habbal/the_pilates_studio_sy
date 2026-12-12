@@ -293,6 +293,10 @@
         afterChange: async () => {
             await S.waitlist.load(state.modal.sessionId);
             await S.events?.loadSessions?.();
+            // Refresh modal seat count to reflect any capacity changes from waitlist actions.
+            if (state.modal.sessionId) {
+                await S.modal.fetchDetails(state.modal.sessionId);
+            }
         },
 
         bind: () => {

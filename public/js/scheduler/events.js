@@ -444,6 +444,8 @@
                     render.attendeesTab();
                     restore();
 
+                    // Refresh modal session data so seat count stays current.
+                    await S.modal.fetchDetails(state.modal.sessionId);
                     S.events.loadSessions({ silent: true });
                 } else {
                     S.toaster.error(json.message || window.__('scheduler_ui.events.attendance_failed'));
