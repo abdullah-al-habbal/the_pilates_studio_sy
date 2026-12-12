@@ -4,12 +4,22 @@
 
     const { state, api, render, modal, ui, walkin } = S;
 
+    let applyingUrl = false;
+
+    const syncUrl = (mode = 'push') => {
+        if (applyingUrl) return;
+        S.urlState?.sync?.({ mode });
+    };
+
     S.events = {
+        syncUrl,
+
         bind: () => {
             ui.$('btn-today')?.addEventListener('click', () => {
-                state.selectedDate      = new Date().toISOString().slice(0, 10);
+                state.selectedDate      = S.urlState?.today?.() ?? new Date().toISOString().slice(0, 10);
                 state.meta.current_page = 1;
                 ui.val('input-date', state.selectedDate);
+                syncUrl('push');
                 S.events.loadSessions();
             });
 
@@ -18,18 +28,21 @@
             ui.$('input-date')?.addEventListener('change', (e) => {
                 state.selectedDate      = e.target.value;
                 state.meta.current_page = 1;
+                syncUrl('push');
                 S.events.loadSessions();
             });
 
             ui.$('input-instructor')?.addEventListener('change', (e) => {
                 state.selectedInstructorId = e.target.value || null;
                 state.meta.current_page    = 1;
+                syncUrl('push');
                 S.events.loadSessions();
             });
 
             ui.$('input-category')?.addEventListener('change', (e) => {
                 state.selectedCategoryId = e.target.value || null;
                 state.meta.current_page  = 1;
+                syncUrl('push');
                 S.events.loadSessions();
             });
 
@@ -37,6 +50,8 @@
                 () => S.events.changePage(state.meta.current_page - 1));
             ui.$('btn-next')?.addEventListener('click',
                 () => S.events.changePage(state.meta.current_page + 1));
+
+            window.addEventListener('popstate', () => S.events.restoreFromUrl());
 
             ui.$('btn-retry')?.addEventListener('click', () => S.events.loadSessions());
 
@@ -134,6 +149,12 @@
                         .toLocaleDateString(undefined, {
                             weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
                         });
+
+                    if (!silent && state.meta.last_page > 0 && state.meta.current_page > state.meta.last_page) {
+                        state.meta.current_page = state.meta.last_page;
+                        S.urlState?.sync?.({ mode: 'replace' });
+                        return S.events.loadSessions(opts);
+                    }
                 } else {
                     state.error = {
                         title:   window.__('scheduler_ui.events.load_failed'),
@@ -156,7 +177,39 @@
         changePage: (page) => {
             if (page < 1 || page > state.meta.last_page) return;
             state.meta.current_page = page;
+            syncUrl('push');
             S.events.loadSessions();
+        },
+
+        restoreFromUrl: async () => {
+            const restored = S.urlState?.read?.();
+            if (!restored) return;
+
+            applyingUrl = true;
+            try {
+                const listChanged = restored.date !== state.selectedDate
+                    || restored.page !== state.meta.current_page
+                    || restored.instructorId !== state.selectedInstructorId
+                    || restored.categoryId !== state.selectedCategoryId;
+
+                state.selectedDate = restored.date;
+                state.meta.current_page = restored.page;
+                state.selectedInstructorId = restored.instructorId;
+                state.selectedCategoryId = restored.categoryId;
+
+                ui.val('input-date', state.selectedDate);
+                if (S.datePicker?.setDate) {
+                    S.datePicker.setDate(state.selectedDate, false);
+                }
+                S.render.instructorDropdown();
+                S.render.categoryDropdown();
+
+                if (listChanged || state.sessions.length === 0) {
+                    await S.events.loadSessions();
+                }
+            } finally {
+                applyingUrl = false;
+            }
         },
 
         initFlatpickr: () => {
@@ -212,6 +265,8 @@
                     }
                 },
             });
+
+            S.datePicker = fp;
         },
 
         loadInstructors: async () => {
@@ -219,6 +274,13 @@
                 const json = await api.getInstructors();
                 if (json.success) {
                     state.instructors = json.data;
+                    const exists = !state.selectedInstructorId
+                        || state.instructors.some((i) => String(i.id) === String(state.selectedInstructorId));
+                    if (!exists) {
+                        state.selectedInstructorId = null;
+                        S.urlState?.sync?.({ mode: 'replace' });
+                        S.events.loadSessions();
+                    }
                     render.instructorDropdown();
                 }
             } catch (err) {
@@ -231,6 +293,13 @@
                 const json = await api.getCategories();
                 if (json.success) {
                     state.categories = json.data;
+                    const exists = !state.selectedCategoryId
+                        || state.categories.some((c) => String(c.id) === String(state.selectedCategoryId));
+                    if (!exists) {
+                        state.selectedCategoryId = null;
+                        S.urlState?.sync?.({ mode: 'replace' });
+                        S.events.loadSessions();
+                    }
                     render.categoryDropdown();
                 }
             } catch (err) {
