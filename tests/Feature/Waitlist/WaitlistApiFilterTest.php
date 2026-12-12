@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Waitlist;
 
+use App\Enums\BookingSessionStatusEnum;
 use App\Enums\UserStatusEnum;
 use App\Enums\Waitlist\WaitlistEntryStatusEnum;
 use App\Http\Middleware\EnsureActivePackageMiddleware;
@@ -130,24 +131,66 @@ final class WaitlistApiFilterTest extends TestCase
 
         $open = $this->fullSession();
         $this->assertNull($blocker($open->id));
-        $this->getJson("/api/v1/public/class-sessions/{$open->id}")->assertJsonPath('data.waitlist.can_join', true);
+        $this->getJson("/api/v1/public/class-sessions/{$open->id}")
+            ->assertJsonPath('data.waitlist.can_join', true)
+            ->assertJsonPath('data.waitlist.join_eligible', true)
+            ->assertJsonPath('data.waitlist.join_blocker', null)
+            ->assertJsonPath('data.waitlist.join_blocker_message', null);
 
         $this->assertSame('free_spots', $blocker($this->classSessionAt(2)->id));
 
         $mine = $this->fullSession();
         $this->waiting($mine, $this->me);
-        $this->assertSame('already_waiting', $blocker($mine->id));
+        $this->getJson("/api/v1/public/class-sessions/{$mine->id}")
+            ->assertJsonPath('data.waitlist.join_eligible', false)
+            ->assertJsonPath('data.waitlist.join_blocker', 'already_waiting')
+            ->assertJsonPath('data.waitlist.join_blocker_message', __('waitlist.errors.ALREADY_ON_WAITLIST'));
 
         $reserved = $this->fullSession(2);
         $this->reserve($reserved, $this->me);
-        $this->assertSame('already_reserved', $blocker($reserved->id));
+        $this->getJson("/api/v1/public/class-sessions/{$reserved->id}")
+            ->assertJsonPath('data.waitlist.join_eligible', false)
+            ->assertJsonPath('data.waitlist.join_blocker', 'already_reserved')
+            ->assertJsonPath('data.waitlist.join_blocker_message', __('waitlist.errors.ALREADY_RESERVED'));
 
         $this->me->update(['status' => UserStatusEnum::FROZEN->value]);
-        $this->assertSame('frozen', app(WaitlistService::class)->sessionCards([$open->refresh()], $this->me->id)[$open->id]['join_blocker']);
+        $frozenCard = app(WaitlistService::class)->sessionCards([$open->refresh()], $this->me->id)[$open->id];
+        $this->assertFalse($frozenCard['join_eligible']);
+        $this->assertSame('frozen', $frozenCard['join_blocker']);
+        $this->assertSame(__('waitlist.errors.FROZEN_USER'), $frozenCard['join_blocker_message']);
+
+        $this->me->update(['status' => UserStatusEnum::DEACTIVATED->value]);
+        $deactivatedCard = app(WaitlistService::class)->sessionCards([$open->refresh()], $this->me->id)[$open->id];
+        $this->assertFalse($deactivatedCard['join_eligible']);
+        $this->assertSame('deactivated', $deactivatedCard['join_blocker']);
+        $this->assertSame(__('waitlist.errors.DEACTIVATED_USER'), $deactivatedCard['join_blocker_message']);
 
         $broke = $this->client(0);
         Sanctum::actingAs($broke);
-        $this->assertSame('no_credits', $blocker($open->id));
+        $this->getJson("/api/v1/public/class-sessions/{$open->id}")
+            ->assertJsonPath('data.waitlist.can_join', false)
+            ->assertJsonPath('data.waitlist.join_eligible', false)
+            ->assertJsonPath('data.waitlist.join_blocker', 'no_credits')
+            ->assertJsonPath('data.waitlist.join_blocker_message', __('waitlist.errors.NO_ACTIVE_BOOKING'));
+
+        $this->withHeader('x-locale', 'ar')
+            ->getJson("/api/v1/public/class-sessions/{$open->id}")
+            ->assertJsonPath('data.waitlist.join_blocker_message', __('waitlist.errors.NO_ACTIVE_BOOKING', [], 'ar'));
+
+        $expired = $this->client(bookingAttributes: ['expires_at' => now()->subDay()]);
+        Sanctum::actingAs($expired);
+        $this->getJson("/api/v1/public/class-sessions/{$open->id}")
+            ->assertJsonPath('data.waitlist.join_eligible', false)
+            ->assertJsonPath('data.waitlist.join_blocker', 'no_credits');
+
+        $cancelledReservationSession = $this->fullSession(2);
+        $cancelledReservationClient = $this->client();
+        $cancelledReservation = $this->reserve($cancelledReservationSession, $cancelledReservationClient);
+        $cancelledReservation->update(['status' => BookingSessionStatusEnum::CANCELLED->value]);
+        Sanctum::actingAs($cancelledReservationClient);
+        $this->getJson("/api/v1/public/class-sessions/{$cancelledReservationSession->id}")
+            ->assertJsonPath('data.waitlist.join_eligible', true)
+            ->assertJsonPath('data.waitlist.join_blocker', null);
     }
 
     #[Test]
@@ -161,6 +204,8 @@ final class WaitlistApiFilterTest extends TestCase
         $this->getJson("/api/v1/public/class-sessions/{$open->id}")
             ->assertOk()
             ->assertJsonPath('data.waitlist.can_join', false)
-            ->assertJsonPath('data.waitlist.join_blocker', 'limit_reached');
+            ->assertJsonPath('data.waitlist.join_eligible', false)
+            ->assertJsonPath('data.waitlist.join_blocker', 'limit_reached')
+            ->assertJsonPath('data.waitlist.join_blocker_message', __('waitlist.errors.WAITLIST_LIMIT_REACHED'));
     }
 }

@@ -179,7 +179,12 @@ final class WaitlistTimeConflictTest extends TestCase
         $card = app(WaitlistService::class)->sessionCards([$second->refresh()], $client->id)[$second->id];
 
         $this->assertFalse($card['can_join']);
+        $this->assertFalse($card['join_eligible']);
         $this->assertSame('time_conflict', $card['join_blocker']);
+        $this->assertSame(__('waitlist.errors.WAITLIST_TIME_CONFLICT', [
+            'class' => (string) $first->class->title,
+            'time' => $this->at(16)->format('Y-m-d') . ' 16:00-17:00',
+        ]), $card['join_blocker_message']);
         $this->assertSame($entry->id, $card['conflict']['entry_id']);
     }
 

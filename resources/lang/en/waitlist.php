@@ -50,6 +50,7 @@ return [
         'WAITLIST_NO_FREE_SPOT' => 'This class has no free spot to assign.',
         'WAITLIST_FULL' => 'This class\'s waitlist is full. You cannot join it right now.',
         'WAITLIST_TIME_CONFLICT' => 'You are already on the waitlist for :class (:time), which overlaps this class. Switch to this class instead?',
+        'LOGIN_REQUIRED' => 'Sign in to join this waitlist.',
     ],
 
     'notifications' => [
@@ -86,6 +87,7 @@ return [
         'no_available_clients' => 'No eligible clients are available to add.',
         'all_clients_queued' => 'All available clients are already on this waitlist.',
         'replace' => 'Replace and add',
+        'eligibility_hint' => 'Only non-deleted, active, unfrozen customer accounts with an unexpired package and credits appear when required. Clients at the active waitlist limit, already reserved or queued in this session are hidden; overlapping waitlists remain available for replacement.',
         // Refusals shown to staff in the scheduler, keyed by ErrorCodeEnum.
         'errors' => [
             'ALREADY_ON_WAITLIST' => 'This client is already on the waitlist for this class.',

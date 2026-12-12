@@ -9,6 +9,7 @@
                data-[state=free_spots]:bg-amber-50 data-[state=free_spots]:border-amber-500 data-[state=free_spots]:text-amber-800
                dark:data-[state=free_spots]:bg-amber-900/20 dark:data-[state=free_spots]:text-amber-200
                bg-gray-50 border-gray-300 text-gray-600 dark:bg-gray-800/40 dark:text-gray-300"></p>
+    <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('waitlist.admin.eligibility_hint') }}</p>
 
     <div id="waitlist-urgent" role="status"
         class="hidden flex items-center gap-3 p-4 rounded-2xl bg-red-50 dark:bg-red-900/20 border-s-4 border-red-600 text-red-700 dark:text-red-300">

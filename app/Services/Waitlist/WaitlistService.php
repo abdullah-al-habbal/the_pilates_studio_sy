@@ -341,6 +341,8 @@ final readonly class WaitlistService
                 'bookable_spots' => max(0, $free - $heldHere),
                 'can_join' => $blocker === null,
                 'join_blocker' => $blocker,
+                'join_eligible' => $blocker === null,
+                'join_blocker_message' => $this->joinBlockerMessage($blocker, $state, $free, $waiting, $clash),
                 'my_entry' => $entry === null ? null : [
                     'id' => $entry->id,
                     'status' => $entry->status->value,
@@ -356,6 +358,44 @@ final readonly class WaitlistService
         }
 
         return $cards;
+    }
+
+    private function joinBlockerMessage(
+        ?string $blocker,
+        WaitlistSessionStateEnum $state,
+        int $freeSpots,
+        int $waiting,
+        ?WaitlistEntry $conflict,
+    ): ?string {
+        if ($blocker === null) {
+            return null;
+        }
+
+        if ($blocker === $state->value) {
+            return $state->message($freeSpots, $waiting);
+        }
+
+        if ($blocker === 'time_conflict' && $conflict !== null) {
+            $payload = $this->conflictPayload($conflict);
+
+            return __('waitlist.errors.WAITLIST_TIME_CONFLICT', [
+                'class' => $payload['class_title'],
+                'time' => $payload['time_label'],
+            ]);
+        }
+
+        return match ($blocker) {
+            'already_waiting' => __('waitlist.errors.ALREADY_ON_WAITLIST'),
+            'already_reserved' => __('waitlist.errors.ALREADY_RESERVED'),
+            'login_required' => __('waitlist.errors.LOGIN_REQUIRED'),
+            'waitlist_full' => __('waitlist.errors.WAITLIST_FULL'),
+            'no_credits' => __('waitlist.errors.NO_ACTIVE_BOOKING'),
+            'frozen' => __('waitlist.errors.FROZEN_USER'),
+            'deactivated' => __('waitlist.errors.DEACTIVATED_USER'),
+            'not_customer' => __('waitlist.errors.OPERATION_NOT_ALLOWED'),
+            'limit_reached' => __('waitlist.errors.WAITLIST_LIMIT_REACHED'),
+            default => __('waitlist.states.not_found'),
+        };
     }
 
     // ─── Seat events (called inside the caller's transaction, session row locked) ──
