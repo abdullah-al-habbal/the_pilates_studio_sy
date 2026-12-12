@@ -277,6 +277,15 @@ export async function showClientDetails(userId) {
                        🛍 ${window.__('operations_ui.store.quick_order')}
                    </button>`;
 
+        // Only a client who is waiting or holds an offer gets the shortcut to manage waitlists.
+        const waitlistButton = Number(user.live_waitlist_count) > 0
+            ? `<button data-client-name="${escapeHtml(user.fullname)}"
+                       onclick="window.showClientWaitlists(${Number(user.id)}, this.dataset.clientName)"
+                       class="bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300 px-5 py-2.5 rounded-xl font-bold text-sm hover:scale-105 transition-all">
+                       ⏳ ${window.__('operations_ui.clients.waitlist_button')} (${Number(user.live_waitlist_count)})
+                   </button>`
+            : "";
+
         const remainingDaysRaw = currentPackage?.remaining_days;
         const daysLeftText = humanizeRemainingDays(remainingDaysRaw);
         const daysBadge =
@@ -306,7 +315,7 @@ export async function showClientDetails(userId) {
                             <p class="text-slate-500">${escapeHtml(user.phone_number)} &bull; ${window.__('operations_ui.clients.member_since')} ${user.member_since ?? "—"}</p>
                         </div>
                     </div>
-                    <div class="flex flex-wrap items-start gap-2">${orderButton}${actionButton}</div>
+                    <div class="flex flex-wrap items-start gap-2">${orderButton}${waitlistButton}${actionButton}</div>
                     ${pendingNotice}
                 </div>
 

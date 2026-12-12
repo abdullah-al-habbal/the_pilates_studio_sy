@@ -63,6 +63,22 @@ return [
     ],
 
     'admin' => [
+        'statuses' => [
+            'waiting' => 'Waiting',
+            'offered' => 'Spot offered',
+            'booked' => 'Booked (accepted offer)',
+            'booked_by_admin' => 'Booked by staff',
+            'booked_directly' => 'Booked directly',
+            'left' => 'Left by the client',
+            'removed' => 'Removed by staff',
+            'declined' => 'Offer declined',
+            'offer_expired' => 'Offer expired',
+            'skipped_ineligible' => 'Skipped: no active credits',
+            'closed_no_vacancy' => 'Closed: no spot opened',
+            'closed_seat_to_other' => 'Closed: spot went to another client',
+            'closed_session_cancelled' => 'Class cancelled',
+            'closed_account' => 'Account closed',
+        ],
         'urgent_title' => 'Urgent: a spot opened close to class time',
         'urgent_body' => ':class on :date at :time has a free spot and :waiting client(s) waiting. There is not enough time for automatic offers: contact them and book the spot.',
         'open_scheduler' => 'Open scheduler',

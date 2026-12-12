@@ -62,6 +62,22 @@ return [
     ],
 
     'admin' => [
+        'statuses' => [
+            'waiting' => 'في الانتظار',
+            'offered' => 'عُرض عليه مقعد',
+            'booked' => 'حجز المقعد المعروض',
+            'booked_by_admin' => 'حجز الموظف له مقعداً',
+            'booked_directly' => 'حجز الحصة مباشرة',
+            'left' => 'غادر القائمة بنفسه',
+            'removed' => 'أزاله الموظف من القائمة',
+            'declined' => 'رفض المقعد المعروض',
+            'offer_expired' => 'انتهت مهلة العرض',
+            'skipped_ineligible' => 'تُخطّي لعدم وجود رصيد فعّال',
+            'closed_no_vacancy' => 'أُغلقت: لم يتوفر مقعد',
+            'closed_seat_to_other' => 'أُغلقت: ذهب المقعد لعميل آخر',
+            'closed_session_cancelled' => 'أُلغيت الحصة',
+            'closed_account' => 'أُغلق الحساب',
+        ],
         'urgent_title' => 'عاجل: توفر مقعد قبل موعد الجلسة بوقت قصير',
         'urgent_body' => 'في جلسة :class يوم :date الساعة :time مقعد شاغر وينتظره :waiting من العملاء. لا يكفي الوقت للعروض التلقائية، فتواصل معهم واحجز المقعد.',
         'open_scheduler' => 'فتح الجدول',

@@ -41,6 +41,8 @@ class ClientDetailsResource extends JsonResource
                 'price_base_amount' => $pending->price_base_amount,
                 'requested_at' => $pending->purchased_at?->format('M d, Y H:i'),
             ],
+            // Drives the Client Workspace "Waitlists" button: shown only when the client is waiting or has an offer.
+            'live_waitlist_count' => $this->waitlistEntries()->live()->count(),
             'activity_snapshot' => [
                 'total_sessions_attended' => $this->bookingSessions()
                     ->where('booking_sessions.attendance_status', 'attended')

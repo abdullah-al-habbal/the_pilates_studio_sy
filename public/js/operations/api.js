@@ -71,6 +71,14 @@ const OperationsAPI = {
         return this.request(`/admin/operations/clients/${userId}/details`);
     },
 
+    getClientWaitlists(userId) {
+        return this.request(`/admin/operations/clients/${userId}/waitlists`);
+    },
+
+    removeFromWaitlist(sessionId, entryId) {
+        return this.request(`/admin/scheduler/sessions/${sessionId}/waitlist/${entryId}`, 'DELETE');
+    },
+
     getPackages() {
         return this.request("/admin/operations/packages");
     },
