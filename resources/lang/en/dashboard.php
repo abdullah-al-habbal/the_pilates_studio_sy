@@ -246,6 +246,7 @@ return [
             'fullname_required' => 'Full name is required.',
             'phone_required' => 'Phone number is required.',
             'no_spots' => 'No more spots available in this session.',
+            'no_spots_detail' => 'The selected members fill every remaining spot. Deselect a member or increase the session capacity to add more.',
             'session_not_scheduled' => 'This session is cancelled or no longer scheduled. Walk-ins cannot be added.',
             'class_inactive' => 'This class is deactivated or deleted. Walk-ins cannot be added.',
             'no_capacity' => 'This session has no capacity. Walk-ins cannot be added.',
