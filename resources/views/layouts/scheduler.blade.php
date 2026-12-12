@@ -42,6 +42,7 @@
     </script>
 
     <script src="{{ \App\Support\Assets\VersionedAsset::url('js/scheduler/state.js') }}"></script>
+    <script src="{{ \App\Support\Assets\VersionedAsset::url('js/scheduler/url-state.js') }}"></script>
     <script src="{{ \App\Support\Assets\VersionedAsset::url('js/scheduler/ui.js') }}"></script>
     <script src="{{ \App\Support\Assets\VersionedAsset::url('js/scheduler/toaster.js') }}"></script>
     <script src="{{ \App\Support\Assets\VersionedAsset::url('js/scheduler/api.js') }}"></script>
