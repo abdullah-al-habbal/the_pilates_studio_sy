@@ -48,7 +48,7 @@
             {{-- New capacity input --}}
             <div>
                 <label for="capacity-input" class="block text-xs font-black uppercase tracking-widest text-gray-500 dark:text-gray-400 mb-2">{{ __('dashboard.scheduler_ui.capacity_modal.new_capacity_label') }}</label>
-                <input id="capacity-input" type="number" min="1" step="1"
+                <input id="capacity-input" type="number" min="1" max="500" step="1" inputmode="numeric"
                     class="w-full rounded-xl border-2 border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800
                            px-4 py-3 text-lg font-black text-gray-900 dark:text-white text-center
                            focus:border-primary-500 focus:ring-0 focus:outline-none transition-colors

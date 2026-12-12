@@ -43,7 +43,7 @@ class PlaceOrderRequest extends FormRequest
                 Rule::exists('currencies', 'id')->where('is_active', true),
             ],
             'payments' => ['nullable', 'array', 'max:50'],
-            'payments.*.currency_id' => ['required_with:payments', 'integer'],
+            'payments.*.currency_id' => ['required_with:payments', 'integer', 'exists:currencies,id'],
             'payments.*.amount' => ['required_with:payments', 'integer', 'min:1'],
             'rates_token' => ['nullable', 'string', 'size:64'],
         ];

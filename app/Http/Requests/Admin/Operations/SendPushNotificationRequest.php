@@ -20,8 +20,8 @@ final class SendPushNotificationRequest extends FormRequest
             'title' => ['required', 'string', 'max:255'],
             'body' => ['required', 'string', 'max:1000'],
             'target' => ['required', 'in:all,specific'],
-            'user_ids' => ['required_if:target,specific', 'array', 'min:1'],
-            'user_ids.*' => ['integer', 'exists:users,id'],
+            'user_ids' => ['required_if:target,specific', 'array', 'min:1', 'max:1000'],
+            'user_ids.*' => ['integer', 'distinct', 'exists:users,id'],
         ];
     }
 

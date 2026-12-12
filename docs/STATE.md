@@ -31,6 +31,10 @@ sessions in ascending id) and `WaitlistQaSeeder` were missing and are now built 
 limit race is closed by the client row lock. Docs: [features/waitlist.md](features/waitlist.md), [api/mobile-waitlist.md](api/mobile-waitlist.md).
 No migration. `composer run test`: 644 passed (2519 assertions); pint passes; `node --check public/js/scheduler/*.js` OK.
 
+Audit 05 (2026-12-12, operations + scheduler requests): numeric route-id patterns (malformed id is 404, not 500), capacity
+bounds 1..500 on request, Blade input and JS with the save button disabled until valid, push recipients unique and capped,
+expense/order payment currencies must exist. `composer run test`: 675 passed (2613 assertions).
+
 ## Results (this snapshot)
 ```csv
 Check,Result

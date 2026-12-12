@@ -33,7 +33,7 @@ final class CreateClientRequest extends FormRequest
                 Rule::unique('users', 'email')->whereNull('deleted_at'),
             ],
             'date_of_birth' => ['nullable', 'date', 'before:today'],
-            'password' => ['nullable', 'string', 'min:6'],
+            'password' => ['nullable', 'string', 'min:6', 'max:255'],
         ];
     }
 

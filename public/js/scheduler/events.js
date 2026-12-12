@@ -84,9 +84,11 @@
             ui.$('capacity-input')?.addEventListener('input', (e) => {
                 state.capacity.newCapacity = e.target.value;
                 state.capacity.error = '';
+                S.render.capacityButtonState?.();
             });
             ui.$('capacity-reason')?.addEventListener('input', (e) => {
                 state.capacity.reason = e.target.value;
+                S.render.capacityButtonState?.();
             });
 
             ui.$('tab-btn-attendees')?.addEventListener('click', () => modal.switchTab('attendees'));

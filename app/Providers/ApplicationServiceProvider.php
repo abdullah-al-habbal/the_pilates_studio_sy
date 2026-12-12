@@ -45,6 +45,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -114,6 +115,11 @@ class ApplicationServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Admin URLs carry numeric ids into int-typed action parameters: a malformed id is a 404, not a 500.
+        foreach (['sessionId', 'bookingId', 'bookingSessionId', 'classId', 'imageId', 'userId', 'orderId', 'packageId', 'entryId'] as $idParameter) {
+            Route::pattern($idParameter, '[0-9]+');
+        }
+
         LanguageSwitch::configureUsing(function (LanguageSwitch $switch) {
             $switch
                 ->locales(['ar', 'en'])

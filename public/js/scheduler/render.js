@@ -421,6 +421,16 @@
             }
         },
 
+        capacityButtonState: () => {
+            const c = state.capacity;
+            const saveBtn = ui.$('btn-save-capacity');
+            if (!saveBtn) return;
+            const newCap = Number.parseInt(c.newCapacity, 10);
+            const valid = Number.isInteger(newCap) && newCap >= Math.max(1, c.minAllowed) && newCap <= 500 && String(c.reason || '').trim() !== '';
+            saveBtn.disabled = c.saving || !valid;
+            saveBtn.setAttribute('aria-disabled', String(c.saving || !valid));
+        },
+
         capacityModal: () => {
             const c = state.capacity;
             if (!c.show) {
@@ -450,8 +460,7 @@
                 ui.hide('capacity-modal-error');
             }
 
-            const saveBtn = ui.$('btn-save-capacity');
-            if (saveBtn) saveBtn.disabled = c.saving;
+            S.render.capacityButtonState();
             const cancelBtn = ui.$('btn-cancel-capacity');
             if (cancelBtn) cancelBtn.disabled = c.saving;
             const closeBtn = ui.$('btn-close-capacity-modal');

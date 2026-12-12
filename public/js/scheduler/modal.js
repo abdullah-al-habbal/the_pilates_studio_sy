@@ -179,6 +179,11 @@
                 render.capacityModal();
                 return;
             }
+            if (val > 500) {
+                c.error = window.__('scheduler_ui.modal_errors.capacity_max').replace(':max', 500);
+                render.capacityModal();
+                return;
+            }
             if (val < c.minAllowed) {
                 c.error = window.__('scheduler_ui.modal_errors.capacity_reserved').replace(':min', c.minAllowed);
                 render.capacityModal();
