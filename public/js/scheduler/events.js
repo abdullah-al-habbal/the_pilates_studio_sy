@@ -7,6 +7,8 @@
     let applyingUrl = false;
     let pendingRestore = false;
     let sessionsRequestId = 0;
+    let instructorsRequestId = 0;
+    let categoriesRequestId = 0;
 
     const syncUrl = (mode = 'push') => {
         if (applyingUrl) return;
@@ -25,7 +27,12 @@
                 S.events.loadSessions();
             });
 
-            ui.$('btn-refresh')?.addEventListener('click', () => S.events.loadSessions());
+            ui.$('btn-refresh')?.addEventListener('click', () => {
+                S.events.loadInstructors();
+                S.events.loadCategories();
+                S.events.refreshCalendarDates?.();
+                S.events.loadSessions();
+            });
 
             ui.$('input-date')?.addEventListener('change', (e) => {
                 state.selectedDate      = e.target.value;
@@ -267,18 +274,40 @@
             if (!input || typeof flatpickr === 'undefined') return;
 
             let enabledDates = [];
+            let datesRequestId = 0;
 
             const fetchDates = async (year, month) => {
+                const requestId = ++datesRequestId;
+                state.calendar.loading = true;
+                state.calendar.error = '';
+                render.calendarStatus();
                 try {
                     const res = await api.getDaysInMonth(year, month);
+                    if (requestId !== datesRequestId) return;
                     if (res.success) {
-                        enabledDates = res.data;
+                        enabledDates = Array.isArray(res.data) ? res.data : [];
                         fp.set('enable', enabledDates);
                         fp.redraw();
+                    } else {
+                        throw new Error(res.message || window.__('scheduler_ui.calendar.load_failed'));
                     }
                 } catch (e) {
-                    console.error('[Scheduler:events] Failed to fetch session dates', e);
+                    if (requestId !== datesRequestId) return;
+                    enabledDates = [];
+                    state.calendar.error = window.__('scheduler_ui.calendar.load_failed');
+                    // Keep the date picker usable when the dots endpoint is unavailable.
+                    fp.set('enable', []);
+                    fp.redraw();
+                } finally {
+                    if (requestId === datesRequestId) {
+                        state.calendar.loading = false;
+                        render.calendarStatus();
+                    }
                 }
+            };
+
+            S.events.refreshCalendarDates = () => {
+                fetchDates(fp.currentYear, fp.currentMonth + 1);
             };
 
             const fp = flatpickr(input, {
@@ -320,8 +349,12 @@
         },
 
         loadInstructors: async () => {
+            const requestId = ++instructorsRequestId;
+            state.instructorError = '';
+            render.filterStatus();
             try {
                 const json = await api.getInstructors();
+                if (requestId !== instructorsRequestId) return;
                 if (json.success) {
                     state.instructors = json.data;
                     const exists = !state.selectedInstructorId
@@ -332,15 +365,25 @@
                         S.events.loadSessions();
                     }
                     render.instructorDropdown();
+                } else {
+                    state.instructorError = window.__('scheduler_ui.filters.instructors_load_failed');
+                    render.filterStatus();
                 }
             } catch (err) {
-                console.error('[Scheduler:events] loadInstructors error:', err);
+                if (requestId === instructorsRequestId) {
+                    state.instructorError = window.__('scheduler_ui.filters.instructors_load_failed');
+                    render.filterStatus();
+                }
             }
         },
 
         loadCategories: async () => {
+            const requestId = ++categoriesRequestId;
+            state.categoryError = '';
+            render.filterStatus();
             try {
                 const json = await api.getCategories();
+                if (requestId !== categoriesRequestId) return;
                 if (json.success) {
                     state.categories = json.data;
                     const exists = !state.selectedCategoryId
@@ -351,9 +394,15 @@
                         S.events.loadSessions();
                     }
                     render.categoryDropdown();
+                } else {
+                    state.categoryError = window.__('scheduler_ui.filters.categories_load_failed');
+                    render.filterStatus();
                 }
             } catch (err) {
-                console.error('[Scheduler:events] loadCategories error:', err);
+                if (requestId === categoriesRequestId) {
+                    state.categoryError = window.__('scheduler_ui.filters.categories_load_failed');
+                    render.filterStatus();
+                }
             }
         },
 

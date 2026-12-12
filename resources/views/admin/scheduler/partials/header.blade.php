@@ -37,18 +37,22 @@
         <input type="date" id="input-date" class="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800
                    text-sm text-gray-900 dark:text-gray-100 px-3 py-1.5 shadow-sm
                    focus:border-primary-500 focus:ring-primary-500" />
+        <span id="calendar-status" role="status" aria-live="polite"
+            class="hidden text-[10px] font-bold text-amber-600 dark:text-amber-400"></span>
 
         <select id="input-instructor" class="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800
                    text-sm text-gray-900 dark:text-gray-100 px-3 py-1.5 shadow-sm
                    focus:border-primary-500 focus:ring-primary-500">
             <option value="">{{ __('dashboard.scheduler_ui.header.all_instructors') }}</option>
         </select>
+        <span id="instructor-status" role="alert" class="hidden text-[10px] font-bold text-danger-600 dark:text-danger-400"></span>
 
         <select id="input-category" class="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800
                    text-sm text-gray-900 dark:text-gray-100 px-3 py-1.5 shadow-sm
                    focus:border-primary-500 focus:ring-primary-500">
             <option value="">{{ __('dashboard.scheduler_ui.header.all_categories') }}</option>
         </select>
+        <span id="category-status" role="alert" class="hidden text-[10px] font-bold text-danger-600 dark:text-danger-400"></span>
     </div>
 
     <div class="ml-auto flex items-center gap-4 text-sm">

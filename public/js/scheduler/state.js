@@ -8,9 +8,15 @@ window.Scheduler = {
         loading:      false,
         error:        null,
         instructors:          [],
+        instructorError:      '',
         selectedInstructorId: null,
         categories:           [],
+        categoryError:        '',
         selectedCategoryId:   null,
+        calendar: {
+            loading: false,
+            error:   '',
+        },
         modal: {
             show:       false,
             loading:    false,

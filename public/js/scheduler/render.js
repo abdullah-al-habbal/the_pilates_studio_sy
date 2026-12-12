@@ -38,9 +38,40 @@
                 `).join('');
         },
 
+        filterStatus: () => {
+            const statuses = [
+                ['instructor-status', state.instructorError],
+                ['category-status', state.categoryError],
+            ];
+            statuses.forEach(([id, message]) => {
+                if (message) {
+                    ui.text(id, message);
+                    ui.show(id);
+                } else {
+                    ui.hide(id);
+                }
+            });
+        },
+
+        calendarStatus: () => {
+            const status = ui.$('calendar-status');
+            if (!status) return;
+            if (state.calendar.loading) {
+                ui.text('calendar-status', window.__('scheduler_ui.calendar.loading'));
+                ui.show('calendar-status');
+            } else if (state.calendar.error) {
+                ui.text('calendar-status', window.__('scheduler_ui.calendar.load_failed_refresh'));
+                ui.show('calendar-status');
+            } else {
+                ui.hide('calendar-status');
+            }
+        },
+
         header: () => {
             ui.text('resolved-date', state.resolvedDate);
             ui.text('sessions-count', state.sessions.length);
+            S.render.filterStatus();
+            S.render.calendarStatus();
             const busy = !!state.loading;
             const controls = ['btn-today', 'btn-refresh', 'input-date', 'input-instructor', 'input-category'];
             controls.forEach((id) => {

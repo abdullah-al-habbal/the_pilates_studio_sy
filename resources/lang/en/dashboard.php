@@ -215,6 +215,15 @@ return [
         'api' => [
             'network_error' => 'Network response was not ok',
         ],
+        'calendar' => [
+            'loading' => 'Loading dates…',
+            'load_failed' => 'Unable to load session dates.',
+            'load_failed_refresh' => 'Session dates unavailable; change month or refresh to retry.',
+        ],
+        'filters' => [
+            'instructors_load_failed' => 'Unable to load instructors; refresh to retry.',
+            'categories_load_failed' => 'Unable to load categories; refresh to retry.',
+        ],
         'modal_errors' => [
             'load_attendees_failed' => 'Unable to load session attendees.',
             'capacity_min' => 'Capacity must be at least 1.',
