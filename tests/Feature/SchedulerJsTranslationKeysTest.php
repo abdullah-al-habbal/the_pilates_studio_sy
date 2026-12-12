@@ -23,7 +23,7 @@ final class SchedulerJsTranslationKeysTest extends TestCase
             foreach (array_unique($m[1]) as $key) {
                 foreach (['en', 'ar'] as $locale) {
                     if (! is_string(trans("dashboard.{$key}", [], $locale)) || trans("dashboard.{$key}", [], $locale) === "dashboard.{$key}") {
-                        $missing[] = "{$locale}: {$key} (".basename($file).')';
+                        $missing[] = "{$locale}: {$key} (" . basename($file) . ')';
                     }
                 }
             }
