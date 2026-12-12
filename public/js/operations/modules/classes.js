@@ -491,7 +491,7 @@ function reviewPreview(preview) {
         : 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200';
     const chips = (preview.dates ?? []).map((date) => `<li class="rounded-lg bg-white/70 dark:bg-slate-900/60 px-2.5 py-1 text-xs font-medium tabular-nums" dir="ltr">${escapeHtml(date)}</li>`).join('');
     const replaces = preview.mode === 'regenerate' && Number(preview.existing_sessions) > 0
-        ? `<p class="mt-3 rounded-lg bg-amber-100/80 dark:bg-amber-900/30 text-amber-900 dark:text-amber-200 px-3 py-2 text-sm">${escapeHtml(t('review_replaces', 'Saving replaces all :count existing sessions, including any you added or edited one by one.').replace(':count', preview.existing_sessions))}</p>`
+        ? `<p class="mt-3 rounded-lg bg-amber-100/80 dark:bg-amber-900/30 text-amber-900 dark:text-amber-200 px-3 py-2 text-sm">${escapeHtml(t('review_replaces', 'Saving replaces all :count existing sessions.').replace(':count', preview.existing_sessions))}${Number(preview.customised_sessions) > 0 ? ' ' + escapeHtml(t('review_customised', ':count of them were added or edited one by one and will be lost.').replace(':count', preview.customised_sessions)) : ''}</p>`
         : '';
 
     return `<section class="rounded-2xl border p-5 ${tone}" aria-live="polite">

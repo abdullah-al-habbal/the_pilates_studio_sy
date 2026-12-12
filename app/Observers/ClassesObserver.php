@@ -46,6 +46,15 @@ final class ClassesObserver
             $this->generator->assertActivatable($class);
         }
 
+        if (
+            ! $isChangingSchedule
+            && $class->isDirty('instructor_id')
+            && ! $class->isDirty('status')
+            && $class->isActive()
+        ) {
+            $this->generator->assertInstructorChangeable($class);
+        }
+
         if ($isChangingSchedule) {
             $this->generator->assertRegenerable($class);
         }

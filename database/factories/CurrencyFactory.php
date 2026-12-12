@@ -11,7 +11,11 @@ class CurrencyFactory extends Factory
 {
     public function definition(): array
     {
-        $code = $this->faker->unique()->currencyCode();
+        // Never a real ISO code: tests create USD/SYP themselves and a random real code collided
+        // with them on the unique `code` column, failing roughly one full run in a few.
+        do {
+            $code = strtoupper($this->faker->lexify('???'));
+        } while (Currency::query()->where('code', $code)->exists() || in_array($code, ['USD', 'SYP', 'EUR', 'TRY'], true));
 
         return [
             'code' => $code,

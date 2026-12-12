@@ -199,7 +199,21 @@ final class ClassSessionGenerationService
             return;
         }
 
-        foreach ($sessions as $session) {
+        $this->assertExistingSessionsFree($class, 'status');
+    }
+
+    /**
+     * A new instructor (or none) takes over every existing session without regenerating them, so
+     * the sessions must not collide with that instructor's other classes.
+     */
+    public function assertInstructorChangeable(Classes $class): void
+    {
+        $this->assertExistingSessionsFree($class, 'instructor_id');
+    }
+
+    private function assertExistingSessionsFree(Classes $class, string $errorKey): void
+    {
+        foreach ($class->sessions()->get() as $session) {
             $this->conflicts->assertNoConflicts(
                 dates: [$session->date->copy()->startOfDay()],
                 startTime: $session->start_time,
@@ -207,7 +221,7 @@ final class ClassSessionGenerationService
                 instructorId: $class->instructor_id === null ? null : (int) $class->instructor_id,
                 classId: (int) $class->id,
                 ignoreSessionId: (int) $session->id,
-                errorKey: 'status',
+                errorKey: $errorKey,
             );
         }
     }

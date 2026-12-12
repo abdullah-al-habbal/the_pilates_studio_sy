@@ -160,6 +160,44 @@ final class ClassEditPreviewTest extends TestCase
     }
 
     #[Test]
+    public function the_preview_counts_sessions_that_were_customised_by_hand(): void
+    {
+        $class = $this->makeClass();
+        $sessions = $class->sessions()->orderBy('date')->get();
+        $sessions[0]->update(['total_spots' => 9]);
+        $sessions[1]->delete();
+
+        $this->postJson('/admin/operations/classes/preview', $this->payload($class, ['end_time' => '10:30']))
+            ->assertOk()
+            ->assertJsonPath('data.mode', 'regenerate')
+            ->assertJsonPath('data.customised_sessions', 2);
+
+        $this->postJson('/admin/operations/classes/preview', $this->payload($class))
+            ->assertJsonPath('data.customised_sessions', 0);
+    }
+
+    #[Test]
+    public function handing_the_class_to_a_busy_instructor_is_flagged_in_the_preview_and_refused_on_save(): void
+    {
+        $class = $this->makeClass(['instructor_id' => Instructor::factory()->create()->id]);
+        $busy = Instructor::factory()->create();
+        $other = Classes::withoutEvents(fn () => $this->makeClass(['instructor_id' => $busy->id]));
+        $first = $class->sessions()->orderBy('date')->first();
+        ClassSession::factory()->create(['class_id' => $other->id, 'date' => $first->date->format('Y-m-d'), 'start_time' => '09:00:00', 'end_time' => '10:00:00']);
+
+        $this->postJson('/admin/operations/classes/preview', $this->payload($class, ['instructor_id' => $busy->id]))
+            ->assertOk()
+            ->assertJsonPath('data.mode', 'unchanged')
+            ->assertJsonPath('data.conflict_count', 1);
+
+        $this->putJson("/admin/operations/classes/{$class->id}", $this->payload($class, ['class_id' => null, 'instructor_id' => $busy->id]))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('instructor_id');
+
+        $this->assertNotSame($busy->id, $class->fresh()->instructor_id);
+    }
+
+    #[Test]
     public function a_new_class_preview_still_works_without_class_id(): void
     {
         $class = $this->makeClass();

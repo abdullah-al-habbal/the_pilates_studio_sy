@@ -35,6 +35,11 @@ Audit 05 (2026-12-12, operations + scheduler requests): numeric route-id pattern
 bounds 1..500 on request, Blade input and JS with the save button disabled until valid, push recipients unique and capped,
 expense/order payment currencies must exist. `composer run test`: 675 passed (2613 assertions).
 
+Audit 06 (2026-12-12, class edit): the wizard review step sends `class_id`; the preview reports `unchanged | regenerate |
+blocked | create`, ignores the class's own sessions, counts hand-customised sessions, and Save is disabled while save would
+be refused. An instructor change on an active class is now conflict-checked on save (`assertInstructorChangeable`).
+`CurrencyFactory` no longer produces real ISO codes (it collided with USD/SYP and flaked `QuickOrderTest`).
+
 ## Results (this snapshot)
 ```csv
 Check,Result

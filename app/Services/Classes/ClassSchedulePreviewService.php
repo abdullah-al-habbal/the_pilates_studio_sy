@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Classes;
 
+use App\Enums\ClassSessionStatusEnum;
 use App\Enums\ClassStatusEnum;
 use App\Enums\WeekdayEnum;
 use App\Models\Classes;
@@ -50,10 +51,17 @@ final readonly class ClassSchedulePreviewService
         $probe = Classes::query()->findOrFail($classId)->fill($attributes);
         $changed = collect(self::SCHEDULE_FIELDS)->contains(fn (string $field): bool => $probe->isDirty($field));
 
-        $base = ['existing_sessions' => $existing, 'blocked_by_bookings' => false];
+        $base = [
+            'existing_sessions' => $existing,
+            'customised_sessions' => $changed ? $this->customisedSessionCount($class) : 0,
+            'blocked_by_bookings' => false,
+        ];
 
         if (! $changed) {
-            $conflicts = $willBeActive && $class->status !== ClassStatusEnum::ACTIVE
+            // Activating the class, or handing it to another instructor, puts the existing sessions
+            // in a new place on the calendar, so save checks them; so does the preview.
+            $needsCheck = $willBeActive && ($class->status !== ClassStatusEnum::ACTIVE || $probe->isDirty('instructor_id'));
+            $conflicts = $needsCheck
                 ? $this->existingSessionConflicts($class, (int) ($attributes['instructor_id'] ?? 0) ?: null)
                 : [];
 
@@ -80,6 +88,32 @@ final readonly class ClassSchedulePreviewService
             checkConflicts: $willBeActive,
             mode: 'regenerate',
         );
+    }
+
+    /**
+     * Sessions that differ from what the class's stored schedule generates: dates added by hand,
+     * generated dates removed, or a time, capacity or status edited on one session. Saving a new
+     * schedule would discard these. There is no stored "edited" flag, so this compares against
+     * regeneration, which is exactly what save would replace them with.
+     */
+    private function customisedSessionCount(Classes $class): int
+    {
+        try {
+            $generated = collect($this->generation->datesFor($class))->map(fn ($date): string => $date->toDateString())->all();
+        } catch (ValidationException) {
+            return 0;
+        }
+
+        $sessions = $class->sessions()->get();
+        $present = $sessions->map(fn ($session): string => $session->date->toDateString())->all();
+
+        $edited = $sessions->filter(fn ($session): bool => ! in_array($session->date->toDateString(), $generated, true)
+            || substr((string) $session->start_time, 0, 5) !== substr((string) $class->start_time, 0, 5)
+            || substr((string) $session->end_time, 0, 5) !== substr((string) $class->end_time, 0, 5)
+            || (int) $session->total_spots !== (int) $class->total_spots
+            || $session->status === ClassSessionStatusEnum::CANCELLED)->count();
+
+        return $edited + count(array_diff($generated, $present));
     }
 
     /** @return list<ScheduleConflictVO> */
