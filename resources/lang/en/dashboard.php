@@ -226,6 +226,8 @@ return [
         ],
         'modal_errors' => [
             'load_attendees_failed' => 'Unable to load session attendees.',
+            'session_not_found' => 'This session no longer exists or was deleted.',
+            'load_session_failed' => 'Unable to load session details. Please try again.',
             'capacity_min' => 'Capacity must be at least 1.',
             'capacity_reserved' => 'Capacity cannot be less than :min already reserved booking(s).',
             'reason_required' => 'Please provide a reason for this change.',

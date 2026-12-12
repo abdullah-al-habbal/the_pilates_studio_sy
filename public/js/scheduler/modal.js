@@ -15,6 +15,7 @@
                 bookings: [],
                 successMsg: '',
                 error: '',
+                notFound: false,
                 sessionId: sessionId,
                 persistUrl: historyMode === 'none',
             };
@@ -39,11 +40,15 @@
             const ok = await S.modal.fetchDetails(sessionId);
 
             if (!ok) {
-                // Keep modal open for retry/close, but don't keep bad session in URL.
-                state.modal.persistUrl = false;
-                S.urlState?.sync?.({ mode: 'replace' });
-                S.toaster?.error?.(state.modal.error || window.__('scheduler_ui.api.network_error'));
-                render.modal();
+                if (state.modal.notFound) {
+                    S.toaster?.error?.(state.modal.error);
+                    S.modal.close({ history: 'none' });
+                    S.urlState?.sync?.({ mode: 'replace' });
+                } else {
+                    state.modal.persistUrl = historyMode === 'none';
+                    S.toaster?.error?.(state.modal.error || window.__('scheduler_ui.api.network_error'));
+                    render.modal();
+                }
                 return;
             }
 
@@ -92,6 +97,7 @@
         fetchDetails: async (sessionId) => {
             state.modal.loading = true;
             state.modal.error = '';
+            state.modal.notFound = false;
             render.modalHeader();
             render.attendeesTab();
             let ok = false;
@@ -105,12 +111,17 @@
                     S.ui.text('waitlist-count', json.data.waitlist_count ?? 0);
                     ok = true;
                 } else {
-                    state.modal.error = json.message || window.__('scheduler_ui.modal_errors.load_attendees_failed');
+                    state.modal.error = json.message || window.__('scheduler_ui.modal_errors.load_session_failed');
                     state.modal.bookings = [];
                 }
             } catch (err) {
-                console.error('Session Details Error:', err);
-                state.modal.error = err.message || window.__('scheduler_ui.modal_errors.load_attendees_failed');
+                if (err.status === 404) {
+                    state.modal.notFound = true;
+                    state.modal.error = err.message || window.__('scheduler_ui.modal_errors.session_not_found');
+                } else {
+                    console.error('Session Details Error:', err);
+                    state.modal.error = err.message || window.__('scheduler_ui.modal_errors.load_session_failed');
+                }
                 state.modal.bookings = [];
             } finally {
                 state.modal.loading = false;
@@ -123,7 +134,7 @@
         },
 
         retry: async () => {
-            if (!state.modal.show || !state.modal.sessionId || state.modal.loading) return;
+            if (!state.modal.show || !state.modal.sessionId || state.modal.loading || state.modal.notFound) return;
             const ok = await S.modal.fetchDetails(state.modal.sessionId);
             if (!ok) {
                 S.toaster?.error?.(state.modal.error || window.__('scheduler_ui.api.network_error'));

@@ -7,6 +7,8 @@ declare(strict_types=1);
 namespace App\Repositories\Eloquent\User;
 
 use App\Enums\BookingStatusEnum;
+use App\Enums\UserStatusEnum;
+use App\Enums\Waitlist\WaitlistEntryStatusEnum;
 use App\Events\User\UserRegisteredEvent;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -133,6 +135,41 @@ class UserEloquentRepository
             ->whereDoesntHave('bookingSessions', function ($q) use ($sessionId) {
                 $q->where('class_session_id', $sessionId);
             })
+            ->get(['id', 'fullname', 'phone_number']);
+    }
+
+    public function listEligibleForWaitlist(int $sessionId, bool $requiresCredits, int $maxActiveWaitlists): Collection
+    {
+        $liveStatuses = WaitlistEntryStatusEnum::liveValues();
+
+        return User::query()
+            ->customers()
+            ->where('status', UserStatusEnum::ACTIVE->value)
+            ->whereDoesntHave('bookingSessions', function ($q) use ($sessionId): void {
+                $q->where('class_session_id', $sessionId)
+                    ->where('status', 'reserved');
+            })
+            ->whereDoesntHave('waitlistEntries', function ($q) use ($sessionId, $liveStatuses): void {
+                $q->where('class_session_id', $sessionId)
+                    ->whereIn('status', $liveStatuses);
+            })
+            ->when($requiresCredits, function ($q): void {
+                $q->whereHas('bookings', function ($booking): void {
+                    $booking->where('status', BookingStatusEnum::ACTIVE->value)
+                        ->where('remaining_credits', '>', 0)
+                        ->where(function ($expiry): void {
+                            $expiry->whereNull('expires_at')->orWhere('expires_at', '>', now());
+                        });
+                });
+            })
+            ->when($maxActiveWaitlists > 0, function ($q) use ($liveStatuses, $maxActiveWaitlists): void {
+                $placeholders = implode(',', array_fill(0, count($liveStatuses), '?'));
+                $q->whereRaw(
+                    "(select count(*) from waitlist_entries where waitlist_entries.user_id = users.id and waitlist_entries.status in ({$placeholders})) < ?",
+                    [...$liveStatuses, $maxActiveWaitlists],
+                );
+            })
+            ->orderBy('fullname')
             ->get(['id', 'fullname', 'phone_number']);
     }
 }

@@ -24,6 +24,8 @@ window.Scheduler = {
             session:    null,
             bookings:   [],
             successMsg: '',
+            error:      '',
+            notFound:   false,
             sessionId:  null,
         },
         walkin: {

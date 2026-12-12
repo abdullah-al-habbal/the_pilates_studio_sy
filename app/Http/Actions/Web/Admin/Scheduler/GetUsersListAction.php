@@ -26,8 +26,12 @@ final class GetUsersListAction
     {
         try {
             $sessionId = $request->validated('session_id');
+            $purpose = $request->validated('purpose');
             $this->logger->info('[Scheduler:GetUsersListAction] Fetching Users List', ['session_id' => $sessionId]);
-            $users = $this->handler->handle($sessionId !== null ? (int) $sessionId : null);
+            $users = $this->handler->handle(
+                $sessionId !== null ? (int) $sessionId : null,
+                $purpose,
+            );
 
             return $this->success(data: $users, code: SuccessCodeEnum::SUCCESS);
         } catch (Throwable $e) {

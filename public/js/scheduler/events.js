@@ -61,6 +61,14 @@
                 () => S.events.changePage(state.meta.current_page + 1));
 
             window.addEventListener('popstate', () => S.events.restoreFromUrl());
+            document.addEventListener('keydown', (e) => {
+                if (e.key !== 'Escape') return;
+                if (state.capacity.show) {
+                    modal.closeCapacityModal();
+                } else if (state.modal.show) {
+                    modal.close();
+                }
+            });
 
             ui.$('btn-retry')?.addEventListener('click', () => S.events.loadSessions());
 

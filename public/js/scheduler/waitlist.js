@@ -132,9 +132,7 @@
             if (addEmpty) {
                 const show = w.canAdd && !w.loading && availableUsers.length === 0;
                 addEmpty.hidden = !show;
-                if (show) addEmpty.textContent = w.users.length === 0
-                    ? t('no_available_clients')
-                    : t('all_clients_queued');
+                if (show) addEmpty.textContent = t('no_available_clients');
             }
 
             const submit = ui.$('waitlist-add-submit');
@@ -158,7 +156,7 @@
             try {
                 const [queue, users] = await Promise.all([
                     api.getWaitlist(sessionId),
-                    state.waitlist.users.length ? null : api.getUsers(sessionId),
+                    state.waitlist.users.length ? null : api.getUsers(sessionId, 'waitlist'),
                 ]);
                 if (!isCurrent(version, sessionId)) return;
                 state.waitlist.state = queue.data.state ?? '';

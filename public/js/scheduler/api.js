@@ -7,7 +7,11 @@
     const ROUTES = Object.freeze({
         sessions:       `${BASE}/sessions`,
         session:        (id)                   => `${BASE}/sessions/${id}`,
-        users:          (sessionId) => `${BASE}/users?session_id=${sessionId}`,
+        users:          (sessionId, purpose = null) => {
+            const params = new URLSearchParams({ session_id: sessionId });
+            if (purpose) params.set('purpose', purpose);
+            return `${BASE}/users?${params}`;
+        },
         attendance:     (sessionId, bookingId) => `${BASE}/sessions/${sessionId}/attendance/${bookingId}`,
         capacity:       (sessionId)            => `${BASE}/sessions/${sessionId}/capacity`,
         walkInExisting: (sessionId)            => `${BASE}/sessions/${sessionId}/walkin/existing`,
@@ -73,8 +77,8 @@
         getSession: (sessionId) =>
             request(ROUTES.session(sessionId)),
 
-        getUsers: (sessionId) =>
-            request(ROUTES.users(sessionId)),
+        getUsers: (sessionId, purpose = null) =>
+            request(ROUTES.users(sessionId, purpose)),
 
         postAttendance: (sessionId, bookingId, status) =>
             request(ROUTES.attendance(sessionId, bookingId), {

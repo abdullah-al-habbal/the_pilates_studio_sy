@@ -17,6 +17,7 @@ final class GetUsersListRequest extends FormRequest
     {
         return [
             'session_id' => ['nullable', 'integer', 'exists:class_sessions,id'],
+            'purpose' => ['nullable', 'string', 'in:walkin,waitlist'],
         ];
     }
 }

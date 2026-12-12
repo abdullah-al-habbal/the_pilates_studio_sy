@@ -191,7 +191,21 @@
 
             ui.text('attendees-count', state.modal.bookings.length);
 
-            if (!s) return;
+            ui.hide('capacity-bar-wrap');
+            ui.hide('attendees-skeleton');
+            ui.hide('attendees-error');
+            ui.hide('attendees-empty');
+            ui.hide('attendees-list');
+
+            if (!s) {
+                if (state.modal.loading) {
+                    ui.show('attendees-skeleton');
+                } else if (state.modal.error) {
+                    ui.show('attendees-error');
+                    ui.text('attendees-error-message', state.modal.error);
+                }
+                return;
+            }
 
             if (s.capacity > 0) {
                 ui.show('capacity-bar-wrap');
@@ -215,11 +229,6 @@
             } else {
                 ui.hide('capacity-bar-wrap');
             }
-
-            ui.hide('attendees-skeleton');
-            ui.hide('attendees-error');
-            ui.hide('attendees-empty');
-            ui.hide('attendees-list');
 
             if (state.modal.loading && state.modal.bookings.length === 0) {
                 ui.show('attendees-skeleton');
