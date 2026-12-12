@@ -144,14 +144,14 @@ class UserEloquentRepository
 
         return User::query()
             ->customers()
-            ->where('status', UserStatusEnum::ACTIVE->value)
+            ->where('users.status', UserStatusEnum::ACTIVE->value)
             ->whereDoesntHave('bookingSessions', function ($q) use ($sessionId): void {
-                $q->where('class_session_id', $sessionId)
-                    ->where('status', 'reserved');
+                $q->where('booking_sessions.class_session_id', $sessionId)
+                    ->where('booking_sessions.status', 'reserved');
             })
             ->whereDoesntHave('waitlistEntries', function ($q) use ($sessionId, $liveStatuses): void {
-                $q->where('class_session_id', $sessionId)
-                    ->whereIn('status', $liveStatuses);
+                $q->where('waitlist_entries.class_session_id', $sessionId)
+                    ->whereIn('waitlist_entries.status', $liveStatuses);
             })
             ->when($requiresCredits, function ($q): void {
                 $q->whereHas('bookings', function ($booking): void {

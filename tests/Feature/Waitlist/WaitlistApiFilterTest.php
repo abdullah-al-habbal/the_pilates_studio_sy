@@ -9,6 +9,7 @@ use App\Enums\UserStatusEnum;
 use App\Enums\Waitlist\WaitlistEntryStatusEnum;
 use App\Http\Middleware\EnsureActivePackageMiddleware;
 use App\Http\Middleware\MobileAppVersion\CheckAppVersionMiddleware;
+use App\Models\Language;
 use App\Models\User;
 use App\Models\WaitlistOffer;
 use App\Models\WaitlistVacancy;
@@ -31,6 +32,8 @@ final class WaitlistApiFilterTest extends TestCase
     {
         parent::setUp();
         Notification::fake();
+        Language::factory()->create(['code' => 'en', 'is_active' => true, 'is_default' => true]);
+        Language::factory()->create(['code' => 'ar', 'is_active' => true, 'is_default' => false]);
         $this->withoutMiddleware([CheckAppVersionMiddleware::class, EnsureActivePackageMiddleware::class]);
         $this->me = $this->client();
         Sanctum::actingAs($this->me);
