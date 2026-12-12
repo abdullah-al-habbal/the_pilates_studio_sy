@@ -374,6 +374,10 @@
 
             const saveBtn = ui.$('btn-save-capacity');
             if (saveBtn) saveBtn.disabled = c.saving;
+            const cancelBtn = ui.$('btn-cancel-capacity');
+            if (cancelBtn) cancelBtn.disabled = c.saving;
+            const closeBtn = ui.$('btn-close-capacity-modal');
+            if (closeBtn) closeBtn.disabled = c.saving;
             ui.text('btn-save-capacity-text', c.saving ? window.__('scheduler_ui.render.creating') : window.__('scheduler_ui.capacity_modal.save'));
         },
     };

@@ -87,7 +87,7 @@
         page: S.state.meta?.current_page ?? 1,
         instructorId: S.state.selectedInstructorId,
         categoryId: S.state.selectedCategoryId,
-        sessionId: S.state.modal?.show ? S.state.modal.sessionId : null,
+        sessionId: (S.state.modal?.show && S.state.modal?.persistUrl !== false) ? S.state.modal.sessionId : null,
         tab: S.state.modal?.tab ?? 'attendees',
     });
 

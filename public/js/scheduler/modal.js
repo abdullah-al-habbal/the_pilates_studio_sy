@@ -15,7 +15,8 @@
                 bookings: [],
                 successMsg: '',
                 error: '',
-                sessionId: sessionId
+                sessionId: sessionId,
+                persistUrl: historyMode === 'none',
             };
             
             state.walkin = {
@@ -33,17 +34,21 @@
             state.capacity = { show: false, saving: false, error: '' };
             S.waitlist?.reset();
 
-            if (historyMode !== 'none') {
-                S.urlState?.sync?.({ mode: historyMode });
-            }
-
             render.modal();
             const ok = await S.modal.fetchDetails(sessionId);
 
             if (!ok) {
+                // Keep modal open for retry/close, but don't keep bad session in URL.
+                state.modal.persistUrl = false;
+                S.urlState?.sync?.({ mode: 'replace' });
                 S.toaster?.error?.(state.modal.error || window.__('scheduler_ui.api.network_error'));
-                S.modal.close({ history: 'replace' });
+                render.modal();
                 return;
+            }
+
+            state.modal.persistUrl = true;
+            if (historyMode !== 'none') {
+                S.urlState?.sync?.({ mode: historyMode });
             }
 
             if (restoredTab === 'walkin') {
@@ -57,6 +62,7 @@
         close: (opts = {}) => {
             state.modal.show = false;
             state.modal.sessionId = null;
+            state.modal.persistUrl = false;
             state.capacity = { show: false, saving: false, error: '' };
             render.modal();
 
@@ -115,6 +121,20 @@
             return ok;
         },
 
+        retry: async () => {
+            if (!state.modal.show || !state.modal.sessionId || state.modal.loading) return;
+            const ok = await S.modal.fetchDetails(state.modal.sessionId);
+            if (!ok) {
+                S.toaster?.error?.(state.modal.error || window.__('scheduler_ui.api.network_error'));
+                return;
+            }
+
+            state.modal.persistUrl = true;
+            S.urlState?.sync?.({ mode: 'replace' });
+            if (state.modal.tab === 'walkin') S.walkin.loadUsers(state.modal.sessionId);
+            if (state.modal.tab === 'waitlist') S.waitlist.load(state.modal.sessionId);
+        },
+
         openCapacityModal: () => {
             const s = state.modal.session;
             if (!s) return;
@@ -133,6 +153,7 @@
         },
 
         closeCapacityModal: () => {
+            if (state.capacity.saving) return;
             state.capacity.show = false;
             render.capacityModal();
         },

@@ -31,6 +31,11 @@
         </div>
         <p class="text-sm font-bold text-red-500">{{ __('dashboard.scheduler_ui.modal.unable_to_load_reservations') }}</p>
         <p id="attendees-error-message" class="text-xs text-red-300">{{ __('dashboard.scheduler_ui.modal.fetch_error') }}</p>
+        <button type="button" id="btn-retry-attendees"
+            onclick="Scheduler.modal.retry()"
+            class="mt-2 px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-semibold hover:bg-primary-500 transition-colors">
+            {{ __('dashboard.scheduler_ui.error_state.retry') }}
+        </button>
     </div>
 
     <div id="attendees-empty" class="hidden flex flex-col items-center py-16 gap-4 text-gray-400">
