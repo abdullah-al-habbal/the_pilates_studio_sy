@@ -6,6 +6,7 @@ namespace App\Filament\Admin\Resources\AppSettings\Schemas;
 
 use App\Enums\AppSettings\AppSettingTypeEnum;
 use App\Models\AppSetting;
+use App\Support\Uploads\UploadLimit;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
@@ -64,6 +65,8 @@ class AppSettingForm
                     ->disk('public')
                     ->directory('app-settings')
                     ->image()
+                    ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+                    ->maxSize(UploadLimit::IMAGE_KILOBYTES)
                     ->visible(fn ($get) => $get('type') === 'image')
                     ->required(fn ($get) => $get('type') === 'image')
                     ->dehydrated(false)

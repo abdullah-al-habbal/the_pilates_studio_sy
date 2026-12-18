@@ -41,6 +41,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -176,6 +177,39 @@ $app = Application::configure(basePath: dirname(__DIR__))
                 'timestamp' => Carbon::now()->toISOString(),
                 'status_code' => 403,
             ], 403);
+        });
+
+        // Any other HTTP error keeps its own status (405, 413, 419, 429, 503…) instead of becoming a 500.
+        $exceptions->render(function (HttpExceptionInterface $e, Request $request) {
+            if (! $request->expectsJson()) {
+                return null;
+            }
+
+            $status = $e->getStatusCode();
+
+            if ($status >= 500) {
+                Log::error('API HTTP exception', ['status' => $status, 'message' => $e->getMessage(), 'url' => $request->fullUrl()]);
+            }
+
+            $code = match ($status) {
+                401 => 'UNAUTHORIZED',
+                405 => 'METHOD_NOT_ALLOWED',
+                413 => 'PAYLOAD_TOO_LARGE',
+                419 => 'CSRF_TOKEN_MISMATCH',
+                429 => 'TOO_MANY_REQUESTS',
+                503 => 'SERVICE_UNAVAILABLE',
+                default => $status >= 500 ? 'INTERNAL_SERVER_ERROR' : 'HTTP_ERROR',
+            };
+
+            return response()->json([
+                'success' => false,
+                'code' => $code,
+                'message' => $status >= 500 && app()->environment('production')
+                    ? 'An internal server error occurred. Please try again later.'
+                    : ($e->getMessage() ?: (SymfonyResponse::$statusTexts[$status] ?? 'Error')),
+                'timestamp' => Carbon::now()->toISOString(),
+                'status_code' => $status,
+            ], $status, $e->getHeaders());
         });
 
         $exceptions->render(function (Throwable $e, Request $request) {

@@ -6,11 +6,13 @@ namespace Tests\Feature;
 
 use App\Enums\ClassSessionStatusEnum;
 use App\Enums\ClassStatusEnum;
+use App\Models\AppSetting;
 use App\Models\Currency;
 use App\Models\Language;
 use App\Models\User;
 use App\Support\Time\StudioTime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Waitlist\WaitlistFixtures;
 use Tests\TestCase;
@@ -188,5 +190,41 @@ final class SchedulerWalkInTest extends TestCase
             ->assertOk();
 
         $this->assertNotContains($inactive->date->format('Y-m-d'), $days->json('data'));
+    }
+
+    private function newWalkIn(string $phone): TestResponse
+    {
+        return $this->postJson("/admin/scheduler/sessions/{$this->classSessionAt(2)->id}/walkin/new", [
+            'fullname' => 'Walk In',
+            'phone_number' => $phone,
+        ]);
+    }
+
+    #[Test]
+    public function a_walk_in_pays_the_configured_price_and_a_stored_decimal_is_cut(): void
+    {
+        foreach (['0999000301' => ['25', 25], '0999000302' => ['16.5', 16]] as $phone => [$stored, $price]) {
+            AppSetting::query()->updateOrCreate(['key' => 'walk_in_price'], ['value' => $stored, 'type' => 'number']);
+
+            $this->newWalkIn((string) $phone)->assertCreated();
+
+            $booking = User::query()->where('phone_number', $phone)->firstOrFail()->bookings()->sole();
+            $this->assertSame($price, (int) $booking->package->getPriceForCurrency($booking->currency_id));
+        }
+    }
+
+    #[Test]
+    public function a_walk_in_is_stopped_when_the_stored_price_is_not_a_positive_number(): void
+    {
+        foreach (['-5', '0', 'free', ''] as $index => $stored) {
+            AppSetting::query()->updateOrCreate(['key' => 'walk_in_price'], ['value' => $stored, 'type' => 'number']);
+
+            $this->newWalkIn("099900040{$index}")
+                ->assertUnprocessable()
+                ->assertJsonPath('errors.user_id.0', __('dashboard.operations_ui.errors.walk_in_price_invalid'));
+        }
+
+        $this->assertDatabaseMissing('users', ['fullname' => 'Walk In']);
+        $this->assertDatabaseCount('bookings', 0);
     }
 }

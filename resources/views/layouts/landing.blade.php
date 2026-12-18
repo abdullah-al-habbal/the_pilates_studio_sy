@@ -158,6 +158,6 @@
     @include('landing.partials._footer')
 
     @stack('scripts')
-    <script src="{{ asset('js/web/landing/landing.js') }}"></script>
+    <script src="{{ \App\Support\Assets\VersionedAsset::url('js/web/landing/landing.js') }}"></script>
 </body>
 </html>

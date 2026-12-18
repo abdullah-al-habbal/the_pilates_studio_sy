@@ -7,11 +7,9 @@ namespace App\Services\Waitlist;
 use App\Services\AppSetting\AppSettingService;
 
 /**
- * Typed access to the waitlist rows of app_settings (editable in Filament → App Settings).
+ * Typed access to the waitlist rows of app_settings (editable in Operations → Settings).
  * There is no on/off row: the waitlist is always on.
- *
- * Values are normalised here because AppSettingService::get() does not convert by type today
- * (it compares the enum-cast `type` with strings, so a boolean comes back as "false").
+ * Missing or unreadable rows use the defaults in config/app_settings.php.
  */
 final readonly class WaitlistSettings
 {
@@ -22,43 +20,29 @@ final readonly class WaitlistSettings
     /** X: minutes each client has to claim a freed seat. */
     public function responseMinutes(): int
     {
-        return max(1, $this->int('waitlist_response_minutes', 30));
+        return max(1, (int) $this->settings->value('waitlist_response_minutes'));
     }
 
     public function travelBufferMinutes(): int
     {
-        return max(0, $this->int('waitlist_travel_buffer_minutes', 60));
+        return max(0, (int) $this->settings->value('waitlist_travel_buffer_minutes'));
     }
 
     /** QA Q3. */
     public function joinRequiresCredits(): bool
     {
-        return $this->bool('waitlist_join_requires_credits', true);
+        return (bool) $this->settings->value('waitlist_join_requires_credits');
     }
 
     /** QA Q6. 0 = no limit. */
     public function maxActivePerUser(): int
     {
-        return max(0, $this->int('waitlist_max_active_per_user', 5));
+        return max(0, (int) $this->settings->value('waitlist_max_active_per_user'));
     }
 
     /** QA Q7. */
     public function allowInsideCancellationWindow(): bool
     {
-        return $this->bool('waitlist_allow_inside_cancellation_window', true);
-    }
-
-    private function bool(string $key, bool $default): bool
-    {
-        $value = $this->settings->get($key, $default);
-
-        return is_bool($value) ? $value : filter_var($value, FILTER_VALIDATE_BOOLEAN);
-    }
-
-    private function int(string $key, int $default): int
-    {
-        $value = $this->settings->get($key, $default);
-
-        return is_numeric($value) ? (int) $value : $default;
+        return (bool) $this->settings->value('waitlist_allow_inside_cancellation_window');
     }
 }

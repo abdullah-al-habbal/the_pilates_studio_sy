@@ -21,19 +21,19 @@ class AppSettingController extends BaseApiController
         private readonly AppSettingService $appSettingService,
     ) {}
 
-    #[Endpoint('List all app settings', description: 'Returns a list of all app settings.')]
+    #[Endpoint('List all app settings', description: 'Returns the app settings marked public in config/app_settings.php.')]
     public function index(): JsonResponse
     {
-        $settings = $this->appSettingService->getAll();
+        $settings = $this->appSettingService->getPublic();
 
         return $this->success(AppSettingResource::collection($settings));
     }
 
-    #[Endpoint('Get app setting by key', description: 'Returns an app setting by its key; 404 for an unknown key. `description` follows the `x-locale` header.')]
+    #[Endpoint('Get app setting by key', description: 'Returns an app setting by its key; 404 for an unknown or non-public key. `description` follows the `x-locale` header.')]
     #[PathParameter('key', description: 'The setting key (e.g., "app_name", "contact_email")', type: 'string')]
     public function showByKey(string $key): JsonResponse
     {
-        $setting = $this->appSettingService->findByKeyOrFail($key);
+        $setting = $this->appSettingService->findPublicByKeyOrFail($key);
 
         return $this->success(new AppSettingResource($setting));
     }

@@ -57,6 +57,15 @@
                     <span>{{ __('dashboard.operations_ui.sidebar.expense_approvals') }}</span>
                 </button>
             @endcan
+            @can('settings.manage')
+                <button data-tab="settings"
+                    class="w-full text-start px-4 py-3 rounded-xl transition-all flex items-center gap-3 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h10m4 0h2M4 12h2m4 0h10M4 18h8m4 0h4M16 4v4M8 10v4M14 16v4" />
+                    </svg>
+                    <span>{{ __('dashboard.operations_ui.sidebar.settings') }}</span>
+                </button>
+            @endcan
         </nav>
     </div>
 </aside>

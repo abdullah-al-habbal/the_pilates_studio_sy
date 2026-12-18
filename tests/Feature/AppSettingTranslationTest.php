@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Filament\Admin\Resources\AppSettings\Pages\EditAppSetting;
 use App\Filament\Admin\Resources\AppSettings\Pages\ListAppSettings;
 use App\Filament\Admin\Resources\AppSettings\Pages\ViewAppSetting;
 use App\Http\Middleware\EnsureActivePackageMiddleware;
@@ -22,7 +21,7 @@ use Tests\TestCase;
 
 /**
  * app_settings.description is translatable: the API answers in the `x-locale` language with an
- * English fallback, and admins edit both languages in Filament.
+ * English fallback, and admins see it in Filament (editing is in Operations → Settings).
  */
 final class AppSettingTranslationTest extends TestCase
 {
@@ -42,7 +41,7 @@ final class AppSettingTranslationTest extends TestCase
     private function setting(array $attributes = []): AppSetting
     {
         return AppSetting::factory()->create($attributes + [
-            'key' => 'test_setting',
+            'key' => 'contact_email',
             'value' => 'hello',
             'type' => 'string',
             'description' => ['en' => 'English text', 'ar' => 'نص عربي'],
@@ -55,12 +54,12 @@ final class AppSettingTranslationTest extends TestCase
         $this->setting();
 
         $this->withHeader('x-locale', 'ar')
-            ->getJson('/api/v1/public/app-settings/test_setting')
+            ->getJson('/api/v1/public/app-settings/contact_email')
             ->assertOk()
             ->assertJsonPath('data.description', 'نص عربي');
 
         $this->withHeader('x-locale', 'en')
-            ->getJson('/api/v1/public/app-settings/test_setting')
+            ->getJson('/api/v1/public/app-settings/contact_email')
             ->assertOk()
             ->assertJsonPath('data.description', 'English text');
     }
@@ -69,15 +68,15 @@ final class AppSettingTranslationTest extends TestCase
     public function an_unknown_language_or_a_missing_translation_falls_back_to_english(): void
     {
         $this->setting();
-        $this->setting(['key' => 'english_only', 'description' => ['en' => 'Only English']]);
+        $this->setting(['key' => 'contact_phone', 'description' => ['en' => 'Only English']]);
 
         $this->withHeader('x-locale', 'fr')
-            ->getJson('/api/v1/public/app-settings/test_setting')
+            ->getJson('/api/v1/public/app-settings/contact_email')
             ->assertOk()
             ->assertJsonPath('data.description', 'English text');
 
         $this->withHeader('x-locale', 'ar')
-            ->getJson('/api/v1/public/app-settings/english_only')
+            ->getJson('/api/v1/public/app-settings/contact_phone')
             ->assertOk()
             ->assertJsonPath('data.description', 'Only English');
     }
@@ -88,7 +87,7 @@ final class AppSettingTranslationTest extends TestCase
         $this->setting();
         app()->setLocale('en');
 
-        $this->getJson('/api/v1/public/app-settings/test_setting')
+        $this->getJson('/api/v1/public/app-settings/contact_email')
             ->assertOk()
             ->assertJsonPath('data.description', 'English text');
     }
@@ -98,9 +97,9 @@ final class AppSettingTranslationTest extends TestCase
     {
         $this->setting();
 
-        $this->getJson('/api/v1/public/app-settings/test_setting')
+        $this->getJson('/api/v1/public/app-settings/contact_email')
             ->assertOk()
-            ->assertJsonPath('data.key', 'test_setting')
+            ->assertJsonPath('data.key', 'contact_email')
             ->assertJsonPath('data.value', 'hello');
     }
 
@@ -116,14 +115,14 @@ final class AppSettingTranslationTest extends TestCase
     #[Test]
     public function an_image_setting_returns_its_public_url(): void
     {
-        $this->setting(['key' => 'test_image', 'type' => 'image', 'value' => 'app-settings/logo.webp']);
+        $this->setting(['key' => 'site_logo', 'type' => 'image', 'value' => 'app-settings/logo.webp']);
 
-        $this->getJson('/api/v1/public/app-settings/test_image')
+        $this->getJson('/api/v1/public/app-settings/site_logo')
             ->assertOk()
             ->assertJsonPath('data.value', Storage::disk('public')->url('app-settings/logo.webp'));
 
         $listed = collect($this->getJson('/api/v1/public/app-settings')->assertOk()->json('data'))
-            ->firstWhere('key', 'test_image');
+            ->firstWhere('key', 'site_logo');
         $this->assertSame(Storage::disk('public')->url('app-settings/logo.webp'), $listed['value']);
     }
 
@@ -166,7 +165,7 @@ final class AppSettingTranslationTest extends TestCase
     }
 
     #[Test]
-    public function admins_edit_the_description_per_language_in_filament(): void
+    public function admins_see_the_settings_in_filament(): void
     {
         Filament::setCurrentPanel('admin');
         $this->actingAs(User::factory()->admin()->create());
@@ -174,15 +173,5 @@ final class AppSettingTranslationTest extends TestCase
 
         Livewire::test(ListAppSettings::class)->assertOk();
         Livewire::test(ViewAppSetting::class, ['record' => $setting->getRouteKey()])->assertOk();
-
-        Livewire::test(EditAppSetting::class, ['record' => $setting->getRouteKey()])
-            ->set('activeLocale', 'ar')
-            ->fillForm(['description' => 'وصف جديد'])
-            ->call('save')
-            ->assertHasNoFormErrors();
-
-        $setting->refresh();
-        $this->assertSame('وصف جديد', $setting->getTranslation('description', 'ar'));
-        $this->assertSame('English text', $setting->getTranslation('description', 'en'));
     }
 }

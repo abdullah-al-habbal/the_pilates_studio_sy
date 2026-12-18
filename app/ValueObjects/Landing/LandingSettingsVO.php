@@ -5,12 +5,20 @@ declare(strict_types=1);
 namespace App\ValueObjects\Landing;
 
 use App\Services\AppSetting\AppSettingService;
+use App\Services\AppSetting\OpeningHours;
+use App\Services\AppSetting\SettingCatalog;
+use App\Services\AppSetting\SettingRules;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class LandingSettingsVO
 {
+    /** Search engines cut a longer description. The full text stays in the setting and in the structured data. */
+    public const META_DESCRIPTION_LIMIT = 155;
+
+    private const SOCIAL_KEYS = ['social_instagram', 'social_facebook', 'social_twitter', 'social_youtube'];
+
     public function __construct(
         public readonly ?string $siteName,
         public readonly ?string $siteTagline,
@@ -38,10 +46,8 @@ class LandingSettingsVO
         public readonly ?string $ctaSubtitle,
         public readonly ?string $deepLinkScheme,
         public readonly ?string $footerCopyright,
-        public readonly ?string $socialInstagram,
-        public readonly ?string $socialFacebook,
-        public readonly ?string $socialTwitter,
-        public readonly ?string $socialYoutube,
+        /** @var list<array{url: string, icon: string}> only real http(s) links */
+        public readonly array $socialLinks,
         public readonly ?string $heroImage,
         public readonly string $brandPrimaryColor,
         public readonly string $brandSecondaryColor,
@@ -51,7 +57,6 @@ class LandingSettingsVO
         public readonly ?string $ogImageUrl,
         public readonly ?string $faviconUrl,
         public readonly string $structuredDataJson,
-        public readonly array $socialUrls,
     ) {}
 
     public static function fromAppSettings(AppSettingService $service): self
@@ -60,6 +65,8 @@ class LandingSettingsVO
         $siteTagline = $service->getTranslated('site_tagline');
         $siteDescription = $service->getTranslated('site_description');
         $logoUrl = $service->get('site_logo') ? Storage::disk('public')->url($service->get('site_logo')) : null;
+        $hours = array_values(array_filter([(string) $service->get('opening_hours_weekdays'), (string) $service->get('opening_hours_weekends')]));
+        $socialLinks = self::socialLinks($service);
         $heroImage = self::resolveHeroImageUrl($service->get('hero_image'));
 
         return new self(
@@ -70,8 +77,8 @@ class LandingSettingsVO
             contactEmail: $service->get('contact_email'),
             contactPhone: $service->get('contact_phone'),
             contactAddress: $service->getTranslated('contact_address'),
-            openingHoursWeekdays: $service->get('opening_hours_weekdays'),
-            openingHoursWeekends: $service->get('opening_hours_weekends'),
+            openingHoursWeekdays: OpeningHours::display((string) $service->get('opening_hours_weekdays'), app()->getLocale()),
+            openingHoursWeekends: OpeningHours::display((string) $service->get('opening_hours_weekends'), app()->getLocale()),
             heroTitle: $service->getTranslated('hero_title'),
             heroSubtitle: $service->getTranslated('hero_subtitle'),
             heroStatsClasses: $service->get('hero_stats_classes') !== null ? (int) $service->get('hero_stats_classes') : null,
@@ -87,16 +94,13 @@ class LandingSettingsVO
             testimonialsTitle: $service->getTranslated('testimonials_title'),
             ctaTitle: $service->getTranslated('cta_title'),
             ctaSubtitle: $service->getTranslated('cta_subtitle'),
-            deepLinkScheme: $service->get('deep_link_scheme'),
+            deepLinkScheme: self::deepLinkScheme($service),
             footerCopyright: $service->getTranslated('footer_copyright'),
-            socialInstagram: $service->get('social_instagram'),
-            socialFacebook: $service->get('social_facebook'),
-            socialTwitter: $service->get('social_twitter'),
-            socialYoutube: $service->get('social_youtube'),
+            socialLinks: $socialLinks,
             heroImage: $heroImage,
-            brandPrimaryColor: $service->get('brand_primary_color', '#262D35'),
-            brandSecondaryColor: $service->get('brand_secondary_color', '#F3EFE3'),
-            brandAccentColor: $service->get('brand_accent_color', '#B8A18B'),
+            brandPrimaryColor: $service->value('brand_primary_color'),
+            brandSecondaryColor: $service->value('brand_secondary_color'),
+            brandAccentColor: $service->value('brand_accent_color'),
             metaTitle: self::buildMetaTitle($siteName, $siteTagline),
             metaDescription: self::buildMetaDescription($siteDescription),
             ogImageUrl: $logoUrl ?? $heroImage,
@@ -107,18 +111,8 @@ class LandingSettingsVO
                 ogImageUrl: $logoUrl ?? $heroImage,
                 phone: $service->get('contact_phone'),
                 address: $service->getTranslated('contact_address'),
-                weekdays: $service->get('opening_hours_weekdays'),
-                weekends: $service->get('opening_hours_weekends'),
-                socialInstagram: $service->get('social_instagram'),
-                socialFacebook: $service->get('social_facebook'),
-                socialTwitter: $service->get('social_twitter'),
-                socialYoutube: $service->get('social_youtube'),
-            ),
-            socialUrls: self::extractSocialUrls(
-                instagram: $service->get('social_instagram'),
-                facebook: $service->get('social_facebook'),
-                twitter: $service->get('social_twitter'),
-                youtube: $service->get('social_youtube'),
+                hours: $hours,
+                socialLinks: $socialLinks,
             ),
         );
     }
@@ -173,10 +167,7 @@ class LandingSettingsVO
             ctaSubtitle: null,
             deepLinkScheme: null,
             footerCopyright: null,
-            socialInstagram: null,
-            socialFacebook: null,
-            socialTwitter: null,
-            socialYoutube: null,
+            socialLinks: [],
             heroImage: null,
             brandPrimaryColor: '#262D35',
             brandSecondaryColor: '#F3EFE3',
@@ -186,7 +177,6 @@ class LandingSettingsVO
             ogImageUrl: null,
             faviconUrl: null,
             structuredDataJson: '{}',
-            socialUrls: [],
         );
     }
 
@@ -205,21 +195,24 @@ class LandingSettingsVO
             return null;
         }
 
-        return Str::limit($description, 155);
+        return Str::limit(Str::squish($description), self::META_DESCRIPTION_LIMIT - 1, '…', preserveWords: true);
     }
 
+    /**
+     * JSON-LD, printed unescaped inside a <script> element. JSON_HEX_TAG keeps "</script>" in a setting from closing
+     * that element: "<" becomes \u003C, which every JSON reader turns back into "<".
+     *
+     * @param  list<string>  $hours
+     * @param  list<array{url: string, icon: string}>  $socialLinks
+     */
     private static function buildStructuredData(
         ?string $siteName,
         ?string $description,
         ?string $ogImageUrl,
         ?string $phone,
         ?string $address,
-        ?string $weekdays,
-        ?string $weekends,
-        ?string $socialInstagram,
-        ?string $socialFacebook,
-        ?string $socialTwitter,
-        ?string $socialYoutube,
+        array $hours,
+        array $socialLinks,
     ): string {
         $data = [
             '@context' => 'https://schema.org',
@@ -241,60 +234,45 @@ class LandingSettingsVO
                 'longitude' => '36.27795941553415',
             ],
             'priceRange' => '$$',
-            'sameAs' => array_values(array_filter([
-                self::extractUrl($socialInstagram),
-                self::extractUrl($socialFacebook),
-                self::extractUrl($socialTwitter),
-                self::extractUrl($socialYoutube),
-            ])),
+            'sameAs' => array_column($socialLinks, 'url'),
         ];
 
-        if ($weekdays || $weekends) {
-            $data['openingHoursSpecification'] = [];
-            if ($weekdays) {
-                $data['openingHoursSpecification'][] = [
-                    '@type' => 'OpeningHoursSpecification',
-                    'dayOfWeek' => ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
-                    'description' => $weekdays,
-                ];
-            }
-            if ($weekends) {
-                $data['openingHoursSpecification'][] = [
-                    '@type' => 'OpeningHoursSpecification',
-                    'dayOfWeek' => ['Saturday', 'Sunday'],
-                    'description' => $weekends,
-                ];
-            }
+        // A line whose days cannot be read is left out: wrong days are worse than none.
+        $specification = array_merge(...array_map(fn (string $line): array => OpeningHours::parse($line)?->toSchema() ?? [], $hours));
+
+        if ($specification !== []) {
+            $data['openingHoursSpecification'] = $specification;
         }
 
-        return json_encode($data, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+        return json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR);
     }
 
-    private static function extractSocialUrls(
-        ?string $instagram,
-        ?string $facebook,
-        ?string $twitter,
-        ?string $youtube,
-    ): array {
-        return array_values(array_filter([
-            self::extractUrl($instagram),
-            self::extractUrl($facebook),
-            self::extractUrl($twitter),
-            self::extractUrl($youtube),
-        ]));
-    }
-
-    private static function extractUrl(?string $value): ?string
+    /**
+     * Cleared links, and anything that is not http(s) such as javascript:, are left out.
+     *
+     * @return list<array{url: string, icon: string}>
+     */
+    private static function socialLinks(AppSettingService $service): array
     {
-        if (! $value) {
-            return null;
+        $links = [];
+
+        foreach (self::SOCIAL_KEYS as $key) {
+            $link = json_decode((string) $service->get($key), true);
+            $url = is_array($link) && is_string($link['url'] ?? null) ? $link['url'] : '';
+
+            if (Str::isUrl($url, ['http', 'https'])) {
+                $links[] = ['url' => $url, 'icon' => is_string($link['icon'] ?? null) ? $link['icon'] : 'globe'];
+            }
         }
 
-        $decoded = json_decode($value, true);
-        if (json_last_error() === JSON_ERROR_NONE && isset($decoded['url'])) {
-            return $decoded['url'];
-        }
+        return $links;
+    }
 
-        return null;
+    private static function deepLinkScheme(AppSettingService $service): string
+    {
+        $catalog = app(SettingCatalog::class)->find('deep_link_scheme');
+        $scheme = (string) $service->value('deep_link_scheme');
+
+        return app(SettingRules::class)->accepts($catalog, $scheme) ? $scheme : $catalog->default;
     }
 }

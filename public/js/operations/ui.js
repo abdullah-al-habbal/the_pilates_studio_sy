@@ -1,4 +1,20 @@
 const OperationsUI = {
+    /**
+     * Reads a message to screen readers without moving the focus. `urgent` interrupts. The regions exist from page load
+     * and are emptied afterwards, so each message is read once and the same one can be read again later.
+     */
+    announce(message, urgent = false) {
+        const region = document.getElementById(urgent ? "announce-assertive" : "announce-polite");
+        if (!region) return;
+        region.textContent = "";
+        clearTimeout(region.clearTimer);
+        // A short wait keeps the message from being lost when the focus moves at the same moment.
+        setTimeout(() => {
+            region.textContent = message;
+            region.clearTimer = setTimeout(() => (region.textContent = ""), 5000);
+        }, 200);
+    },
+
     toast(message, type = "info") {
         const container = document.getElementById("toast-container");
         const colors = {
@@ -10,8 +26,9 @@ const OperationsUI = {
         const toast = document.createElement("div");
         toast.className = `${colors[type]} text-white px-6 py-4 rounded-2xl shadow-xl flex items-center gap-3 animate-in slide-in-from-right-10 duration-300`;
         toast.innerHTML = `<span class="font-medium">${message}</span>
-            <button onclick="this.parentElement.remove()" class="ml-auto opacity-70 hover:opacity-100">&times;</button>`;
+            <button onclick="this.parentElement.remove()" aria-label="${window.__("operations_ui.settings.close")}" class="ml-auto opacity-70 hover:opacity-100">&times;</button>`;
         container.appendChild(toast);
+        this.announce(toast.querySelector("span").textContent, type === "error" || type === "warning");
         setTimeout(() => {
             toast.classList.remove("animate-in");
             toast.classList.add(

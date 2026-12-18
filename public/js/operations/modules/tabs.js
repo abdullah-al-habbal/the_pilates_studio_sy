@@ -5,6 +5,7 @@ import { initFinanceTab } from './finance.js';
 import { initNotificationsTab } from './notifications.js';
 import { initApprovalsTab } from './approvals.js';
 import { initClassesTab } from './classes.js';
+import { initSettingsTab, leaveSettingsTab } from './settings.js';
 
 export function initTabs() {
     const buttons = document.querySelectorAll('[data-tab]');
@@ -22,9 +23,21 @@ export function initTabs() {
         if (changed) history.replaceState({}, '', url);
     };
 
+    let currentTab = null;
+
     const switchTabFromHash = () => {
         const hash = window.location.hash.replace('#', '');
-        const tab = ['clients', 'store', 'finance', 'classes', 'notifications', 'approvals'].includes(hash) ? hash : 'clients';
+        const tab = ['clients', 'store', 'finance', 'classes', 'notifications', 'approvals', 'settings'].includes(hash) ? hash : 'clients';
+
+        // Unsaved settings: put the address back and let the form ask first.
+        if (currentTab === 'settings' && tab !== 'settings' && !leaveSettingsTab(() => { window.location.hash = tab; })) {
+            const url = new URL(window.location.href);
+            url.hash = 'settings';
+            history.pushState({}, '', url);
+            return;
+        }
+        currentTab = tab;
+
         if (tab !== 'classes') stripClassParams();
 
         loadTab(tab);
@@ -73,6 +86,7 @@ export function loadTab(tab) {
     if (tab === 'classes') setTimeout(initClassesTab, 0);
     if (tab === 'notifications') setTimeout(initNotificationsTab, 0);
     if (tab === 'approvals') setTimeout(initApprovalsTab, 0);
+    if (tab === 'settings') setTimeout(initSettingsTab, 0);
 }
 
 export async function updateGlobalStats(date = '') {

@@ -23,6 +23,7 @@ use App\Repositories\Eloquent\StaticPage\StaticPageEloquentRepository;
 use App\Repositories\Eloquent\Testimonial\TestimonialEloquentRepository;
 use App\Repositories\Eloquent\User\UserEloquentRepository;
 use App\Services\AppSetting\AppSettingService;
+use App\Services\AppSetting\SettingCatalog;
 use App\Services\Booking\BookingService;
 use App\Services\BookingSession\BookingSessionService;
 use App\Services\ClassCategory\ClassCategoryService;
@@ -88,6 +89,7 @@ class ApplicationServiceProvider extends ServiceProvider
 
         $this->app->bind(AppSettingEloquentRepository::class);
         $this->app->bind(AppSettingService::class);
+        $this->app->singleton(SettingCatalog::class);
 
         $this->app->bind(StaticPageEloquentRepository::class);
         $this->app->bind(StaticPageService::class);
@@ -116,8 +118,8 @@ class ApplicationServiceProvider extends ServiceProvider
     public function boot(): void
     {
         // Admin URLs carry numeric ids into int-typed action parameters: a malformed id is a 404, not a 500.
-        foreach (['sessionId', 'bookingId', 'bookingSessionId', 'classId', 'imageId', 'userId', 'orderId', 'packageId', 'entryId'] as $idParameter) {
-            Route::pattern($idParameter, '[0-9]+');
+        foreach (['sessionId', 'bookingId', 'bookingSessionId', 'classId', 'imageId', 'userId', 'orderId', 'packageId', 'entryId', 'settingId'] as $idParameter) {
+            Route::pattern($idParameter, '[0-9]{1,18}'); // longer numbers do not fit an int
         }
 
         LanguageSwitch::configureUsing(function (LanguageSwitch $switch) {
@@ -130,6 +132,7 @@ class ApplicationServiceProvider extends ServiceProvider
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
         $this->configureFinancialAbilities();
+        Gate::define('settings.manage', fn (?User $user): bool => $user?->isAdmin() === true && $user->isActive());
         $this->configureModelProtections();
         $this->configureDatabase();
         $this->configurePasswordDefaults();

@@ -1,5 +1,5 @@
 {{-- /home/lenovo/work/projects/pilates/resources/views/landing/partials/_schedule.blade.php --}}
-@php $s = $landingData->settings; $deepScheme = $s->deepLinkScheme ?? 'thepilatesstudio'; @endphp
+@php $s = $landingData->settings; @endphp
 <section id="schedule" class="py-24 bg-slate-50 dark:bg-dark-800/50">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="text-center max-w-2xl mx-auto mb-16 reveal">
@@ -104,7 +104,7 @@
                                         {{ $session->availableSpots }} {{ __('landing.nav_classes') }}
                                     </span>
                                 @endif
-                                <button onclick="handleDeepLink(event, '{{ $deepScheme }}', {{ $session->id }})" class="px-4 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium transition-all hover:shadow-lg hover:shadow-primary-500/25">
+                                <button type="button" data-deep-link="{{ $s->deepLinkScheme }}://sessions/{{ $session->id }}" class="px-4 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium transition-all hover:shadow-lg hover:shadow-primary-500/25">
                                     {{ __('landing.open_app') }}
                                 </button>
                             @endif

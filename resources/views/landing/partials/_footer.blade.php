@@ -14,18 +14,10 @@
                 </a>
                 <p class="text-sm text-primary-300 leading-relaxed mb-6">{{ $s->siteTagline }}</p>
 
-                @php
-                    $socialEntries = array_filter([
-                        $s->socialInstagram ? json_decode($s->socialInstagram) : null,
-                        $s->socialFacebook ? json_decode($s->socialFacebook) : null,
-                        $s->socialTwitter ? json_decode($s->socialTwitter) : null,
-                        $s->socialYoutube ? json_decode($s->socialYoutube) : null,
-                    ]);
-                @endphp
                 <div class="flex gap-3">
-                    @foreach($socialEntries as $entry)
-                        <a href="{{ $entry->url ?? '#' }}" target="_blank" rel="noopener" class="w-10 h-10 rounded-xl bg-primary-800 hover:bg-primary-600 flex items-center justify-center transition-colors">
-                            <i data-lucide="{{ $entry->icon ?? 'globe' }}" class="w-5 h-5"></i>
+                    @foreach($s->socialLinks as $link)
+                        <a href="{{ $link['url'] }}" target="_blank" rel="noopener" class="w-10 h-10 rounded-xl bg-primary-800 hover:bg-primary-600 flex items-center justify-center transition-colors">
+                            <i data-lucide="{{ $link['icon'] }}" class="w-5 h-5"></i>
                         </a>
                     @endforeach
                 </div>

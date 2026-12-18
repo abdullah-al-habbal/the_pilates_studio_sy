@@ -87,6 +87,66 @@ dialog.rate-dialog::backdrop {
     background: rgb(15 23 42 / 0.95);
 }
 
+/* Rows of the previous answer while the server filters. */
+#settings-list[aria-busy='true'] {
+    opacity: 0.6;
+}
+
+/* On/off switch (settings): a native checkbox with role="switch". Logical insets, so it mirrors in Arabic. */
+.ops-switch {
+    appearance: none;
+    position: relative;
+    flex: none;
+    width: 3.25rem;
+    height: 1.875rem;
+    border-radius: 9999px;
+    background: var(--color-slate-500);
+    cursor: pointer;
+    transition: background-color 150ms;
+}
+
+.ops-switch::before {
+    content: '';
+    position: absolute;
+    inset-block-start: 0.1875rem;
+    inset-inline-start: 0.1875rem;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 9999px;
+    background: white;
+    transition: inset-inline-start 150ms;
+}
+
+.ops-switch:checked {
+    background: var(--color-primary-600);
+}
+
+.ops-switch:checked::before {
+    inset-inline-start: 1.5625rem;
+}
+
+.ops-switch:focus-visible {
+    outline: 3px solid var(--color-primary-400);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ops-switch,
+    .ops-switch::before {
+        transition: none;
+    }
+}
+
+@media (forced-colors: active) {
+    .ops-switch {
+        border: 1px solid ButtonText;
+    }
+
+    .ops-switch::before {
+        background: ButtonText;
+    }
+}
+
 .gradient-bg {
     background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
 }

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Resources\AppSettings;
 
-use App\Filament\Admin\Resources\AppSettings\Pages\EditAppSetting;
 use App\Filament\Admin\Resources\AppSettings\Pages\ListAppSettings;
 use App\Filament\Admin\Resources\AppSettings\Pages\ViewAppSetting;
 use App\Filament\Admin\Resources\AppSettings\Schemas\AppSettingForm;
@@ -19,6 +18,11 @@ use Illuminate\Database\Eloquent\Model;
 use LaraZeus\SpatieTranslatable\Resources\Concerns\Translatable;
 use UnitEnum;
 
+/**
+ * Read-only. Settings are edited in Operations → Settings only, which validates, detects conflicts and keeps a
+ * history; a second editor here would silently overwrite it. The Edit and Create pages are kept but have no route,
+ * and canEdit()/canCreate() refuse them.
+ */
 class AppSettingResource extends Resource
 {
     use Translatable;
@@ -69,7 +73,22 @@ class AppSettingResource extends Resource
         return false;
     }
 
+    public static function canEdit(Model $record): bool
+    {
+        return false;
+    }
+
     public static function canDelete(Model $record): bool
+    {
+        return false;
+    }
+
+    public static function canDeleteAny(): bool
+    {
+        return false;
+    }
+
+    public static function canReplicate(Model $record): bool
     {
         return false;
     }
@@ -99,7 +118,6 @@ class AppSettingResource extends Resource
         return [
             'index' => ListAppSettings::route('/'),
             'view' => ViewAppSetting::route('/{record}'),
-            'edit' => EditAppSetting::route('/{record}/edit'),
         ];
     }
 }

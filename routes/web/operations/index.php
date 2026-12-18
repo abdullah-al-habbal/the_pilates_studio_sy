@@ -18,4 +18,5 @@ Route::prefix('admin/operations')
         require __DIR__ . '/bookings.php';
         require __DIR__ . '/approvals.php';
         require __DIR__ . '/classes.php';
+        require __DIR__ . '/settings.php';
     });

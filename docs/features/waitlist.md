@@ -185,4 +185,4 @@ Mobile contract: [../api/mobile-waitlist.md](../api/mobile-waitlist.md).
 ## Setting descriptions
 
 `app_settings.description` is translatable (`{en, ar}`, migration `2026_12_11_000300`), edited per language in
-Filament → App Settings (language switcher). `config/app_settings.php` holds both languages for new databases.
+Operations → Settings ([app-settings.md](app-settings.md)). `config/app_settings.php` holds both languages for new databases.

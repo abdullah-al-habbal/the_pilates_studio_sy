@@ -295,6 +295,49 @@ const OperationsAPI = {
         return this.request("/admin/operations/clients", "POST", payload);
     },
 
+    // { group } or { search }: the server filters; meta = { group, groups: [{ key, label, count }], total }.
+    getSettings(params = {}) {
+        return this.request(`/admin/operations/settings?${new URLSearchParams(params).toString()}`);
+    },
+
+    getSetting(settingId) {
+        return this.request(`/admin/operations/settings/${settingId}`);
+    },
+
+    getSettingHistory(settingId, page = 1) {
+        return this.request(`/admin/operations/settings/${settingId}/history?page=${page}`);
+    },
+
+    // body = { versions: { field: version }, value?, description?: { en?, ar? } }: changed fields only.
+    // 409 SETTING_CONFLICT: errors = { fields, current }.
+    updateSetting(settingId, body) {
+        return this.request(`/admin/operations/settings/${settingId}`, "PUT", body);
+    },
+
+    // Multipart: request() sends JSON only. Errors carry the same fields as request().
+    async updateSettingImage(settingId, { versions, description = {}, image }) {
+        const form = new FormData();
+        Object.entries(versions).forEach(([field, version]) => form.append(`versions[${field}]`, version));
+        Object.entries(description).forEach(([locale, text]) => form.append(`description[${locale}]`, text));
+        if (image) form.append("image", image);
+
+        const response = await fetch(`/admin/operations/settings/${settingId}/image`, {
+            method: "POST",
+            headers: { Accept: "application/json", "X-CSRF-TOKEN": document.querySelector('meta[name="csrf-token"]').content },
+            body: form,
+        });
+        // A proxy that refuses a large upload answers with HTML, not JSON.
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+            const error = new Error(data.message || "");
+            Object.assign(error, { errors: data.errors ?? null, code: data.code ?? null, status: response.status, data });
+            throw error;
+        }
+
+        return data;
+    },
+
     getPendingExpenses() {
         return this.request("/admin/operations/approvals/pending");
     },

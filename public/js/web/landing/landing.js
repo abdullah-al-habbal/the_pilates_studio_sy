@@ -165,13 +165,15 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 
-window.handleDeepLink = function(event, scheme, sessionId) {
-    event.preventDefault();
+// The app link is data on the button, never code in the page.
+document.addEventListener('click', function(event) {
+    const button = event.target.closest('[data-deep-link]');
+    if (!button) return;
+
     const start = Date.now();
     const fallbackTimeout = 700;
-    const deepLink = scheme + '://sessions/' + sessionId;
 
-    window.location.href = deepLink;
+    window.location.href = button.dataset.deepLink;
 
     setTimeout(function() {
         const elapsed = Date.now() - start;
@@ -179,7 +181,7 @@ window.handleDeepLink = function(event, scheme, sessionId) {
             document.querySelector('#download').scrollIntoView({ behavior: 'smooth' });
         }
     }, fallbackTimeout);
-};
+});
 
 window.toggleLangDropdown = function() {
     const dropdown = document.getElementById('lang-dropdown');

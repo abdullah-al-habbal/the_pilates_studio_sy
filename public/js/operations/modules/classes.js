@@ -137,6 +137,9 @@ function syncListControls() {
 }
 
 function syncListUrl({ replace = false } = {}) {
+    // A slow first load can finish after another tab was opened: the address is no longer ours.
+    if (!document.getElementById('classes-search')) return;
+
     const url = new URL(window.location.href);
     const params = [
         ['search', state.search, ''],

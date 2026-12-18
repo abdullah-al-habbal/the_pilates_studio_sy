@@ -42,6 +42,8 @@
   stores a session value that token requests never read.
 - `lang/` is ignored: `resources/lang` exists, so Laravel loads only that (`Application.php` langPath). Files in
   `lang/{en,ar}` (`notifications.php`, `landing.php`) are dead until merged into `resources/lang`.
-- `AppSettingService::get()` never converts by type (the enum-cast `type` is compared with strings), so booleans and
-  numbers come back as strings; `LandingSettingsVO` and `WaitlistSettings` cast themselves. Fixing it needs a caller audit.
-- `AppSettingSeeder` (`updateOrCreate`) resets admin-edited setting values; it only runs on `[fresh-migrate]`.
+- Scheduler → walk-in → new member shows every refusal that belongs to no field (inactive class, unusable walk-in price) only
+  as "check the form", and stays blocked until the window is reopened (`public/js/scheduler/walkin.js`, `submitNew`).
+- What the mobile app does with `maintenance_mode`, and which app settings it reads at all, is not known from this repository
+  ([features/app-settings.md](../features/app-settings.md)).
+- `landing/static-page.blade.php` prints the content of static pages unescaped: whoever edits them can add scripts to the website.

@@ -12,7 +12,10 @@ class EnsureUserIsAdmin
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (! $request->user()?->isAdmin()) {
+        $user = $request->user();
+
+        // Same rule as User::canAccessPanel(): a deactivated admin loses access at once, not when the session ends.
+        if (! $user?->isAdmin() || ! $user->isActive()) {
             abort(403, 'Unauthorized. Admin access required.');
         }
 

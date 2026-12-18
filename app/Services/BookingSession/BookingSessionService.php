@@ -501,7 +501,7 @@ class BookingSessionService
                     ]);
                 }
 
-                $price = (int) $this->appSettings->get('walk_in_price', 16);
+                $price = $this->walkInPrice();
                 $package = $this->packageRepo->findOrCreateWalkInPackage($price);
 
                 $currencyId = $this->pricingService->getBaseCurrencyId();
@@ -710,5 +710,20 @@ class BookingSessionService
                 'booking_id' => 'This package is not in an active state.',
             ]);
         }
+    }
+
+    /**
+     * Whole units of the base currency. A decimal saved by an older screen is cut, as it always was; a price that
+     * is not a positive number stops the booking instead of charging a guess.
+     */
+    private function walkInPrice(): int
+    {
+        $stored = $this->appSettings->raw('walk_in_price');
+
+        if ($stored !== null && (! is_numeric($stored) || (int) $stored < 1)) {
+            throw ValidationException::withMessages(['user_id' => __('dashboard.operations_ui.errors.walk_in_price_invalid')]);
+        }
+
+        return (int) $this->appSettings->value('walk_in_price');
     }
 }
