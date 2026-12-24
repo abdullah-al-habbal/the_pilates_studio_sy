@@ -14,6 +14,7 @@ final class ListTestimonialsRequest extends TestimonialRequest
         return [
             'search' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', Rule::in(['all', 'shown', 'hidden'])],
+            'sort' => ['nullable', Rule::in(['order', 'newest', 'oldest'])],
             'page' => ['nullable', 'integer', 'min:1'],
         ];
     }
@@ -23,6 +24,7 @@ final class ListTestimonialsRequest extends TestimonialRequest
         return new ListTestimonialsCommand(
             search: (string) $this->validated('search'),
             status: $this->validated('status') ?? 'all',
+            sort: $this->validated('sort') ?? 'order',
             page: (int) ($this->validated('page') ?? 1),
         );
     }

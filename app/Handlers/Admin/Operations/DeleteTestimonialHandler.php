@@ -29,4 +29,32 @@ final readonly class DeleteTestimonialHandler
         $this->photos->discard($path);
         $this->logger->warning('Testimonial deleted', ['testimonial_id' => $testimonialId, 'actor_id' => $actorId]);
     }
+
+    /**
+     * All or nothing. One that another admin already deleted is skipped.
+     *
+     * @param  list<int>  $testimonialIds
+     *
+     * @return int how many were deleted
+     */
+    public function handleMany(array $testimonialIds, int $actorId): int
+    {
+        $paths = DB::transaction(function () use ($testimonialIds): array {
+            $paths = [];
+
+            foreach ($this->testimonials->allOrderedForUpdate()->whereIn('id', $testimonialIds) as $testimonial) {
+                $this->testimonials->delete($testimonial);
+                $paths[$testimonial->id] = $testimonial->avatar;
+            }
+
+            return $paths;
+        });
+
+        foreach ($paths as $testimonialId => $path) {
+            $this->photos->discard($path);
+            $this->logger->warning('Testimonial deleted', ['testimonial_id' => $testimonialId, 'actor_id' => $actorId]);
+        }
+
+        return count($paths);
+    }
 }

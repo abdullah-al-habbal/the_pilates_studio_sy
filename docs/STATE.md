@@ -48,7 +48,7 @@ Operations and Scheduler routes. Migrations `2026_12_18_000100` and `000200` hav
 they must follow `2026_12_11_000200` and `000300`. Full suite: 836 passed. `tests/Browser/run.sh`: 74 passed.
 
 ## Testimonials in the Operations panel (2026-12-24)
-On local `dev` only, not pushed or deployed: Operations → Testimonials is the only editor, Filament is view-only
+On local `dev` only, not pushed or deployed: Operations → Testimonials is the only editor, the Filament resource is deleted
 ([features/testimonials.md](features/testimonials.md)). No migration. Also fixes the website section breaking when a
 testimonial had no role or photo.
 

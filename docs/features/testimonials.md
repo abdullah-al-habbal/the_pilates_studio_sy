@@ -1,13 +1,15 @@
 # Testimonials (Operations → Testimonials)
 
 What clients say about the studio, shown on the website home page. Managed in the Operation Panel by active admins
-(`testimonials.manage`). Filament (`/admin/testimonials`) is view-only and links to the panel.
+(`testimonials.manage`). There is no Filament resource.
 
 ## What staff can do
 
-- Search (name, role and text, English and Arabic) and show all, on the website, or hidden. 20 per page.
+- Search (name, role and text, English and Arabic), show all, on the website, or hidden, and sort by website order,
+  newest or oldest. 20 per page. Each card shows when it was added and changed.
 - Add and edit. Name (100) and text (500) are required in both languages; role (100) and photo are optional.
-- Move up and down (only with no search or filter), show or hide, delete (permanent, removes the photo file).
+- Move up and down (only in website order with no search or filter), show or hide, delete one or several
+  (permanent, removes the photo files).
 
 ## Rules
 

@@ -102,6 +102,23 @@ await page.click(`${D} [data-confirm=delete]`);
 await closed();
 check((await cards.count()) === 3, "it is deleted");
 
+await page.selectOption("#testimonials-sort", "newest");
+await idle();
+check((await page.locator("[data-testimonial-action=up]").count()) === 0, "no order buttons when sorted by date");
+await page.selectOption("#testimonials-sort", "order");
+await idle();
+
+await page.locator("#testimonials-list [data-select]").first().check();
+await page.locator("[data-bulk=delete]").click();
+check(await page.evaluate(() => document.activeElement.hasAttribute("data-close")), "deleting several starts on Cancel");
+await page.click(`${D} [data-close].min-h-11`);
+await closed();
+check((await cards.count()) === 3, "Cancel keeps them");
+await page.locator("[data-select-all]").check();
+check((await page.locator("#testimonials-list [data-select]:checked").count()) === 3, "Select all marks the page");
+await page.locator("[data-select-all]").uncheck();
+check((await page.locator("[data-bulk]").count()) === 0, "unselecting hides the actions");
+
 await page.setViewportSize({ width: 375, height: 800 });
 for (const locale of ["en", "ar"]) {
     await open(locale);

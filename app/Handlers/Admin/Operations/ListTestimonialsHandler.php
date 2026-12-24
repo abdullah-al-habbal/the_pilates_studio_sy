@@ -33,6 +33,10 @@ final readonly class ListTestimonialsHandler
                     ...array_values($row->getTranslations('quote')),
                 ]), $command->search),
             ))
+            ->when($command->sort !== 'order', fn ($rows) => $rows->sortBy([
+                ['created_at', $command->sort === 'newest' ? 'desc' : 'asc'],
+                ['id', $command->sort === 'newest' ? 'desc' : 'asc'],
+            ]))
             ->values();
 
         // Deleting the last row of the last page must not leave an empty page.

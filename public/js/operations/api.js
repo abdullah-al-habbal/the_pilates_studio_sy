@@ -373,6 +373,10 @@ const OperationsAPI = {
         return this.request(`/admin/operations/testimonials/${id}/visibility`, "POST", { is_active: isActive });
     },
 
+    deleteTestimonials(ids) {
+        return this.request("/admin/operations/testimonials/bulk-delete", "POST", { ids });
+    },
+
     deleteTestimonial(id) {
         return this.request(`/admin/operations/testimonials/${id}`, "DELETE");
     },

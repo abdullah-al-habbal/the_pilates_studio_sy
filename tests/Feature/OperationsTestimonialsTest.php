@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Enums\UserStatusEnum;
-use App\Filament\Admin\Resources\Testimonials\TestimonialResource;
 use App\Models\Testimonial;
 use App\Models\User;
 use App\ValueObjects\Landing\LandingTestimonialVO;
@@ -198,15 +197,33 @@ final class OperationsTestimonialsTest extends TestCase
     }
 
     #[Test]
-    public function filament_is_view_only(): void
+    public function the_list_can_be_sorted_by_date_added(): void
     {
-        $row = $this->make();
+        $older = $this->make(['sort_order' => 2, 'created_at' => now()->subWeek()]);
+        $newer = $this->make(['sort_order' => 1]);
 
-        $this->assertFalse(TestimonialResource::canCreate());
-        $this->assertFalse(TestimonialResource::canEdit($row));
-        $this->assertFalse(TestimonialResource::canDelete($row));
-        $this->assertSame(['index', 'view'], array_keys(TestimonialResource::getPages()));
-        $this->get('/admin/testimonials')->assertOk()->assertSee('#testimonials', false);
-        $this->get("/admin/testimonials/{$row->id}")->assertOk();
+        $this->assertSame([$newer->id, $older->id], $this->ids());
+        $this->assertSame([$newer->id, $older->id], $this->ids('?sort=newest'));
+        $this->assertSame([$older->id, $newer->id], $this->ids('?sort=oldest'));
+        $this->assertNotNull($this->getJson(self::URL . "/{$older->id}")->json('data.created_at'));
+        $this->getJson(self::URL . '?sort=name')->assertJsonValidationErrors('sort');
+    }
+
+    #[Test]
+    public function several_can_be_deleted_at_once_with_their_photos(): void
+    {
+        Storage::disk('public')->put('testimonials/x.webp', 'x');
+        $first = $this->make(['avatar' => 'testimonials/x.webp']);
+        $second = $this->make(['sort_order' => 2]);
+        $kept = $this->make(['sort_order' => 3]);
+
+        $this->postJson(self::URL . '/bulk-delete', ['ids' => []])->assertJsonValidationErrors('ids');
+        $this->postJson(self::URL . '/bulk-delete', ['ids' => [$first->id, $second->id, 999999]])
+            ->assertOk()->assertJsonPath('data.deleted', 2);
+
+        $this->assertSame([$kept->id], $this->ids());
+        Storage::disk('public')->assertMissing('testimonials/x.webp');
+
+        $this->actingAs(User::factory()->create())->postJson(self::URL . '/bulk-delete', ['ids' => [$kept->id]])->assertForbidden();
     }
 }

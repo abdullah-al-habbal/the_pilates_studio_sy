@@ -17,14 +17,24 @@
             <input id="testimonials-search" type="search" enterkeyhint="search" autocomplete="off" maxlength="100" dir="auto" placeholder="{{ $t('search_placeholder') }}"
                 class="w-full rounded-xl border border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 px-4 py-3 text-base outline-none focus:ring-2 focus:ring-primary-500">
         </search>
+        <div class="flex flex-wrap items-end gap-3">
         <div role="group" aria-label="{{ $t('filter_label') }}" class="flex flex-wrap gap-2">
             @foreach (['all', 'shown', 'hidden'] as $status)
                 <button type="button" data-testimonial-status="{{ $status }}" aria-pressed="{{ $status === 'all' ? 'true' : 'false' }}"
                     class="min-h-11 rounded-xl px-4 py-2 text-sm font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 aria-pressed:bg-primary-600 aria-pressed:text-white">{{ $t("filter_{$status}") }}</button>
             @endforeach
         </div>
+            <label class="flex items-center gap-2 text-sm font-semibold">{{ $t('sort_label') }}
+                <select id="testimonials-sort" class="min-h-11 rounded-xl border border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2 text-base">
+                    @foreach (['order', 'newest', 'oldest'] as $sort)
+                        <option value="{{ $sort }}">{{ $t("sort_{$sort}") }}</option>
+                    @endforeach
+                </select>
+            </label>
+        </div>
     </div>
     <p id="testimonials-summary" role="status" class="text-sm text-slate-500 dark:text-slate-400"></p>
+    <div id="testimonials-bulk"></div>
     <div id="testimonials-list" class="space-y-3 aria-busy:opacity-60">
         <p class="glass-card rounded-2xl p-8 text-center text-slate-500">{{ $t('loading') }}</p>
     </div>
