@@ -4,10 +4,26 @@ namespace Database\Factories;
 
 use App\Enums\ClassSessionStatusEnum;
 use App\Models\Classes;
+use App\Models\ClassSession;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Carbon;
 
 class ClassSessionFactory extends Factory
 {
+    /** Creating a class generates its sessions: step off a slot one of them already holds. */
+    public function configure(): static
+    {
+        return $this->afterMaking(function (ClassSession $session): void {
+            while (ClassSession::withTrashed()
+                ->where('class_id', $session->class_id)
+                ->whereDate('date', $session->date)
+                ->where('start_time', $session->start_time)
+                ->exists()) {
+                $session->start_time = Carbon::parse($session->start_time)->addMinute()->format('H:i:s');
+            }
+        });
+    }
+
     public function definition(): array
     {
         $startHour = $this->faker->randomElement([7, 8, 9, 10, 17, 18]);
