@@ -304,43 +304,6 @@ function paginationSummary(meta) {
     )}</span>`;
 }
 
-async function showClass(classId) {
-    try {
-        const response = await OperationsAPI.getClass(classId);
-        const item = response.data;
-        const sessions = (item.sessions ?? []).map((session) => `<li class="flex justify-between gap-3 py-2 border-b border-slate-100 dark:border-slate-800"><span>${escapeHtml(session.date)} · ${escapeHtml(formatTime(session.start_time))}</span><span>${session.available_spots}/${session.total_spots} ${session.booking_sessions_count ? '' : `<button data-session-edit="${session.id}" class="ml-2 text-primary-600">${escapeHtml(t('edit', 'Edit'))}</button><button data-session-delete="${session.id}" class="ml-2 text-rose-600">×</button>`}</span></li>`).join('') || `<li class="text-slate-400">${escapeHtml(t('no_sessions', 'No sessions'))}</li>`;
-        const images = (item.images ?? []).map((image) => `<div class="relative"><img src="${escapeHtml(image.image_url)}" alt="" class="h-20 w-20 rounded-lg object-cover"><div class="absolute inset-x-0 bottom-0 flex gap-1 bg-slate-950/60 p-1 text-[10px]"><button data-image-primary="${image.id}" class="text-white">${image.is_primary ? '★' : '☆'}</button><button data-image-delete="${image.id}" class="text-rose-200">×</button></div></div>`).join('');
-        OperationsUI.openModal(escapeHtml(item.display_title), `<div class="space-y-5"><div class="grid md:grid-cols-3 gap-3 text-sm"><div><b>${escapeHtml(t('category', 'Category'))}</b><br>${escapeHtml(item.category?.display_name || '—')}</div><div><b>${escapeHtml(t('capacity', 'Capacity'))}</b><br>${item.total_spots}</div><div><b>${escapeHtml(t('bookings', 'Bookings'))}</b><br>${item.booking_sessions_count}</div></div><div><b>${escapeHtml(t('schedule', 'Schedule'))}</b><p class="text-slate-500">${escapeHtml(item.schedule.start_date)} – ${escapeHtml(item.schedule.end_date)} · ${escapeHtml(formatTime(item.schedule.start_time))} – ${escapeHtml(formatTime(item.schedule.end_time))}</p></div><div><div class="flex justify-between"><b>${escapeHtml(t('sessions', 'Sessions'))}</b><button id="session-add" class="text-primary-600 font-bold text-sm">+ ${escapeHtml(t('add_session', 'Add session'))}</button></div><ul class="text-sm">${sessions}</ul></div><div><b>${escapeHtml(t('images', 'Images'))}</b><div class="mt-2 flex flex-wrap gap-2">${images}<label class="h-20 w-20 rounded-lg border border-dashed flex items-center justify-center cursor-pointer text-xl">+<input id="class-image-upload" type="file" accept="image/jpeg,image/png,image/webp" class="hidden"></label></div></div><div class="flex flex-wrap gap-2"><button id="class-edit" class="px-4 py-2 rounded-xl bg-primary-600 text-white font-bold">${escapeHtml(t('edit', 'Edit'))}</button>${detailActions(item)}</div></div>`);
-        document.getElementById('class-edit')?.addEventListener('click', () => openWizard(item));
-        bindDetailActions(item);
-        document.getElementById('class-image-upload')?.addEventListener('change', async (event) => {
-            const file = event.currentTarget.files?.[0]; if (!file) return;
-            try { await OperationsAPI.uploadClassImage(item.id, file, !(item.images ?? []).length); showClass(item.id); } catch (error) { OperationsUI.toast(error.message, 'error'); }
-        });
-        document.querySelectorAll('[data-image-primary]').forEach((button) => button.addEventListener('click', async () => { try { await OperationsAPI.setPrimaryClassImage(item.id, button.dataset.imagePrimary); showClass(item.id); } catch (error) { OperationsUI.toast(error.message, 'error'); } }));
-        document.querySelectorAll('[data-image-delete]').forEach((button) => button.addEventListener('click', async () => { try { await OperationsAPI.deleteClassImage(item.id, button.dataset.imageDelete); showClass(item.id); } catch (error) { OperationsUI.toast(error.message, 'error'); } }));
-        document.getElementById('session-add')?.addEventListener('click', () => openSessionForm(item));
-        document.querySelectorAll('[data-session-edit]').forEach((button) => button.addEventListener('click', () => {
-            openSessionForm(item, item.sessions.find((session) => Number(session.id) === Number(button.dataset.sessionEdit)));
-        }));
-        document.querySelectorAll('[data-session-delete]').forEach((button) => button.addEventListener('click', () => {
-            confirmMutation(t('delete_confirm', 'Delete this session?'), () => OperationsAPI.deleteClassSession(item.id, button.dataset.sessionDelete));
-        }));
-    } catch (error) { OperationsUI.toast(error.message, 'error'); }
-}
-
-function detailActions(item) {
-    if (item.trashed) return `<button data-class-restore="${item.id}" class="px-4 py-2 rounded-xl bg-emerald-600 text-white font-bold">${escapeHtml(t('restore', 'Restore'))}</button><button data-class-force="${item.id}" class="px-4 py-2 rounded-xl bg-rose-600 text-white font-bold">${escapeHtml(t('force_delete', 'Delete permanently'))}</button>`;
-    return `<button data-class-status="${item.id}" data-status="${item.status === 'active' ? 'inactive' : 'active'}" class="px-4 py-2 rounded-xl bg-amber-500 text-white font-bold">${escapeHtml(item.status === 'active' ? t('deactivate', 'Mark inactive') : t('activate', 'Reactivate'))}</button><button data-class-delete="${item.id}" class="px-4 py-2 rounded-xl bg-rose-600 text-white font-bold">${escapeHtml(t('delete', 'Delete'))}</button>`;
-}
-
-function bindDetailActions(item) {
-    document.querySelector('[data-class-status]')?.addEventListener('click', async (event) => mutate(item.id, () => OperationsAPI.setClassStatus(item.id, event.currentTarget.dataset.status)));
-    document.querySelector('[data-class-delete]')?.addEventListener('click', async () => confirmMutation(t('delete_confirm', 'Delete this class?'), () => OperationsAPI.deleteClass(item.id)));
-    document.querySelector('[data-class-restore]')?.addEventListener('click', async () => mutate(item.id, () => OperationsAPI.restoreClass(item.id)));
-    document.querySelector('[data-class-force]')?.addEventListener('click', async () => confirmMutation(t('force_confirm', 'Permanently delete this class and its images?'), () => OperationsAPI.forceDeleteClass(item.id)));
-}
-
 async function mutate(id, action) {
     try { await action(); OperationsUI.closeModal(); OperationsUI.toast(t('saved', 'Saved.'), 'success'); loadClasses(); } catch (error) { OperationsUI.toast(error.message, 'error'); }
 }
@@ -656,15 +619,6 @@ async function nextWizard() {
 function showWizardErrors(messages) { const container = document.getElementById('class-wizard-errors'); if (!container) return; container.textContent = messages.join(' '); container.classList.remove('hidden'); }
 function showWizardError(error) { showWizardErrors(error.errors ? Object.values(error.errors).flat() : [error.message]); }
 
-function openSessionForm(item, session = null) {
-    const value = session || { date: localDateValue(), start_time: item.schedule.start_time, end_time: item.schedule.end_time, total_spots: item.total_spots, status: 'scheduled' };
-    OperationsUI.openModal(escapeHtml(session ? t('edit_session', 'Edit session') : t('add_session', 'Add session')), `<form id="class-session-form" class="grid md:grid-cols-2 gap-4"><label>${escapeHtml(t('start_date', 'Date'))}<input name="date" data-operations-picker="date" class="field" value="${escapeHtml(value.date)}"></label><label>${escapeHtml(t('capacity', 'Capacity'))}<input name="total_spots" type="number" min="1" class="field" value="${value.total_spots}"></label><label>${escapeHtml(t('start_time', 'Start time'))}<input name="start_time" data-operations-picker="time" class="field" value="${escapeHtml(value.start_time)}"></label><label>${escapeHtml(t('end_time', 'End time'))}<input name="end_time" data-operations-picker="time" class="field" value="${escapeHtml(value.end_time)}"></label><label>${escapeHtml(t('status', 'Status'))}<select name="status" class="field"><option value="scheduled" ${value.status === 'scheduled' ? 'selected' : ''}>scheduled</option><option value="cancelled" ${value.status === 'cancelled' ? 'selected' : ''}>cancelled</option></select></label><button class="self-end px-4 py-2 rounded-xl bg-primary-600 text-white font-bold">${escapeHtml(t('save', 'Save'))}</button></form>`);
-    document.getElementById('class-session-form')?.addEventListener('submit', async (event) => {
-        event.preventDefault(); const payload = Object.fromEntries(new FormData(event.currentTarget));
-        try { await (session ? OperationsAPI.updateClassSession(item.id, session.id, payload) : OperationsAPI.createClassSession(item.id, payload)); showClass(item.id); } catch (error) { OperationsUI.toast(error.message, 'error'); }
-    });
-}
-
 window.openOperationsClassWizard = openWizard;
 
 export async function initClassEditPage() {
@@ -681,7 +635,60 @@ export async function initClassEditPage() {
     }
 }
 
+const failure = (error) => (error.errors ? Object.values(error.errors).flat().join(' ') : error.message);
+
+// The class page: its sessions and photos. Each change reloads, so the page shows what the server stored.
+function bindSessionsAndImages() {
+    const page = document.getElementById('class-detail');
+    if (!page) return;
+
+    const id = page.dataset.classId;
+    const run = async (action) => {
+        try {
+            await action();
+            window.location.reload();
+        } catch (error) { OperationsUI.toast(failure(error), 'error'); }
+    };
+    const confirmed = async (message) => (await Swal.fire({ titleText: message, icon: 'warning', showCancelButton: true, confirmButtonColor: '#e11d48', confirmButtonText: t('delete', 'Delete'), cancelButtonText: t('back', 'Back') })).isConfirmed;
+
+    page.addEventListener('click', async (event) => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        const { sessionEdit, sessionDelete, imagePrimary, imageDelete } = button.dataset;
+
+        if (button.matches('[data-session-add]')) openSessionForm(id, null, run);
+        else if (sessionEdit) openSessionForm(id, JSON.parse(sessionEdit), run);
+        else if (sessionDelete && await confirmed(t('delete_session_confirm', 'Delete this session?'))) run(() => OperationsAPI.deleteClassSession(id, sessionDelete));
+        else if (imagePrimary) run(() => OperationsAPI.setPrimaryClassImage(id, imagePrimary));
+        else if (imageDelete && await confirmed(t('delete_image_confirm', 'Delete this photo?'))) run(() => OperationsAPI.deleteClassImage(id, imageDelete));
+    });
+
+    page.querySelector('[data-image-upload]')?.addEventListener('change', (event) => {
+        const file = event.currentTarget.files?.[0];
+        if (file) run(() => OperationsAPI.uploadClassImage(id, file, event.target.dataset.first === '1'));
+    });
+}
+
+function openSessionForm(classId, session, run) {
+    const template = document.getElementById('class-session-template');
+    OperationsUI.openModal(escapeHtml(session ? t('edit_session', 'Edit session') : t('add_session', 'Add session')), template.innerHTML);
+    const form = document.querySelector('#modal-container form');
+
+    Object.entries(session ?? {}).forEach(([name, value]) => {
+        const field = form.elements.namedItem(name);
+        if (field) field.value = value;
+    });
+    if (!session) form.elements.namedItem('date').value = localDateValue();
+
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const payload = Object.fromEntries(new FormData(form));
+        run(() => (session ? OperationsAPI.updateClassSession(classId, session.id, payload) : OperationsAPI.createClassSession(classId, payload)));
+    });
+}
+
 export function initClassDetailPage() {
+    bindSessionsAndImages();
     document.getElementById('class-capacity-form')?.addEventListener('submit', async (event) => {
         event.preventDefault();
         const form = event.currentTarget;
@@ -705,7 +712,8 @@ export function initClassDetailPage() {
                 window.location.assign('/admin/operations#classes');
                 return;
             }
-            await OperationsAPI.setClassStatus(classId, button.dataset.status);
+            if (button.dataset.detailClassAction === 'restore') await OperationsAPI.restoreClass(classId);
+            else await OperationsAPI.setClassStatus(classId, button.dataset.status);
             window.location.reload();
         } catch (error) { OperationsUI.toast(error.message, 'error'); }
     }));

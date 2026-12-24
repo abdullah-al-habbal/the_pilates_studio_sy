@@ -53,4 +53,4 @@ SERVER=$!
 for _ in $(seq 50); do curl -so /dev/null "http://127.0.0.1:$PORT/admin/login" && break; sleep 0.2; done
 
 BASE="http://127.0.0.1:$PORT" BUILD="$TMP/build" STORAGE="$TMP/storage/app/public" PLAYWRIGHT_DIR="$PLAYWRIGHT_DIR" CHROME="$CHROME" \
-    sh -c 'node tests/Browser/settings.mjs && node tests/Browser/testimonials.mjs && node tests/Browser/records.mjs'
+    sh -c 'node tests/Browser/settings.mjs && node tests/Browser/testimonials.mjs && node tests/Browser/records.mjs && node tests/Browser/classes.mjs'

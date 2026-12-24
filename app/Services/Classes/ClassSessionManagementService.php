@@ -10,6 +10,7 @@ use App\Models\ClassSession;
 use App\Services\Validation\ClassScheduleValidationService;
 use App\Services\Validation\SessionConflictDetector;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -27,6 +28,16 @@ final readonly class ClassSessionManagementService
             $class = Classes::query()->lockForUpdate()->findOrFail($classId);
             $attributes = $this->validatedAttributes($class, $attributes);
 
+            // The slot of a deleted session still counts in the unique index: bring that row back.
+            $deleted = $this->inSlot($class, $attributes)->onlyTrashed()->first();
+
+            if ($deleted !== null) {
+                $deleted->restore();
+                $deleted->update($attributes);
+
+                return $deleted->refresh();
+            }
+
             return ClassSession::query()->create(['class_id' => $class->id, ...$attributes]);
         });
     }
@@ -42,7 +53,11 @@ final readonly class ClassSessionManagementService
             if ($session->bookingSessions()->exists() && collect($attributes)->some(
                 fn (mixed $value, string $key): bool => $session->getAttribute($key) != $value,
             )) {
-                throw ValidationException::withMessages(['session' => 'A booked session cannot be changed.']);
+                throw ValidationException::withMessages(['session' => __('dashboard.operations_ui.classes.booked_session_change')]);
+            }
+
+            if ($this->inSlot($class, $attributes)->onlyTrashed()->whereKeyNot($session->id)->exists()) {
+                throw ValidationException::withMessages(['date' => __('dashboard.operations_ui.classes.slot_taken')]);
             }
 
             $session->update($attributes);
@@ -58,11 +73,20 @@ final readonly class ClassSessionManagementService
                 ->sessions()->lockForUpdate()->findOrFail($sessionId);
 
             if ($session->bookingSessions()->exists()) {
-                throw ValidationException::withMessages(['session' => 'A booked session cannot be deleted.']);
+                throw ValidationException::withMessages(['session' => __('dashboard.operations_ui.classes.booked_session_delete')]);
             }
 
             $session->delete();
         });
+    }
+
+    /** @param array<string, mixed> $attributes validated ones */
+    private function inSlot(Classes $class, array $attributes): Builder
+    {
+        return ClassSession::query()
+            ->where('class_id', $class->id)
+            ->whereDate('date', $attributes['date'])
+            ->where('start_time', $attributes['start_time']);
     }
 
     /** @param array<string, mixed> $attributes @return array<string, mixed> */
