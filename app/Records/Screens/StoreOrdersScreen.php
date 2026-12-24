@@ -18,6 +18,8 @@ use App\Services\Merchandise\MerchandiseOrderService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
@@ -165,11 +167,32 @@ final class StoreOrdersScreen extends Screen
         ));
     }
 
+    /** Deleting an order erases its sale from the revenue figures, so money is protected. */
     public function canDelete(Model $record): bool|string
     {
-        return Refund::query()->where('refundable_type', 'merchandise_orders')->where('refundable_id', $record->getKey())->exists()
-            ? $this->text('delete_blocked')
-            : true;
+        $refunded = Refund::query()
+            ->whereIn('refundable_type', [MerchandiseOrder::class, $record->getTable()])
+            ->where('refundable_id', $record->getKey())
+            ->exists();
+
+        if ($refunded) {
+            return $this->text('delete_blocked');
+        }
+
+        return $record->paymentEntries()->exists() && ! Auth::user()?->isMainAdmin() ? $this->text('delete_paid') : true;
+    }
+
+    public function bulkActions(): array
+    {
+        return [];
+    }
+
+    /** Locked, so that two deletes at once cannot both put the stock back. */
+    public function delete(Model $record, User $actor): void
+    {
+        DB::transaction(function () use ($record): void {
+            MerchandiseOrder::query()->lockForUpdate()->find($record->getKey())?->delete();
+        });
     }
 
     public function detail(Model $record): array

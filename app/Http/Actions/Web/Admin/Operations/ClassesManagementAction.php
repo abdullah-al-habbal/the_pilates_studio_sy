@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Actions\Web\Admin\Operations;
 
+use App\Actions\ApplyCapacityToFutureSessionsAction;
 use App\Enums\ClassSessionStatusEnum;
 use App\Enums\ClassStatusEnum;
 use App\Enums\WeekdayEnum;
@@ -283,6 +284,19 @@ final readonly class ClassesManagementAction
         return new ClassManagementResource(
             $this->lifecycle->setStatus($classId, ClassStatusEnum::from($data['status'])),
         );
+    }
+
+    /** A new capacity for the class and every session still to come. */
+    public function applyCapacity(Request $request, int $classId, ApplyCapacityToFutureSessionsAction $apply): JsonResponse
+    {
+        $data = $request->validate([
+            'capacity' => ['required', 'integer', 'min:1', 'max:999'],
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+
+        $result = $apply->execute(Classes::query()->findOrFail($classId), (int) $data['capacity'], $data['reason']);
+
+        return response()->json(['data' => ['affected' => $result['affected']]]);
     }
 
     public function destroy(int $classId): JsonResponse

@@ -6,6 +6,7 @@ namespace App\Http\Resources\Admin\Operations;
 
 use App\Models\Classes;
 use App\Models\ClassSession;
+use App\Support\Html\SafeHtml;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -22,7 +23,8 @@ final class ClassManagementResource extends JsonResource
             'id' => $class->id,
             'title' => $class->getTranslations('title'),
             'display_title' => $class->getTranslation('title', $locale, false) ?: $class->getTranslation('title', 'en'),
-            'about' => $class->getTranslations('about'),
+            // Formatted text is cleaned before it reaches the editor; plain text is left as typed.
+            'about' => array_map(fn (?string $text): ?string => $text !== null && $text !== strip_tags($text) ? SafeHtml::clean($text) : $text, $class->getTranslations('about')),
             'status' => $class->status->value,
             'trashed' => $class->trashed(),
             'instructor' => $class->instructor === null ? null : [

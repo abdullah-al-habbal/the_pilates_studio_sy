@@ -182,10 +182,22 @@ final class UsersScreen extends Screen
 
         $has = Booking::query()->withoutGlobalScopes()->where('user_id', $record->getKey())->exists()
             || MerchandiseOrder::query()->where('customer_id', $record->getKey())->exists()
-            || Refund::query()->where('user_id', $record->getKey())->exists()
+            || Refund::query()->where('user_id', $record->getKey())->orWhere('refunded_by', $record->getKey())->exists()
             || ClubExpense::query()->withoutGlobalScopes()->where('recorded_by', $record->getKey())->exists();
 
         return $has ? $this->text('force_blocked') : true;
+    }
+
+    public function restore(Model $record, User $actor): void
+    {
+        $taken = User::query()->where(fn (Builder $query) => $query->where('phone_number', $record->phone_number)
+            ->when($record->email, fn (Builder $query, string $email) => $query->orWhere('email', $email)))->exists();
+
+        if ($taken) {
+            throw new RecordRefusedException($this->text('restore_taken'));
+        }
+
+        parent::restore($record, $actor);
     }
 
     /** @param iterable<Model> $rows */
@@ -307,7 +319,6 @@ final class UsersScreen extends Screen
                     [$this->text('can_reserve'), $yes($record->can_reserve_class)],
                 ]],
                 ['title' => $this->text('audit'), 'items' => [
-                    [$this->text('otp'), $record->otp_code],
                     [$this->text('otp_expires'), $this->date($record->otp_expires_at, true)],
                     [$this->text('device'), $record->fcm_token === null ? '—' : str($record->fcm_token)->limit(30)->toString()],
                     [$this->text('deactivated_at'), $this->date($record->deactivated_at, true)],

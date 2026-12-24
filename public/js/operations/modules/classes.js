@@ -682,6 +682,19 @@ export async function initClassEditPage() {
 }
 
 export function initClassDetailPage() {
+    document.getElementById('class-capacity-form')?.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const submit = form.querySelector('[type="submit"]');
+        submit.disabled = true;
+        try {
+            await OperationsAPI.request(`/admin/operations/classes/${form.dataset.classId}/capacity`, 'POST', Object.fromEntries(new FormData(form)));
+            window.location.reload();
+        } catch (error) {
+            OperationsUI.toast(error.message, 'error');
+            submit.disabled = false;
+        }
+    });
     document.querySelectorAll('[data-detail-class-action]').forEach((button) => button.addEventListener('click', async () => {
         const classId = button.dataset.classId;
         try {

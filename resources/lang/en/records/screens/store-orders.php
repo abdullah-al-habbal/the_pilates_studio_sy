@@ -33,6 +33,7 @@ return [
         'sort_total' => 'Highest paid',
         'sort_person' => 'Client',
         'sort_rate' => 'Exchange rate',
+        'delete_paid' => 'This order has been paid. Only the main admin can delete it.',
         'delete_blocked' => 'This order has a refund, so it is kept.',
     ],
 ];

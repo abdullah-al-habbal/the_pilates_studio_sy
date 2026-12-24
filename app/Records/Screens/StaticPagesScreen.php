@@ -72,6 +72,15 @@ final class StaticPagesScreen extends Screen
         ];
     }
 
+    /** Pages written before cleaning on save existed are cleaned before they reach the editor. */
+    public function values(Model $record): array
+    {
+        $values = parent::values($record);
+        $values['content'] = array_map(fn (string $html): string => SafeHtml::clean($html), $values['content']);
+
+        return $values;
+    }
+
     public function save(?Model $record, array $data, User $actor): Model
     {
         foreach ($data['content'] ?? [] as $locale => $html) {

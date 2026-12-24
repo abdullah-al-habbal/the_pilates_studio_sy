@@ -1124,6 +1124,10 @@ return [
             'no_price_currency' => 'لا يوجد سعر متاح لهذه العملة',
         ],
         'classes' => [
+            'apply_capacity' => 'تغيير سعة الجلسات القادمة',
+            'apply_capacity_hint' => 'يحدد سعة الحصة ويطبقها على :count من الجلسات القادمة.',
+            'reason' => 'السبب',
+            'apply' => 'تطبيق',
             'upcoming_filter' => 'الحصص القادمة',
             'upcoming_any' => 'كل الحالات',
             'upcoming_yes' => 'لديها حصص قادمة',

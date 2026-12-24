@@ -1057,6 +1057,10 @@ return [
             'no_price_currency' => 'No price available for this currency',
         ],
         'classes' => [
+            'apply_capacity' => 'Change capacity of upcoming sessions',
+            'apply_capacity_hint' => 'Sets the class capacity and applies it to :count upcoming sessions.',
+            'reason' => 'Reason',
+            'apply' => 'Apply',
             'upcoming_filter' => 'Upcoming sessions',
             'upcoming_any' => 'Any sessions',
             'upcoming_yes' => 'With upcoming sessions',

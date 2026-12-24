@@ -17,6 +17,7 @@ Route::prefix('classes')->name('classes.')->controller(ClassesManagementAction::
     Route::get('/{classId}', 'show')->name('show');
     Route::put('/{classId}', 'update')->name('update');
     Route::post('/{classId}/status', 'setStatus')->name('status');
+    Route::post('/{classId}/capacity', 'applyCapacity')->name('capacity');
     Route::post('/{classId}/restore', 'restore')->name('restore');
     Route::post('/{classId}/images', 'uploadImage')->name('images.store');
     Route::post('/{classId}/images/{imageId}/primary', 'setPrimaryImage')->name('images.primary');

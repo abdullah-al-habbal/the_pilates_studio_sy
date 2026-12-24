@@ -38,6 +38,21 @@
             <span>{{ __('dashboard.operations_ui.classes.duration') }}: <b>{{ (int) $class->duration_minutes }}</b></span>
             <span>{{ __('dashboard.operations_ui.classes.upcoming_count') }}: <b>{{ $upcoming }}</b></span>
             <span>{{ __('dashboard.operations_ui.classes.past_count') }}: <b>{{ max(0, $sessions->total() - $upcoming) }}</b></span>
+            @if($upcoming > 0 && ! $class->trashed())
+                <details class="order-last w-full">
+                    <summary class="cursor-pointer font-bold text-primary-600">{{ __('dashboard.operations_ui.classes.apply_capacity') }}</summary>
+                    <form id="class-capacity-form" data-class-id="{{ $class->id }}" class="mt-3 grid gap-3 sm:max-w-md">
+                        <p class="text-slate-500">{{ __('dashboard.operations_ui.classes.apply_capacity_hint', ['count' => $upcoming]) }}</p>
+                        <label class="font-medium">{{ __('dashboard.operations_ui.classes.capacity') }}
+                            <input type="number" name="capacity" min="1" max="999" value="{{ $class->total_spots }}" required class="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base dark:border-slate-700 dark:bg-slate-900">
+                        </label>
+                        <label class="font-medium">{{ __('dashboard.operations_ui.classes.reason') }}
+                            <textarea name="reason" rows="3" maxlength="500" required class="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base dark:border-slate-700 dark:bg-slate-900"></textarea>
+                        </label>
+                        <button type="submit" class="rounded-xl bg-primary-600 px-4 py-2.5 font-bold text-white">{{ __('dashboard.operations_ui.classes.apply') }}</button>
+                    </form>
+                </details>
+            @endif
             <a href="{{ route('admin.operations.index') }}#booking-sessions/class={{ $class->id }}" class="ms-auto font-bold text-primary-600">{{ __('dashboard.operations_ui.classes.booked_seats') }} →</a>
         </div>
 

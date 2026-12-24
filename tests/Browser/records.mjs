@@ -172,6 +172,17 @@ await page.locator("#report-filters label", { has: page.locator("[value=yearly]"
 await ready.reports();
 check(true, "the yearly report loads");
 
+// ─── A class page: capacity of upcoming sessions ─────────────────────
+await page.setViewportSize({ width: 375, height: 900 });
+await page.goto(`${BASE}/locale/en`);
+await page.goto(`${BASE}/admin/operations/classes/1/view`);
+await page.click("details:has(#class-capacity-form) summary");
+await page.fill("#class-capacity-form [name=capacity]", "7");
+await page.fill("#class-capacity-form [name=reason]", "Bigger room");
+await shot("phone-class-capacity");
+await Promise.all([page.waitForEvent("load"), page.click("#class-capacity-form [type=submit]")]);
+check((await page.locator("#class-capacity-form [name=capacity]").inputValue()) === "7", "the new capacity is applied");
+
 // ─── The Filament shell and the scheduler still open ──────────────────
 for (const url of ["/admin", "/admin/profile", "/admin/scheduler"]) {
     const response = await page.goto(`${BASE}${url}`);

@@ -36,7 +36,7 @@ Bookings,done
 MerchandiseOrders,done
 Users,done
 Reports page and widgets,done
-Independent review,todo
+Independent review,done (8 findings, fixed)
 ```
 
 ## Decisions for review
@@ -55,8 +55,9 @@ Independent review,todo
 - Users: as before, nobody can be made main admin. Stricter than before: only a main admin edits a main admin account,
   the main admin cannot be deleted, you cannot delete yourself or change your own role or status, and an account with
   bookings or money records cannot be erased for good.
-- Users details still show the verification code, as Filament did. Consider removing it.
 - Reports are for the main admin only, as before. The category pie chart became labelled bars; its numbers were never
   filled in before. The overview refreshes every 30 seconds.
 - On phones the menu folds behind a button.
 - The `lara-zeus/spatie-translatable` package is still in `composer.json` but no longer used.
+- After review: a paid store order can be deleted only by the main admin (never once refunded) and not several at once;
+  upcoming-session capacity can be changed from the class page; the verification code is no longer shown under Users.
