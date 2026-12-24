@@ -3,24 +3,24 @@
 Snapshot: **2026-12-12 (waitlist offer engine, notifications, mobile API and dashboard)**, branch `dev`, pushed to `origin/dev` for QA. Update this file when state changes.
 
 ## Stack (installed)
-PHP 8.5.4 locally (`composer.json` requires `^8.4`), Laravel 13.29, Filament v5, MySQL, Sanctum, Spatie Translatable (en/ar),
+PHP 8.5.4 locally (`composer.json` requires `^8.4`), Laravel 13.29, MySQL, Sanctum, Spatie Translatable (en/ar),
 Blade + vanilla ES modules (operations UI, not built by Vite), Tailwind v4 + Vite (operations CSS, landing).
 
 ## Active work: Plan v5 multi-currency payment ledger
 Implemented locally: append-only `payment_entries` ledger; split multi-currency purchases (packages, merchandise), expenses
 and refunds; exact-total validation; `rates_token` stale-rate rejection; `Idempotency-Key`; rate audit; quick app-wide rate update (Operations sidebar + payment-lines "Update rate", native `<dialog>`, no reason, 409 on concurrent change; per-line rate override removed);
 typed `PaymentLineDTO`; preview/refund endpoints; split-payment editor and refund modal; payment lines in API resources;
-Filament forms + rate management; per-line exact base conversion in reports; legacy dead handlers removed.
+admin forms + rate management; per-line exact base conversion in reports; legacy dead handlers removed.
 Details: [finance/payment-ledger.md](finance/payment-ledger.md).
 
 ## Waitlist
 
 Complete and deployed to Dev for QA: offer engine (decisions in [features/waitlist.md](features/waitlist.md)), seat holds,
 queued bilingual push + in-app notifications, mobile accept/decline, list filters and search, profile summary,
-`can_join`/`join_blocker` on session cards, scheduler Assign seat, Filament Waitlist resource. Arabic texts approved
+`can_join`/`join_blocker` on session cards, scheduler Assign seat, admin Waitlist screen. Arabic texts approved
 by the product owner (2026-12-12). Mobile contract: [api/mobile-waitlist.md](api/mobile-waitlist.md).
 Browser check 2026-12-12 (Playwright-core + system Chrome, throwaway DB, script not in repo): scheduler Waitlist tab
-(queue, offer expiry, Assign seat refreshes the queue, no JS errors) and Filament Waitlist (search by name, phone,
+(queue, offer expiry, Assign seat refreshes the queue, no JS errors) and the admin Waitlist screen (search by name, phone,
 Arabic class title), English and Arabic. It found Assign seat answering 500 under strict models (Dev runs
 `APP_ENV=local`); fixed. `composer run test` 2026-12-12: 622 passed (daily balance now uses studio-day edges; the two payment tests that failed
 between 00:00 and 03:00 studio time pass).
@@ -41,30 +41,40 @@ be refused. An instructor change on an active class is now conflict-checked on s
 `CurrencyFactory` no longer produces real ISO codes (it collided with USD/SYP and flaked `QuickOrderTest`).
 
 ## App settings in the Operations panel (2026-12-18)
-On local `dev` only, not pushed or deployed: Operations → Settings is the only editor, the Filament resource is deleted
+On `dev`: Operations → Settings is the only editor
 ([features/app-settings.md](features/app-settings.md)). Review findings A1–E3 are fixed there. Also changed for every JSON
 route: HTTP errors keep their own status (405, 413, 419, 429, 503 instead of 500), and deactivated admins get 403 on all
 Operations and Scheduler routes. Migrations `2026_12_18_000100` and `000200` have run on no shared database; on Production
 they must follow `2026_12_11_000200` and `000300`. Full suite: 836 passed. `tests/Browser/run.sh`: 74 passed.
 
 ## Testimonials in the Operations panel (2026-12-24)
-On local `dev` only, not pushed or deployed: Operations → Testimonials is the only editor, the Filament resource is deleted
+On `dev`: Operations → Testimonials is the only editor
 ([features/testimonials.md](features/testimonials.md)). No migration. Also fixes the website section breaking when a
 testimonial had no role or photo.
 
-## Filament moved to the Operations panel (2026-12-24)
-On local `dev` only, not pushed or deployed. Every Filament resource, the Reports page and the dashboard widgets now live
-in the Operations panel and their Filament code is deleted. `/admin` keeps sign-in, profile, the notification bell and
-two links. No migration. The scheduler was not touched. Details and decisions to review:
-[operations-panel/10-migration-progress.md](operations-panel/10-migration-progress.md). Older notes below that name a
-Filament screen describe the code of their date.
+## All admin screens in the Operations panel (2026-12-24)
+Pushed to `origin/dev` and deployed to the dev server on 2026-12-24; not on `main` or `production`. Every kind of record,
+the reports and the key figures live in the Operations panel ([screens](operations-panel/08-screens.md)). No migration.
+The scheduler was not touched. Decisions to review:
+[operations-panel/10-design-decisions.md](operations-panel/10-design-decisions.md).
+
+## Panel audit (2026-12-25)
+On `dev`: class sessions and photos are manageable again, the report item counts follow the
+period, stored script in toasts is closed. Findings and open items:
+[operations-panel/11-panel-audit.md](operations-panel/11-panel-audit.md).
+
+## Sign-in, account and alerts in the Operations panel (2026-12-25)
+On `dev`. `/admin` leads to the Operations panel, which has its own sign-in page, account page, bell and a link to
+the Scheduler ([features/sign-in.md](features/sign-in.md)). Migration `2026_12_25_000100` rewrites stored alerts for the new
+bell and cannot be undone; the deploy runs it, not run on Production. `symfony/html-sanitizer` is now a direct
+dependency. Full suite: 882 passed; `tests/Browser/run.sh`: all passed.
 
 ## Results (this snapshot)
 ```csv
 Check,Result
 `php artisan test` (full),"476 passed, 1760 assertions (2026-12-11)"
 `tests/Feature/Payments`,"132 passed, 696 assertions; `tests/Feature/Api` 20 passed, 105 assertions (2026-12-11)"
-"Browser E2E (Playwright-core + system Chrome, local dev DB)","POS multi-currency assign, partial then full refund, refund in an unpaid currency, multi-currency expense (admin pending / main_admin approved), admin 403s, 4 parallel duplicate-key requests, Filament booking create (under/exact): all as expected. Scripts are not in the repo."
+"Browser E2E (Playwright-core + system Chrome, local dev DB)","POS multi-currency assign, partial then full refund, refund in an unpaid currency, multi-currency expense (admin pending / main_admin approved), admin 403s, 4 parallel duplicate-key requests, admin booking create (under/exact): all as expected. Scripts are not in the repo."
 `./vendor/bin/pint --test`,passed (whole repo)
 `node --check` on `public/js/operations/**/*.js`,all OK
 `php artisan finance:verify-payments --legacy` (local dev DB),no violations

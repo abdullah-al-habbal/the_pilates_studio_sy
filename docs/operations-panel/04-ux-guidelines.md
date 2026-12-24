@@ -1,6 +1,6 @@
 # UX guidelines
 
-What made the Settings screen easy for non-technical staff. Apply all of it to every migrated screen.
+What made the Settings screen easy for non-technical staff. Apply all of it to every screen.
 
 ## 1. Words
 

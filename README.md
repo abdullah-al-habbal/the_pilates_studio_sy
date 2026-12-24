@@ -3,7 +3,7 @@
 Laravel 13 monolith for a pilates studio: subscriptions, clients, merchandise
 store, scheduler, multi-currency finance, and a mobile API.
 
-**Stack:** PHP 8.4+, Laravel 13, MySQL, Filament v5, Sanctum, Firebase FCM,
+**Stack:** PHP 8.4+, Laravel 13, MySQL, Sanctum, Firebase FCM,
 Spatie Translatable (en/ar), Blade + vanilla JS, Tailwind v4, Vite.
 
 **Architecture:** `Action -> Handler -> Service -> Repository -> Model`.

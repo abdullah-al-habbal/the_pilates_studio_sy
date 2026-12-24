@@ -1,7 +1,7 @@
 # Testimonials (Operations → Testimonials)
 
 What clients say about the studio, shown on the website home page. Managed in the Operation Panel by active admins
-(`testimonials.manage`). There is no Filament resource.
+(`testimonials.manage`).
 
 ## What staff can do
 

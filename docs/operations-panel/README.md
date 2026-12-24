@@ -1,22 +1,24 @@
-# Operation Panel migration
+# Operation Panel
 
-How we move admin work from Filament (`/admin`) to the Operation Panel (`/admin/operations`), one resource at a time.
-The goal is one place where staff do their daily work, in their own language, without technical words.
+The Operation Panel (`/admin/operations`) is where staff do their daily admin work, in their own language, without
+technical words. The Scheduler Panel (`/admin/scheduler`) is one link away. Sign-in, account and alerts:
+[sign-in](../features/sign-in.md).
 
-App Settings was the first resource moved (commit `04a13b0`, December 2026). These files describe what we did and turn it
-into a method for the next ones.
+App Settings (commit `04a13b0`, December 2026) is the worked example. These files turn it into a method for new screens.
 
 ## Read in this order
 
-1. [Why and goals](01-why-and-goals.md): the problem with Filament for non-technical staff, the target and the principles.
+1. [Why and goals](01-why-and-goals.md): what makes an admin tool hard for non-technical staff, the target and the principles.
 2. [Case study: App Settings](02-case-study-app-settings.md): what was done from the first audit to the dev deployment.
-3. [Architecture blueprint](03-architecture-blueprint.md): the files and layers a migrated screen needs, backend and browser.
+3. [Architecture blueprint](03-architecture-blueprint.md): the files and layers a screen needs, backend and browser.
 4. [UX guidelines](04-ux-guidelines.md): how a screen stays simple, safe and accessible, in Arabic and English.
 5. [Data safety and compatibility](05-data-safety.md): migrations, stored formats, the mobile API, history and conflicts.
 6. [Testing and release](06-testing-and-release.md): which tests, the migration rehearsal, commit, push to `dev` and QA.
-7. [Playbook](07-playbook.md): the step-by-step process for the next resource, with a gate at the end of each phase.
-8. [Resource inventory](08-resource-inventory.md): every Filament resource, what the panel already covers, and a suggested order.
-9. [Checklists](09-checklists.md): audit, review and release checklists to copy into each migration.
+7. [Playbook](07-playbook.md): the step-by-step process for the next screen, with a gate at the end of each phase.
+8. [Screens](08-screens.md): every screen of the panel and its address.
+9. [Checklists](09-checklists.md): audit, review and release checklists to copy into each task.
+10. [Design decisions](10-design-decisions.md): choices made while building the screens, for review.
+11. [Panel audit](11-panel-audit.md): findings of 2026-12-25 and their corrections.
 
 ## The method in short
 
@@ -25,7 +27,7 @@ into a method for the next ones.
 - **Business language:** names, help texts, groups and errors written for staff. Technical keys are shown only under "Technical information".
 - **The server owns the data:** search, filters, validation, names and limits all come from the server. The browser only renders.
 - **Never lose work or data:** unsaved-changes guard, field-level conflict detection, append-only history, no value rewritten by a migration.
-- **One editor only:** once the panel does everything the Filament resource did, the resource is deleted with its code, translations, tests and doc mentions.
+- **One editor only:** each kind of data is edited in one place.
 - **Prove it:** PHP tests, browser tests in real Chrome, a migration rehearsal on a copy of the structure, then QA on `dev`.
 - **Critical review after building:** a separate review pass, then fixes, before the commit.
 

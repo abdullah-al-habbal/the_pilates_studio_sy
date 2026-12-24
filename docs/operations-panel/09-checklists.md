@@ -1,14 +1,14 @@
 # Checklists
 
-Copy these into the task for each migration and tick them as you go.
+Copy these into the task for each screen and tick them as you go.
 
 ## Audit
 
 - [ ] Scope written: screens, actions, out-of-scope modules.
 - [ ] Every field: type, nullable, translated, stored format, real values.
-- [ ] Every reader and writer found (website, mobile API, scheduler, finance, jobs, Filament).
+- [ ] Every reader and writer found (website, mobile API, scheduler, finance, jobs).
 - [ ] Current validation and business rules listed.
-- [ ] Filament UX problems listed in staff terms.
+- [ ] UX problems listed in staff terms.
 - [ ] What the Operation Panel already covers, and the gaps.
 - [ ] Risks and open questions listed. No code changed.
 
@@ -26,7 +26,6 @@ Copy these into the task for each migration and tick them as you go.
 - [ ] Errors placed on fields; typed text kept; 401, 403, 409, 413, 419 handled.
 - [ ] Conflict detection where two admins can edit the same record.
 - [ ] History of changes where staff need to know who changed what.
-- [ ] Every Filament function available in the panel, then the resource, its translations, tests and doc mentions deleted.
 - [ ] Docs: feature page, `docs/index.md`, `docs/STATE.md`, known gaps.
 
 ## Review

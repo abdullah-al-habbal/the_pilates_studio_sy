@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Pilates Studio SY: Laravel 13 + Filament v5 monolith (PHP 8.4+, MySQL) for
+Pilates Studio SY: Laravel 13 monolith (PHP 8.4+, MySQL) for
 subscriptions, clients, store/POS, scheduler and multi-currency finance, with a
 Sanctum mobile API. Where things live: `AGENTS.md`. Full index: `docs/index.md`.
 

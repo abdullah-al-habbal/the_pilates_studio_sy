@@ -1,11 +1,11 @@
-# Playbook: migrating one Filament resource
+# Playbook: building one screen
 
-One resource per migration, one commit per resource. Each phase ends with a gate: do not go on until it is met.
+One kind of record per task, one commit per screen. Each phase ends with a gate: do not go on until it is met.
 Copy the checklists from [09-checklists.md](09-checklists.md) into the task.
 
 ## Phase 0: Choose and frame
 
-- Pick the next resource from [08-resource-inventory.md](08-resource-inventory.md).
+- Check [08-screens.md](08-screens.md): the data may already have a screen.
 - Write down the scope: which screens, which actions (list, view, create, edit, delete, special actions), what is out of
   scope (other panels, other modules).
 - **Gate:** scope agreed with the product owner.
@@ -14,9 +14,9 @@ Copy the checklists from [09-checklists.md](09-checklists.md) into the task.
 
 1. **Fields:** every column, its type, nullability, translation, stored format, and real values seen in the data.
 2. **Readers:** every place that reads or writes the model (see [05-data-safety.md](05-data-safety.md)): website, mobile
-   API, scheduler, finance, jobs, Filament.
+   API, scheduler, finance, jobs.
 3. **Rules:** validation today, business rules, states and allowed transitions, money and currency rules.
-4. **Filament UX problems:** technical words, wrong controls, missing safety, hard-to-find actions.
+4. **UX problems today:** technical words, wrong controls, missing safety, hard-to-find actions.
 5. **Panel overlap:** what the Operation Panel already does for this data, and what is missing.
 6. **Risks:** data loss, broken API contracts, finance impact, permissions.
 - **Gate:** audit report reviewed; open questions listed (for example "is this field used by the mobile app?").
@@ -28,8 +28,6 @@ Copy the checklists from [09-checklists.md](09-checklists.md) into the task.
 - Backend: routes, gate, actions, requests, commands, handlers, services, repository methods, resource shape, history
   table if needed.
 - Data: migrations (add or fill only), single definition source if the data is predefined.
-- Filament: a function by function list (columns, filters, sorting, bulk actions, delete and restore, relation managers) with
-  where each one lives in the panel. The resource is deleted in the same commit.
 - Tests: feature, unit, browser scenarios.
 - **Gate:** plan approved.
 
@@ -42,8 +40,7 @@ Order that worked for App Settings:
 3. Requests, commands, handlers, actions, resource, routes, gate, with feature tests.
 4. Blade template, sidebar entry, `tabs.js` wiring, `api.js` methods, the ES module, translations in both languages.
 5. Readers hardened where the audit found problems (typed reads, defaults, escaping), with tests.
-6. Filament resource deleted, with its translation keys, tests and doc mentions. Links to its routes point at the panel.
-7. Docs: feature page, `docs/index.md`, `docs/STATE.md`, known gaps.
+6. Docs: feature page, `docs/index.md`, `docs/STATE.md`, known gaps.
 - Rules while building: server-side search and filters, layer model, `declare(strict_types=1)`, transactions for
   multi-step writes, no change to unrelated modules.
 - **Gate:** all tests written and passing locally; the screen checked in a real browser in both languages.

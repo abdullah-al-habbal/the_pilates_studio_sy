@@ -1,7 +1,7 @@
 # App settings
 
 Edited only in Operations → Settings (`#settings`; active admin and main admin, gate `settings.manage`). Settings are
-predefined: there is no create or delete route. There is no Filament resource.
+predefined: there is no create or delete route.
 
 ## Where things are
 - **Definition:** `config/app_settings.php` is the only source: key, group, order, kind, limits, names, help texts, default,

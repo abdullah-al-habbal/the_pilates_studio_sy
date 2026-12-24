@@ -1,6 +1,6 @@
 # Data safety and compatibility
 
-A migrated screen changes how data is edited, never what is already stored or how others read it.
+A new screen changes how data is edited, never what is already stored or how others read it.
 
 ## Rules
 
@@ -38,7 +38,6 @@ Mobile API,"`routes/api/**`, `app/Http/Controllers/Api/V1/*`, `app/Http/Resource
 Bookings and scheduler,"`app/Services/BookingSession/*`, `app/Services/Waitlist/*`, the Scheduler panel"
 Finance,"`app/Services/Finance/*`, payment ledger (`docs/finance/payment-ledger.md`)"
 Jobs and commands,"`app/Console/*`, `app/Jobs/*`, `routes/console.php`"
-Filament,`app/Filament/Admin/Resources/*`
 ```
 
 Search the whole code base for the model, the table name and each column name.

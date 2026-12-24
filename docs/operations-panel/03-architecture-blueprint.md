@@ -1,6 +1,6 @@
 # Architecture blueprint
 
-The pieces a migrated screen needs, with the App Settings files as the working example. Replace `Settings` with the
+The pieces a screen needs, with the App Settings files as the working example. Replace `Settings` with the
 resource name.
 
 ## Request flow

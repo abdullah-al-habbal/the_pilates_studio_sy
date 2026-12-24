@@ -2,32 +2,30 @@
 
 ## The problem
 
-Filament is a strong tool for developers, but the staff who run the studio found it hard to use:
+Generic admin tools are made for developers. The staff who run the studio find these things hard:
 
 - **Technical words on screen:** keys such as `waitlist_response_minutes`, column types (`json`, `boolean`), raw JSON values
   like `{"en":"…","ar":"…"}`.
-- **Generic forms:** every value was a text box, whatever it held (a color, a number of minutes, a switch, an image).
-  Nothing stopped a wrong format, and the website or the mobile app could break silently.
+- **Generic forms:** every value is a text box, whatever it holds (a color, a number of minutes, a switch, an image).
+  Nothing stops a wrong format, and the website or the mobile app can break silently.
 - **Hard to find things:** long tables, many menu entries, filters that need knowledge of the data model.
 - **No safety net:** no warning before leaving a form, no protection when two admins edit the same thing, no history of
   who changed what.
-- **Two places to work:** daily work (clients, store, finance, classes) already happens in the Operation Panel, while
-  configuration stayed in Filament. Staff had to learn two different tools.
+- **Two places to work:** daily work (clients, store, finance, classes) in one tool and configuration in another.
 
 ## The target
 
-The Operation Panel (`/admin/operations`) becomes the single, simple hub for daily admin work:
+The Operation Panel (`/admin/operations`) is the single, simple hub for daily admin work:
 
 - One sidebar, one look, one way of searching, editing and saving.
 - Every screen speaks business language in Arabic and English, right to left when Arabic.
-- Filament keeps only what has not moved yet. A moved resource is deleted from it, not hidden.
 
 ## Principles
 
 ```csv
 Principle,What it means in practice
 Business language,"Names, help texts, group names and errors are written for staff. The technical key is kept only under ""Technical information"" for support."
-One editor per thing,"When the panel does everything a Filament resource did, the resource is deleted, so no second editor can overwrite changes."
+One editor per thing,"Each kind of data has one editor, so no second one can overwrite changes."
 Server-side data work,"Search, filters, sorting, paging and validation run on the server. The browser never filters a list it was given."
 The right control for each value,"A switch for on/off, a color picker for colors, a number with its unit and range, an image upload with preview, two side-by-side boxes for Arabic and English."
 Never lose work,"Unsaved-changes warning (close, Esc, Back, reload, leaving the tab); what was typed stays after an error."
@@ -38,8 +36,7 @@ Accessible,"Keyboard use, focus return, screen-reader announcements, labels and 
 Proven before release,"Automated PHP and browser tests, a migration rehearsal, then QA on the dev server."
 ```
 
-## Out of scope for a migration
+## Out of scope when building a screen
 
-- Changing business rules while moving a screen. A rule found to be wrong is reported and fixed separately, with approval.
+- Changing business rules on the way. A rule found to be wrong is reported and fixed separately, with approval.
 - Touching other panels (for example the Scheduler Panel) or other modules (product search, finance search) unless asked.
-- Deleting a Filament resource before the panel offers every function it had.

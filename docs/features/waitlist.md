@@ -45,7 +45,7 @@ Entry statuses: `waiting`, `offered` (live) and `booked`, `booked_by_admin`, `bo
 ## Rules in code
 
 - Time rule (`WaitlistTimingService`): `required = eligible waiting × waitlist_response_minutes + waitlist_travel_buffer_minutes`.
-  More time left than `required` → `auto`, otherwise `urgent` (admins get one bell alert per vacancy, in the `/admin` header).
+  More time left than `required` → `auto`, otherwise `urgent` (admins get one bell alert per vacancy, in the Operation Panel header).
 - Eligible = `User::activeCreditBooking` (ACTIVE, credits, not expired). Never `can_reserve_class`.
 - Seats freed by: cancel (`cancelLocked`, covers swap and batch), `deleteReservation`, capacity raise
   (`UpdateSessionCapacityHandler`, `ApplyCapacityToFutureSessionsHandler`). Capacity lowered → newest open
