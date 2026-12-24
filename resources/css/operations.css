@@ -317,3 +317,11 @@ html[dir="rtl"] [data-combo-clear] { right: auto !important; left: .5rem; }
         forced-color-adjust: none;
     }
 }
+
+/* Formatted text written by staff (static pages), in the records editor and details. */
+.ops-prose h2 { font-size: 1.25rem; font-weight: 700; margin-block: 0.75rem 0.25rem; }
+.ops-prose h3 { font-size: 1.1rem; font-weight: 700; margin-block: 0.5rem 0.25rem; }
+.ops-prose p { margin-block: 0.25rem; }
+.ops-prose ul { list-style: disc; padding-inline-start: 1.5rem; }
+.ops-prose ol { list-style: decimal; padding-inline-start: 1.5rem; }
+.ops-prose a { text-decoration: underline; }

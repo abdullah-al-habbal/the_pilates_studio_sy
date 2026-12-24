@@ -134,6 +134,7 @@ class ApplicationServiceProvider extends ServiceProvider
         $this->configureFinancialAbilities();
         Gate::define('settings.manage', fn (?User $user): bool => $user?->isAdmin() === true && $user->isActive());
         Gate::define('testimonials.manage', fn (?User $user): bool => $user?->isAdmin() === true && $user->isActive());
+        Gate::define('records.manage', fn (?User $user): bool => $user?->isAdmin() === true && $user->isActive());
         $this->configureModelProtections();
         $this->configureDatabase();
         $this->configurePasswordDefaults();

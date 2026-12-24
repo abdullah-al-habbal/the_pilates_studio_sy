@@ -56,7 +56,7 @@ class ClassesInfolist
 
                                 TextEntry::make('instructor.name')
                                     ->label(__('dashboard.resources.classes.fields.instructor'))
-                                    ->url(fn ($record) => $record->instructor ? route('filament.admin.resources.instructors.view', $record->instructor) : null)
+                                    ->url(fn ($record) => $record->instructor ? route('admin.operations.index') . '#instructors' : null)
                                     ->color('primary')
                                     ->icon('heroicon-o-user-circle')
                                     ->iconPosition(IconPosition::Before)

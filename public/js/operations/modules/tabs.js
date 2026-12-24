@@ -7,6 +7,10 @@ import { initApprovalsTab } from './approvals.js';
 import { initClassesTab } from './classes.js';
 import { initSettingsTab, leaveSettingsTab } from './settings.js';
 import { initTestimonialsTab, leaveTestimonialsTab } from './testimonials.js';
+import { initRecordsScreen, leaveRecordsScreen } from './records.js';
+
+/** Records screens share one template; their sidebar buttons say which they are. */
+const isRecordsScreen = (tab) => Boolean(document.querySelector(`[data-tab="${CSS.escape(tab)}"][data-records]`));
 
 export function initTabs() {
     const buttons = document.querySelectorAll('[data-tab]');
@@ -28,10 +32,12 @@ export function initTabs() {
 
     const switchTabFromHash = () => {
         const hash = window.location.hash.replace('#', '');
-        const tab = ['clients', 'store', 'finance', 'classes', 'notifications', 'approvals', 'settings', 'testimonials'].includes(hash) ? hash : 'clients';
+        const fixed = ['clients', 'store', 'finance', 'classes', 'notifications', 'approvals', 'settings', 'testimonials'];
+        const tab = fixed.includes(hash) || (hash && isRecordsScreen(hash)) ? hash : 'clients';
 
         // Unsaved work: put the address back and let the form ask first.
-        const leave = { settings: leaveSettingsTab, testimonials: leaveTestimonialsTab }[currentTab];
+        const leave = { settings: leaveSettingsTab, testimonials: leaveTestimonialsTab }[currentTab]
+            ?? (currentTab && isRecordsScreen(currentTab) ? leaveRecordsScreen : null);
         if (leave && tab !== currentTab && !leave(() => { window.location.hash = tab; })) {
             const url = new URL(window.location.href);
             url.hash = currentTab;
@@ -77,11 +83,13 @@ export function initTabs() {
 
 export function loadTab(tab) {
     const container = document.getElementById('tab-content-container');
-    const template  = document.getElementById(`tpl-${tab}`);
+    const records   = isRecordsScreen(tab);
+    const template  = document.getElementById(records ? 'tpl-records' : `tpl-${tab}`);
     if (!template) return;
 
     container.innerHTML = template.innerHTML;
 
+    if (records) setTimeout(() => initRecordsScreen(tab), 0);
     if (tab === 'clients') setTimeout(initClientsTab, 0);
     if (tab === 'store')   setTimeout(initStoreTab, 0);
     if (tab === 'finance') setTimeout(initFinanceTab, 0);

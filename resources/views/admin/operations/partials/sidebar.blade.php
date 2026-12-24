@@ -77,5 +77,16 @@
                 </button>
             @endcan
         </nav>
+        @foreach (app(\App\Records\ScreenRegistry::class)->allowedByGroup() as $group => $screens)
+            <h2 class="mt-5 mb-2 px-2 text-sm font-semibold uppercase tracking-wider text-slate-500">{{ __("dashboard.operations_ui.records.groups.{$group}") }}</h2>
+            <nav class="space-y-1">
+                @foreach ($screens as $screen)
+                    <button type="button" data-tab="{{ $screen->key() }}" data-records
+                        class="w-full text-start px-4 py-2.5 rounded-xl transition-all flex items-center gap-3 hover:bg-slate-100 dark:hover:bg-slate-800">
+                        <span>{{ $screen->text('title') }}</span>
+                    </button>
+                @endforeach
+            </nav>
+        @endforeach
     </div>
 </aside>

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Currency;
+use App\Models\Instructor;
 use App\Models\Language;
 use App\Models\User;
 use Database\Seeders\AppSettingSeeder;
@@ -31,4 +32,8 @@ Currency::query()->firstOrCreate(
 );
 app(AppSettingSeeder::class)->run();
 Model::unguarded(fn () => app(TestimonialSeeder::class)->run()); // as db:seed does
+foreach ([['Sarah', 'سارة'], ['Adam', 'آدم']] as [$en, $ar]) {
+    Instructor::query()->create(['name' => ['en' => $en, 'ar' => $ar], 'title' => ['en' => 'Coach', 'ar' => 'مدرب']]);
+}
+User::factory()->mainAdmin()->create(['fullname' => 'Browser Main', 'email' => 'main@example.test', 'password' => 'password']);
 User::factory()->admin()->create(['fullname' => 'Browser Admin', 'email' => 'browser@example.test', 'password' => 'password']);

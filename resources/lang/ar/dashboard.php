@@ -20,7 +20,6 @@ return [
             'app_notifications' => 'إشعارات التطبيق',
             'recurrence_patterns' => ' أنماط التكرار',
             'class_categories' => 'فئات الحصص',
-            'instructors' => 'المدربون',
             'notification_templates' => 'قوالب الإشعارات',
             'packages' => 'الباقات',
             'currencies' => 'العملات',
@@ -678,6 +677,7 @@ return [
         ],
     ],
     'operations_ui' => [
+        'records' => require __DIR__ . '/records/common.php',
         'assign_package' => [
             'success' => 'تم تعيين الباقة بنجاح.',
         ],

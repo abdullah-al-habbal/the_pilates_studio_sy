@@ -40,6 +40,9 @@
     <template id="tpl-approvals">
         @include('admin.operations.partials.tab-approvals')
     </template>
+    <template id="tpl-records">
+        @include('admin.operations.partials.tab-records')
+    </template>
     @can('settings.manage')
         <template id="tpl-settings">
             @include('admin.operations.partials.tab-settings')

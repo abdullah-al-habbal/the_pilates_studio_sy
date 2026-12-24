@@ -19,7 +19,6 @@ return [
             'app_notifications' => 'App Notifications',
             'recurrence_patterns' => 'Recurrence Patterns',
             'class_categories' => 'Class Categories',
-            'instructors' => 'Instructors',
             'notification_templates' => 'Notification Templates',
             'packages' => 'Packages',
             'currencies' => 'Currencies',
@@ -276,6 +275,7 @@ return [
         ],
     ],
     'operations_ui' => [
+        'records' => require __DIR__ . '/records/common.php',
         'assign_package' => [
             'success' => 'Package assigned successfully.',
         ],

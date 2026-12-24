@@ -1,12 +1,11 @@
 # Resource inventory
 
 Every Filament resource still under `app/Filament/Admin/Resources` (Merchandise holds three). Moved and deleted:
-AppSettings (Operations → Settings), Testimonials. "Panel today" comes from the
+AppSettings (Operations → Settings), Testimonials, Instructors. "Panel today" comes from the
 routes in `routes/web/operations/*.php` only. Each migration's audit must confirm it, field by field.
 
 ```csv
 Resource,Filament pages,Filament group,Panel today,Risk,Suggested step
-Instructors,"list, create, edit, view",Configuration,"Used by class management (`classes/options`), no own screen",Low–medium: images; used by classes and the mobile API,Wave 1
 ClassCategories,"list, create, edit, view",Configuration,"Used by class management, no own screen",Low–medium: used by classes and reports,Wave 1
 StaticPages,"list, create, edit, view",Configuration,None,"Medium: rich text, shown raw on the website today (known gap)",Wave 1; plan safe rich-text editing first
 Packages,"list, create, edit, view",Configuration,"Packages: list, create, update, delete, assign",Medium: prices and bookings,"Wave 2: compare fields, close gaps in the panel, then delete the Filament resource"
