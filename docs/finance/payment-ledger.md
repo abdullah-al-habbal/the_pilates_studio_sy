@@ -15,9 +15,9 @@ One line per currency per payable (UNIQUE). Rows are never updated or deleted
 - Stale rates rejected via `rates_token` (`PAYMENT_RATE_STALE`). `Idempotency-Key` is honoured by purchases, merchandise orders, expenses and refunds (replay returns the first row; a concurrent duplicate hitting the unique index is resolved by `App\Support\Finance\IdempotentWrite`).
 - Credits: `used_credits = total - remaining - released_credits`. `released_credits` = credits removed without being used (refund close, freeze-resume carry-over, admin cancel). Reserved-but-future sessions count as used (their credit is already deducted).
 - Authorization lives in five gates (`ApplicationServiceProvider::configureFinancialAbilities`): `finance.refund`, `finance.approve-expenses`, `finance.view-reports` (main_admin); `finance.override-rates`, `finance.view-rate-audits` (admin + main_admin). Endpoints enforce them; the refund buttons are hidden for non-main admins (`window.OperationsCanRefund`, a UI hint only). Pinned by `FinancialAuthorizationTest`.
-- Credits: `restoreCreditAfterCancellation` does nothing for a `cancelled` (closed) booking, so a late session cancellation can never resurrect refunded credit. Deleting a booking session from Filament goes through `BookingSessionService::deleteReservation` and gives the credit back. `php artisan bookings:reconcile-credits [--booking=ID]` is READ-ONLY: it lists live bookings where `remaining_credits != total - released - reserved sessions` (seeded, back-filled and expired bookings legitimately differ, so it never rewrites anything).
+- Credits: `restoreCreditAfterCancellation` does nothing for a `cancelled` (closed) booking, so a late session cancellation can never resurrect refunded credit. Deleting a booked seat in the Operation Panel goes through `BookingSessionService::deleteReservation` and gives the credit back. `php artisan bookings:reconcile-credits [--booking=ID]` is READ-ONLY: it lists live bookings where `remaining_credits != total - released - reserved sessions` (seeded, back-filled and expired bookings legitimately differ, so it never rewrites anything).
 - Reports: with "convert to base" on, a currency that has any rate-less ledger line is excluded from the base totals and a warning section names it (`CurrencySummaryData::baseConversionExcluded`).
-- Money is immutable after recording: Filament edit forms lock `paid_amount`; corrections are refunds or new purchases. The historical backfill always writes its ledger line.
+- Money is immutable after recording: panel edit forms do not offer `paid_amount`; corrections are refunds or new purchases. The historical backfill always writes its ledger line.
 - `down()` of `2026_12_09_000200` refuses to run once non-legacy ledger rows exist (forward-only).
 
 ## Migrations (run in order)
@@ -80,7 +80,7 @@ Seeded default rate: 1 USD = 15500 SYP (`CurrencySeeder`); existing rows keep th
 3. Run `php artisan config:clear`.
 4. `composer run dev` (server on `http://127.0.0.1:8000`, vite on 5173) or `php artisan serve --port=8000` + `npm run dev`.
 5. Log in at `/admin/login` as `main_admin` (refunds) or `admin`. Ensure at least two active currencies with rates
-   (Filament -> Currencies or Operations -> Currency Rates; each change is audited).
+   (Operations -> Currencies or Operations -> Currency Rates; each change is audited).
 6. Try: assign a package paying in 2 currencies (underpay/overpay are blocked, use the "closing" buttons), a quick order,
    a multi-currency expense, a partial then full refund in a different currency.
 Automated tests use the separate DB `pilates_studio_test_db` (`php artisan test`), never the dev DB.

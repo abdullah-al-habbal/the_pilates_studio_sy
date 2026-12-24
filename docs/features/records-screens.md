@@ -24,3 +24,9 @@ Browser,"`public/js/operations/modules/records.js`, `modules/shared/records.js`"
 Permission,"`records.manage` (active admin) unless the screen's `gate` says otherwise"
 Tests,"`tests/Feature/OperationsRecordsTest.php`, one file per screen, `tests/Browser/records.mjs`"
 ```
+
+## Overview and Reports
+`/admin/operations#overview` (every admin) and `#reports` (`finance.view-reports`, main admin) are server-rendered
+fragments: `app/Services/Dashboard/OverviewService.php`, `app/Services/Reports/BusinessReportService.php`, views in
+`resources/views/admin/operations/insights/`, script `public/js/operations/modules/insights.js`. Tests:
+`tests/Feature/OperationsInsightsTest.php`.

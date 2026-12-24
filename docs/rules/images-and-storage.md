@@ -13,8 +13,8 @@ DB paths are relative to that root, e.g. `class-images/1/2026/07/18/123-primary.
   API resource: `app/Http/Resources/Api/V1/ClassImageResource.php`.
 
 New image field: add the column, add an accessor returning
-`Storage::disk('public')->url($this->image)`, use `ImageEntry::make('image')` in
-Filament (public disk by default), expose `'image_url' => $this->image_url` in the resource.
+`Storage::disk('public')->url($this->image)`, show it in the Operation Panel with a
+`Field` of type `image` on the records screen, expose `'image_url' => $this->image_url` in the resource.
 
 404 debug: `ls -la public/storage`, `ls storage/app/public/<path>`,
 `curl -sI https://<domain>/storage/<path>`.

@@ -4,7 +4,7 @@ Snapshot: **2026-12-12 (waitlist offer engine, notifications, mobile API and das
 
 ## Stack (installed)
 PHP 8.5.4 locally (`composer.json` requires `^8.4`), Laravel 13.29, Filament v5, MySQL, Sanctum, Spatie Translatable (en/ar),
-Blade + vanilla ES modules (operations UI, not built by Vite), Tailwind v4 + Vite (Filament/landing).
+Blade + vanilla ES modules (operations UI, not built by Vite), Tailwind v4 + Vite (operations CSS, landing).
 
 ## Active work: Plan v5 multi-currency payment ledger
 Implemented locally: append-only `payment_entries` ledger; split multi-currency purchases (packages, merchandise), expenses
@@ -51,6 +51,13 @@ they must follow `2026_12_11_000200` and `000300`. Full suite: 836 passed. `test
 On local `dev` only, not pushed or deployed: Operations → Testimonials is the only editor, the Filament resource is deleted
 ([features/testimonials.md](features/testimonials.md)). No migration. Also fixes the website section breaking when a
 testimonial had no role or photo.
+
+## Filament moved to the Operations panel (2026-12-24)
+On local `dev` only, not pushed or deployed. Every Filament resource, the Reports page and the dashboard widgets now live
+in the Operations panel and their Filament code is deleted. `/admin` keeps sign-in, profile, the notification bell and
+two links. No migration. The scheduler was not touched. Details and decisions to review:
+[operations-panel/10-migration-progress.md](operations-panel/10-migration-progress.md). Older notes below that name a
+Filament screen describe the code of their date.
 
 ## Results (this snapshot)
 ```csv

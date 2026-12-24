@@ -22,20 +22,20 @@ Instructors,done
 ClassCategories,done
 StaticPages,done
 MerchandiseCategories,done
-CenterMerchandises,todo
+CenterMerchandises,done
 NotificationTemplates,done
 AppNotifications,done
 Languages,done
 RecurrencePatterns,done
 Currencies,done
-WaitlistEntries,todo
-BookingSessions,todo
-Packages,todo
-Classes,todo
-Bookings,todo
-MerchandiseOrders,todo
-Users,todo
-Reports page and widgets,todo
+WaitlistEntries,done
+BookingSessions,done
+Packages,done
+Classes,done
+Bookings,done
+MerchandiseOrders,done
+Users,done
+Reports page and widgets,done
 Independent review,todo
 ```
 
@@ -45,3 +45,18 @@ Independent review,todo
 - Currencies: delete refused for the base currency and any currency that prices or money records use (the old delete
   silently removed prices and blanked bookings). Class, store categories and repeat patterns in use are refused too.
 - Website page text is now cleaned of scripts when saved (known gap for newly saved pages).
+- Classes: added to the existing Class management tab (sorting, upcoming filter, several at once, formatted
+  description, quick instructor) instead of a second screen.
+- Bookings are never deleted. A booking's dates are the only editable fields. A new client made from the booking form
+  still gets the password `12345678`, as before. "New package" inside the booking form is gone: add it under Packages.
+- Packages with bookings cannot be deleted; turn them off instead.
+- Store orders: a refunded order cannot be deleted; the currency of an order cannot be edited. Editing a store item
+  never lowers its stock.
+- Users: as before, nobody can be made main admin. Stricter than before: only a main admin edits a main admin account,
+  the main admin cannot be deleted, you cannot delete yourself or change your own role or status, and an account with
+  bookings or money records cannot be erased for good.
+- Users details still show the verification code, as Filament did. Consider removing it.
+- Reports are for the main admin only, as before. The category pie chart became labelled bars; its numbers were never
+  filled in before. The overview refreshes every 30 seconds.
+- On phones the menu folds behind a button.
+- The `lara-zeus/spatie-translatable` package is still in `composer.json` but no longer used.

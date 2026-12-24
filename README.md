@@ -8,7 +8,7 @@ Spatie Translatable (en/ar), Blade + vanilla JS, Tailwind v4, Vite.
 
 **Architecture:** `Action -> Handler -> Service -> Repository -> Model`.
 
-**Modules:** Operations POS, Scheduler, Filament reports, Mobile API v1, landing site,
+**Modules:** Operations POS, Scheduler, Operations reports, Mobile API v1, landing site,
 multi-currency payment ledger ([docs/finance/payment-ledger.md](docs/finance/payment-ledger.md)).
 
 **Current state:** see [docs/STATE.md](docs/STATE.md) (snapshot with timestamp, results, config, URLs).

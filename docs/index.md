@@ -8,7 +8,7 @@
 - Finance: [payment ledger](finance/payment-ledger.md)
 - API: [mobile package purchase](api/mobile-bookings.md) · [mobile waitlist](api/mobile-waitlist.md) · [Flutter changes](api/mobile-changes.md)
 - Features: [session waitlist](features/waitlist.md), [app settings](features/app-settings.md), [testimonials](features/testimonials.md)
-- Operation Panel migration (Filament → Operations): [overview and playbook](operations-panel/README.md)
+- Operation Panel migration (Filament → Operations, complete on `dev`): [overview and playbook](operations-panel/README.md)
 - Records screens in the Operation Panel: [features/records-screens.md](features/records-screens.md)
 - Ops: [commands](ops/commands.md) · [known gaps](ops/known-gaps.md) ·
   [Hostinger status](ops/hostinger.md)

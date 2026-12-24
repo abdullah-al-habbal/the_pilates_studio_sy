@@ -9,11 +9,11 @@ API routes (entry `routes/api/api.php`),"`routes/api/v1/{public,protected,admin}
 Mobile API actions,"`app/Actions/V1/`, `app/Http/Controllers/Api`"
 Business logic,"`app/Handlers/{Admin,Booking,Finance,User,V1}`"
 Domain services / repositories,"`app/Services/<Entity>`, `app/Repositories/Eloquent`"
-Admin panel,"`app/Filament/Admin/{Resources,Pages,Widgets}`, `app/Providers/Filament`"
+Admin panel,"Operation Panel: `app/Records`, `app/Http/Actions/Web/Admin/Operations`, `public/js/operations`, `resources/views/admin/operations`; Filament shell only (sign-in, profile, bell): `app/Providers/Filament`"
 Scheduler UI JS,"`public/js/scheduler/` (ES modules: api, state, render, modal, walkin)"
 Operations UI JS,"`public/js/operations/` (`api.js` = `OperationsAPI`, `main.js`, `modules/`)"
 Landing JS,`public/js/web/landing/`
-Views,"`resources/views/{admin,landing,layouts,components,emails,filament}`"
+Views,"`resources/views/{admin,landing,layouts,components,emails}`"
 Translations,"`lang/{en,ar}`"
 Artisan commands,"`app/Console/Commands`, schedule in `routes/console/console.php`"
 Push notifications (FCM),"`app/Providers/FcmServiceProvider.php`, `app/Notifications`, `SendPushNotificationCommand`"

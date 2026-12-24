@@ -45,7 +45,7 @@ Entry statuses: `waiting`, `offered` (live) and `booked`, `booked_by_admin`, `bo
 ## Rules in code
 
 - Time rule (`WaitlistTimingService`): `required = eligible waiting × waitlist_response_minutes + waitlist_travel_buffer_minutes`.
-  More time left than `required` → `auto`, otherwise `urgent` (admins get a Filament bell alert once per vacancy).
+  More time left than `required` → `auto`, otherwise `urgent` (admins get one bell alert per vacancy, in the `/admin` header).
 - Eligible = `User::activeCreditBooking` (ACTIVE, credits, not expired). Never `can_reserve_class`.
 - Seats freed by: cancel (`cancelLocked`, covers swap and batch), `deleteReservation`, capacity raise
   (`UpdateSessionCapacityHandler`, `ApplyCapacityToFutureSessionsHandler`). Capacity lowered → newest open
@@ -53,7 +53,7 @@ Entry statuses: `waiting`, `offered` (live) and `booked`, `booked_by_admin`, `bo
 - Seat taken outside the waitlist (`reserve()`, scheduler batch add, walk-in `oneTimeAttend`) →
   `WaitlistService::onSeatTaken`: the booker's own live entry ends as `booked_directly`, and open vacancies above
   the seats still free are marked `filled` (oldest first) with `filled_via` = `public_booking` (client) or
-  `admin_assign` (Filament reserve, batch add, walk-in).
+  `admin_assign` (panel reserve, batch add, walk-in).
 - Session cancelled or deleted → `ClassSessionObserver` closes the waitlist at once. Bulk deletes and class
   deactivation are closed by `waitlist:process`.
 - The scheduler daily list and month dots exclude sessions whose class is inactive or deleted, matching the
@@ -137,10 +137,10 @@ Decisions (set by the product owner on 2026-12-12, no open QA questions left):
 ```csv
 Item,Decision
 Q1 decline / expiry,"The entry ends (`declined` / `offer_expired`); the next client is offered at once. The client may rejoin at the end."
-Q2 seat hold,"A pending offer holds its seat against client bookings (`available_spots` = total − reserved − held). Staff (Filament, scheduler batch, walk-in, Assign seat) can still take it: the offer is withdrawn and the client goes back to `waiting` in the same place."
+Q2 seat hold,"A pending offer holds its seat against client bookings (`available_spots` = total − reserved − held). Staff (Operation Panel, scheduler batch, walk-in, Assign seat) can still take it: the offer is withdrawn and the client goes back to `waiting` in the same place."
 No credits at offer time,"Skipped this round; stays `waiting` and keeps their place."
 Offer holder books normally,"Counts as accepting (`booked`)."
-Q4 urgent,"No client offer. Admins get the bell alert once and use Assign seat (next eligible or a chosen client) in the scheduler tab or Filament."
+Q4 urgent,"No client offer. Admins get the bell alert once and use Assign seat (next eligible or a chosen client) in the scheduler tab or Operations → Waiting list."
 Auto → urgent,"The minute sweep switches an open automatic vacancy without a pending offer to urgent once time left ≤ required, and alerts once. A pending offer runs to its deadline (already capped by the travel buffer)."
 Q5 email,None: bell + push only.
 Q8 push,"FCM + in-app list (`app_notifications`, en/ar) for offer, expired, withdrawn, booked, removed, closed. Queued."
@@ -177,9 +177,9 @@ Event,Listeners
 due offers, promotes late auto vacancies to urgent and re-runs `dispatchOffers` for every session with an open
 vacancy, so a missed dispatch heals within a minute.
 
-Dashboard: Filament **Waitlist** (bookings group; badge = live entries) with search (client name, phone, class
-title en/ar) and filters (status, live/history, session, category, session date range, added by staff,
-pending offer, urgent vacancy); row actions Remove and Assign seat; same table on the client page.
+Operation Panel: **Waiting list** (`/admin/operations#waitlist`; sidebar badge = live entries) with search (client name,
+phone, class title en/ar) and filters (status, live/history, category, session date range, added by staff, pending
+offer, urgent vacancy); actions Remove and Assign seat; the same entries appear on the client's page under Users.
 Mobile contract: [../api/mobile-waitlist.md](../api/mobile-waitlist.md).
 
 ## Setting descriptions
