@@ -183,7 +183,7 @@ await shot("phone-class-capacity");
 await Promise.all([page.waitForEvent("load"), page.click("#class-capacity-form [type=submit]")]);
 check((await page.locator("#class-capacity-form [name=capacity]").inputValue()) === "7", "the new capacity is applied");
 
-// ─── The Filament shell and the scheduler still open ──────────────────
+// ─── The account page and the scheduler still open ────────────────────
 for (const url of ["/admin", "/admin/profile", "/admin/scheduler"]) {
     const response = await page.goto(`${BASE}${url}`);
     check(response.status() === 200, `${url} opens`);

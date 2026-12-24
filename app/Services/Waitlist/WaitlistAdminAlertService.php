@@ -8,17 +8,17 @@ use App\Enums\UserStatusEnum;
 use App\Models\ClassSession;
 use App\Models\User;
 use App\Models\WaitlistVacancy;
+use App\Notifications\UrgentVacancyNotification;
 use App\Repositories\Eloquent\Language\LanguageEloquentRepository;
 use App\Repositories\Eloquent\Waitlist\WaitlistVacancyEloquentRepository;
 use App\Services\Log\LoggingService;
 use Carbon\Carbon;
-use Filament\Actions\Action;
-use Filament\Notifications\Notification;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Traits\Localizable;
 use Throwable;
 
 /**
- * Alerts every active admin, in the Filament notification bell, that a seat freed too close to the
+ * Alerts every active admin, in the bell of the operation panel, that a seat freed too close to the
  * class for automatic offers. Each vacancy alerts once (waitlist_vacancies.urgent_notified_at).
  *
  * The text is rendered in the studio's default language (as SetLocaleMiddleware picks it), not the
@@ -55,21 +55,17 @@ final readonly class WaitlistAdminAlertService
                 return;
             }
 
-            $this->withLocale($this->defaultLocale(), fn () => Notification::make()
-                ->danger()
-                ->title(__('waitlist.admin.urgent_title'))
-                ->body(__('waitlist.admin.urgent_body', [
+            $this->withLocale($this->defaultLocale(), fn () => Notification::send($admins, new UrgentVacancyNotification(
+                title: __('waitlist.admin.urgent_title'),
+                body: __('waitlist.admin.urgent_body', [
                     'class' => $session->class?->title ?? '#' . $session->class_id,
                     'date' => $session->date?->format('M j, Y') ?? '',
                     'time' => Carbon::parse($session->start_time)->format('g:i A'),
                     'waiting' => $vacancy->waiting_count_at_open,
-                ]))
-                ->actions([
-                    Action::make('open_scheduler')
-                        ->label(__('waitlist.admin.open_scheduler'))
-                        ->url('/admin/scheduler?date=' . ($session->date?->format('Y-m-d') ?? '') . '&session=' . $session->id),
-                ])
-                ->sendToDatabase($admins));
+                ]),
+                url: '/admin/scheduler?date=' . ($session->date?->format('Y-m-d') ?? '') . '&session=' . $session->id,
+                urlLabel: __('waitlist.admin.open_scheduler'),
+            )));
 
             $this->logger->info('[Waitlist] Urgent vacancy alert sent', [
                 'vacancy_id' => $vacancy->id,

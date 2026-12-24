@@ -6,7 +6,7 @@ use App\Http\Actions\Web\Admin\Operations\OperationsIndexAction;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('admin/operations')
-    ->middleware(['web', 'auth', 'freeze.user', 'role.admin'])
+    ->middleware(['web', 'auth', 'auth.session', 'freeze.user', 'role.admin'])
     ->name('admin.operations.')
     ->group(function (): void {
         Route::get('/', OperationsIndexAction::class)->name('index');
@@ -22,4 +22,5 @@ Route::prefix('admin/operations')
         require __DIR__ . '/testimonials.php';
         require __DIR__ . '/records.php';
         require __DIR__ . '/insights.php';
+        require __DIR__ . '/alerts.php';
     });

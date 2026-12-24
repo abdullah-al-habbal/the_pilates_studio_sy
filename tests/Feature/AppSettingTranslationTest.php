@@ -16,7 +16,7 @@ use Tests\TestCase;
 
 /**
  * app_settings.description is translatable: the API answers in the `x-locale` language with an
- * English fallback, and admins see it in Filament (editing is in Operations → Settings).
+ * English fallback, and admins see and edit it in Operations → Settings.
  */
 final class AppSettingTranslationTest extends TestCase
 {

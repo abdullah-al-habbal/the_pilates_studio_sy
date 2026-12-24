@@ -3,6 +3,7 @@
 /* Operations hub. Replaces the runtime cdn.tailwindcss.com script (Tailwind v3 Play CDN). */
 @source '../views/admin/operations';
 @source '../views/layouts/operations.blade.php';
+@source '../views/layouts/operations-guest.blade.php';
 @source '../../public/js/operations';
 
 /* The hub toggles `.dark` on <html> (public/js/operations/modules/theme.js), not prefers-color-scheme. */

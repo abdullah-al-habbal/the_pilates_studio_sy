@@ -571,7 +571,7 @@ class BookingSessionService
     }
 
     /**
-     * @param  bool  $byAdmin  staff reserved the seat (Filament); recorded on any waitlist vacancy it takes
+     * @param  bool  $byAdmin  staff reserved the seat; recorded on any waitlist vacancy it takes
      */
     public function reserve(int $bookingId, int $classSessionId, bool $byAdmin = false, ?int $claimOfferId = null): BookingSession
     {

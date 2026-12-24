@@ -30,7 +30,7 @@ class BookingSessionPolicy
     }
 
     /**
-     * Filament booking-session management: admins and main admins only. Customers use the mobile
+     * Managing booked seats: admins and main admins only. Customers use the mobile
      * API (reserve/cancel above), never the panel.
      */
     public function viewAny(User $user): bool

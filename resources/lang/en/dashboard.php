@@ -258,6 +258,39 @@ return [
         ],
     ],
     'operations_ui' => [
+        'auth' => [
+            'sign_in' => 'Sign in',
+            'intro' => 'For studio staff only.',
+            'email' => 'Email',
+            'password' => 'Password',
+            'remember' => 'Keep me signed in',
+            'show' => 'Show',
+            'show_password' => 'Show password',
+            'sign_out' => 'Sign out',
+            'unavailable' => 'Signing in is not possible right now. Please try again in a moment.',
+        ],
+        'profile' => [
+            'title' => 'My account',
+            'fullname' => 'Full name',
+            'password_section' => 'Change password',
+            'new_password' => 'New password',
+            'new_password_hint' => 'Leave empty to keep your password. At least 8 characters, with capital and small letters, a number and a symbol. Your other devices will be signed out.',
+            'confirm_password' => 'Repeat the new password',
+            'current_password' => 'Current password',
+            'current_password_hint' => 'Only needed to change your email or password.',
+            'save' => 'Save changes',
+            'saved' => 'Your account was updated.',
+            'failed' => 'Your changes could not be saved. Please try again.',
+        ],
+        'alerts' => [
+            'title' => 'Alerts',
+            'mark_read' => 'Mark all as read',
+            'clear' => 'Clear all',
+            'empty' => 'No alerts.',
+            'dismiss' => 'Remove',
+            'new' => 'You have a new alert.',
+            'failed' => 'The alerts could not be updated. Please try again.',
+        ],
         'insights' => [
             'overview' => 'Overview',
             'reports' => 'Reports',
@@ -283,6 +316,7 @@ return [
             'unfreeze_first' => 'Please unfreeze the existing package first.',
         ],
         'header' => [
+            'theme' => 'Light or dark colors',
             'language' => 'Language',
         ],
         'split_payment' => [
@@ -649,6 +683,8 @@ return [
             ],
         ],
         'sidebar' => [
+            'scheduler_panel' => 'Scheduler Panel',
+            'sessions_today' => 'sessions today',
             'testimonials' => 'Testimonials',
             'new' => 'New',
             'navigation' => 'Navigation',
@@ -1197,8 +1233,6 @@ return [
             'missed_description' => ':trend% vs last month',
             'upcoming_full_sessions' => 'Upcoming Full Sessions',
             'upcoming_full_sessions_description' => 'Fully booked classes',
-            'scheduler_description' => 'Quick access to today\'s schedule and attendance',
-            'operations_description' => 'Manage client packages, store orders, and finances',
         ],
         'attendance_trend' => [
             'heading' => 'Daily Attendance Trend (Last 30 Days)',

@@ -385,6 +385,11 @@ const OperationsAPI = {
         return this.request("/admin/operations/approvals/pending");
     },
 
+    getAlerts() { return this.request("/admin/operations/alerts"); },
+    markAlertsRead() { return this.request("/admin/operations/alerts/read", "POST"); },
+    dismissAlert(alertId) { return this.request(`/admin/operations/alerts/${encodeURIComponent(alertId)}`, "DELETE"); },
+    clearAlerts() { return this.request("/admin/operations/alerts", "DELETE"); },
+
     approveExpense(expenseId) {
         return this.request(`/admin/operations/approvals/${expenseId}/approve`, "POST");
     },

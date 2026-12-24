@@ -12,6 +12,18 @@
     <div id="nav-panel" class="glass-card rounded-2xl p-4 max-lg:hidden">
         <h2 class="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-4 px-2">{{ __('dashboard.operations_ui.sidebar.navigation') }}</h2>
         <nav class="space-y-1">
+            {{-- A page of its own, not a [data-tab] (tabs.js would route it). --}}
+            <a href="{{ route('admin.scheduler.index') }}"
+                class="w-full text-start px-4 py-3 rounded-xl transition-all flex items-center gap-3 hover:bg-slate-100 dark:hover:bg-slate-800">
+                <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3M4 11h16M5 5h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1z" />
+                </svg>
+                <span>{{ __('dashboard.operations_ui.sidebar.scheduler_panel') }}</span>
+                @if ($sessionsToday > 0)
+                    <span class="ms-auto rounded-full bg-primary-100 px-2 py-0.5 text-xs font-bold text-primary-900 dark:bg-primary-900/40 dark:text-primary-200"
+                        title="{{ __('dashboard.operations_ui.sidebar.sessions_today') }}">{{ $sessionsToday }}<span class="sr-only"> {{ __('dashboard.operations_ui.sidebar.sessions_today') }}</span></span>
+                @endif
+            </a>
             <button data-tab="overview"
                 class="w-full text-start px-4 py-3 rounded-xl transition-all flex items-center gap-3 hover:bg-slate-100 dark:hover:bg-slate-800">
                 <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">

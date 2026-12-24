@@ -14,10 +14,10 @@ use App\Handlers\Admin\Scheduler\UpdateSessionCapacityHandler;
 use App\Handlers\ApplyCapacityToFutureSessionsHandler;
 use App\Models\User;
 use App\Models\WaitlistVacancy;
+use App\Notifications\UrgentVacancyNotification;
 use App\Repositories\Eloquent\ClassSession\ClassSessionEloquentRepository;
 use App\Services\BookingSession\BookingSessionService;
 use App\Support\Time\StudioTime;
-use Filament\Notifications\DatabaseNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\DatabaseNotification as NotificationRow;
 use Illuminate\Validation\ValidationException;
@@ -81,7 +81,7 @@ final class WaitlistSeatEventsTest extends TestCase
         $this->assertSame(150, $vacancy->required_minutes_at_open);
         $this->assertNotNull($vacancy->urgent_notified_at);
 
-        $alerts = NotificationRow::query()->where('type', DatabaseNotification::class)->get();
+        $alerts = NotificationRow::query()->where('type', UrgentVacancyNotification::class)->get();
         $this->assertCount(2, $alerts);
         $this->assertEqualsCanonicalizing([$admin->id, $mainAdmin->id], $alerts->pluck('notifiable_id')->all());
         $this->assertStringContainsString('Urgent', $alerts->first()->data['title']);

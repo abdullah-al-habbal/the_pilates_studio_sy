@@ -16,9 +16,15 @@ import './modules/client-waitlists.js';
 import './modules/split-payment.js';
 import './modules/refund-modal.js';
 import { openRateModal } from './modules/rate-modal.js';
+import { initAlerts } from './modules/alerts.js';
+import { initHeaderMenus } from './modules/header-menu.js';
+import { initPasswordToggles } from './modules/password-toggle.js';
 
 document.addEventListener('DOMContentLoaded', () => {
     initTheme();
+    initHeaderMenus();
+    initAlerts();
+    initPasswordToggles();
     observeOperationsPickers();
     observeComboSelects();
     initTabs();

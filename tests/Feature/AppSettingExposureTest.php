@@ -16,7 +16,6 @@ use App\Services\AppSetting\SettingCatalog;
 use App\Services\AppSetting\SettingFields;
 use App\ValueObjects\Landing\LandingSettingsVO;
 use Database\Seeders\AppSettingSeeder;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Session\TokenMismatchException;
@@ -211,7 +210,7 @@ final class AppSettingExposureTest extends TestCase
         $this->getJson('/admin/operations/packages')->assertStatus($status);
 
         $this->assertSame($allowed ? '20' : '16', $setting->refresh()->value);
-        $this->assertSame($allowed, $user->canAccessPanel(Filament::getPanel('admin')));
+        $this->assertSame($allowed, $user->canAccessOperations());
     }
 
     #[Test]

@@ -32,13 +32,4 @@ enum UserStatusEnum: string
     {
         return collect(self::cases())->mapWithKeys(fn ($c) => [$c->value => $c->label()])->toArray();
     }
-
-    public function getIcon(): ?string
-    {
-        return match ($this) {
-            self::ACTIVE => 'heroicon-o-check-circle',
-            self::FROZEN => 'heroicon-o-lock-closed',
-            self::DEACTIVATED => 'heroicon-o-x-circle',
-        };
-    }
 }

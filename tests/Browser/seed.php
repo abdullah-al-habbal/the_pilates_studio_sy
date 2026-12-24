@@ -20,6 +20,7 @@ use App\Models\RecurrencePattern;
 use App\Models\StaticPage;
 use App\Models\User;
 use App\Models\WaitlistEntry;
+use App\Notifications\UrgentVacancyNotification;
 use Database\Seeders\AppSettingSeeder;
 use Database\Seeders\TestimonialSeeder;
 use Illuminate\Contracts\Console\Kernel;
@@ -56,7 +57,10 @@ NotificationTemplate::query()->create(['key' => 'session_reminder', 'title' => [
 RecurrencePattern::query()->create(['name' => 'weekly', 'label' => ['en' => 'Weekly', 'ar' => 'أسبوعياً'], 'interval_days' => 7]);
 AppNotification::query()->create(['user_id' => User::factory()->create(['fullname' => 'Lina Client'])->id, 'type' => 'text', 'title' => ['en' => 'Hello', 'ar' => 'أهلاً'], 'message' => ['en' => 'Message', 'ar' => 'رسالة'], 'data' => []]);
 User::factory()->mainAdmin()->create(['fullname' => 'Browser Main', 'email' => 'main@example.test', 'password' => 'password']);
-User::factory()->admin()->create(['fullname' => 'Browser Admin', 'email' => 'browser@example.test', 'password' => 'password']);
+$staff = User::factory()->admin()->create(['fullname' => 'Browser Admin', 'email' => 'browser@example.test', 'password' => 'password']);
+foreach (['Reformer Foundations', '<b>Tower</b>'] as $title) {
+    $staff->notify(new UrgentVacancyNotification('Urgent: a spot opened close to class time', "{$title} on Dec 25, 2026 at 6:00 PM has a free spot and 2 client(s) waiting.", '/admin/scheduler', 'Open scheduler'));
+}
 
 // Studio and sales records, long names included so that wrapping is really tested.
 $client = User::factory()->create(['fullname' => 'Nour Alexandra Haddad-Abdulrahman']);

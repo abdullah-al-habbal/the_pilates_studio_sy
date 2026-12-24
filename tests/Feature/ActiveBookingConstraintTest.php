@@ -240,13 +240,13 @@ final class ActiveBookingConstraintTest extends TestCase
         $this->assertNull($payload['blocking_package']);
     }
 
-    // ------------------------------------------------- Filament / scope parity
+    // ------------------------------------------------- the blocking scope
 
     #[Test]
     public function the_blocking_scope_matches_a_stale_active_booking(): void
     {
-        // Sentinel for the Filament path: with an expiry clause on the ACTIVE branch this scope
-        // returned nothing for a stale row, the form validated, and the insert crashed Livewire.
+        // With an expiry clause on the ACTIVE branch this scope returned nothing for a stale row, the
+        // form validated, and the insert crashed.
         $this->booking(['expires_at' => now()->subMonth()]);
 
         $this->assertSame(

@@ -159,6 +159,11 @@ final class UsersScreen extends Screen
         $record->save();
         $record->settings()->updateOrCreate([], ['allow_notifications' => $notify]);
 
+        // The signed-in admin's own new password must reach their session, or the next request signs them out.
+        if ($record->is($actor)) {
+            $actor->refresh();
+        }
+
         return $record->unsetRelation('settings');
     }
 

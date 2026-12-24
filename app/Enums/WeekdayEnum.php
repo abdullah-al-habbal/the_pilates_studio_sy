@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Enums;
 
 use Carbon\CarbonInterface;
-use Filament\Support\Contracts\HasLabel;
 
 /**
  * Days of the week, stored as readable lowercase English names.
@@ -14,7 +13,7 @@ use Filament\Support\Contracts\HasLabel;
  * persisted data stays readable and stable across locales. Display labels come
  * from getLabel(); the numeric Carbon day is derived on demand and never stored.
  */
-enum WeekdayEnum: string implements HasLabel
+enum WeekdayEnum: string
 {
     case SUNDAY = 'sunday';
     case MONDAY = 'monday';

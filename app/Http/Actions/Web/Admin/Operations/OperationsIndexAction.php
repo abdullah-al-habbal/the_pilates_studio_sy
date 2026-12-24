@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Actions\Web\Admin\Operations;
 
+use App\Enums\ClassSessionStatusEnum;
+use App\Models\ClassSession;
 use App\Models\Currency;
+use App\Support\Time\StudioTime;
 use Illuminate\View\View;
 
 final class OperationsIndexAction
@@ -14,6 +17,10 @@ final class OperationsIndexAction
         $locale = app()->getLocale();
 
         return view('admin.operations.index', [
+            'sessionsToday' => ClassSession::query()
+                ->where('status', ClassSessionStatusEnum::SCHEDULED->value)
+                ->whereDate('date', StudioTime::now()->toDateString())
+                ->count(),
             'activeCurrencies' => Currency::query()
                 ->where('is_active', true)
                 ->orderBy('id')

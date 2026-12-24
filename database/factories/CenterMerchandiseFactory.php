@@ -23,7 +23,7 @@ class CenterMerchandiseFactory extends Factory
                 'en' => $this->faker->sentence(),
                 'ar' => $this->faker->sentence(),
             ],
-            'stock_quantity' => $this->faker->numberBetween(0, 100),
+            'stock_quantity' => $this->faker->numberBetween(5, 100), // an order takes up to 5
             'category_id' => CenterMerchandiseCategory::factory(),
         ];
     }

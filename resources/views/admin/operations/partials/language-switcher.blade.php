@@ -5,8 +5,8 @@
     stays in step with SetLocaleMiddleware — which only honours a locale that exists and is
     active. Selection persists in the session via GET /locale/{code}, which redirects back.
 
-    Built on <details> and vanilla JS: this layout loads Tailwind and SweetAlert from a CDN and
-    its own plain scripts, with no Alpine, so an x-data dropdown would simply never open.
+    Built on <details> and vanilla JS (`modules/header-menu.js`): the layout has no Alpine, so an x-data
+    dropdown would never open.
 --}}
 @php
     $languages = app(\App\Services\Language\LanguageService::class)->getActiveLanguages();
@@ -14,7 +14,7 @@
 @endphp
 
 @if ($languages->count() > 1)
-    <details class="relative" data-language-switcher>
+    <details class="relative" data-header-menu>
         <summary
             class="list-none cursor-pointer flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-sm font-medium select-none"
             title="{{ __('dashboard.operations_ui.header.language') }}">
@@ -41,13 +41,4 @@
             @endforeach
         </div>
     </details>
-
-    <script>
-        // <details> stays open on outside click on its own, so close it by hand.
-        document.addEventListener('click', function (event) {
-            document.querySelectorAll('details[data-language-switcher][open]').forEach(function (el) {
-                if (!el.contains(event.target)) el.removeAttribute('open');
-            });
-        });
-    </script>
 @endif

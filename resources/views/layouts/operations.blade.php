@@ -20,36 +20,29 @@
 <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased min-h-screen"
     data-currency-symbol="{{ $defaultCurrency->symbol }}" data-currency-code="{{ $defaultCurrency->code }}"
     data-currency-decimals="{{ $defaultCurrency->decimal_places }}">
-    <nav class="sticky top-0 z-50 glass-card border-b px-6 py-3 flex justify-between items-center">
-        <div class="flex items-center gap-3 flex-wrap">
-            <div
-                class="w-10 h-10 bg-primary-600 rounded-xl flex items-center justify-center text-white font-bold text-xl shadow-lg shadow-primary-500/30">
-                P</div>
-            <h1 class="text-xl font-bold tracking-tight">{{ __('dashboard.navigation.groups.operations') }} <span class="text-primary-500">Hub</span></h1>
-            <a href="{{ url('/admin') }}"
-                class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm transition-all flex items-center gap-2">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+    <nav class="sticky top-0 z-50 glass-card border-b px-3 py-3 flex justify-between items-center gap-2 sm:px-6">
+        <div class="flex items-center gap-3">
+            @include('admin.operations.partials.brand')
+            <h1 class="text-xl font-bold tracking-tight max-sm:sr-only"><a href="{{ route('admin.operations.index') }}">{{ __('dashboard.navigation.groups.operations') }} <span class="text-primary-500">Hub</span></a></h1>
+            <a href="{{ route('admin.scheduler.index') }}"
+                class="px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold text-sm transition-all flex items-center gap-2 sm:px-4">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3M4 11h16M5 5h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1z" />
                 </svg>
-                {{ __('dashboard.scheduler_ui.header.dashboard') }}
+                <span class="whitespace-nowrap max-[399px]:sr-only">{{ __('dashboard.navigation.scheduler') }}</span>
             </a>
         </div>
 
-        <div class="flex items-center gap-4">
+        <div class="flex items-center sm:gap-2">
             <div id="connection-status"
-                class="flex items-center gap-2 text-xs font-medium px-2 py-1 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">
+                class="flex items-center gap-2 text-xs font-medium px-2 py-1 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 max-md:hidden">
                 <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                 Connected
             </div>
             @include('admin.operations.partials.language-switcher')
-            <button id="theme-toggle"
-                class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-                </svg>
-            </button>
+            @include('admin.operations.partials.theme-toggle')
+            @include('admin.operations.partials.alerts-menu')
+            @include('admin.operations.partials.account-menu')
         </div>
     </nav>
 

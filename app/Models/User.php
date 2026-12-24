@@ -7,8 +7,6 @@ namespace App\Models;
 use App\Enums\BookingStatusEnum;
 use App\Enums\UserRoleEnum;
 use App\Enums\UserStatusEnum;
-use Filament\Models\Contracts\FilamentUser;
-use Filament\Panel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -50,7 +48,7 @@ use Laravel\Sanctum\PersonalAccessToken;
     'otp_expires_at',
     'remember_token',
 ])]
-class User extends Authenticatable implements FilamentUser
+class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable, SoftDeletes;
 
@@ -71,15 +69,10 @@ class User extends Authenticatable implements FilamentUser
 
     // ─── Role helpers ─────────────────────────────────────────────────────────
 
-    public function canAccessPanel(Panel $panel): bool
+    /** Who may sign in to the operation panel and the scheduler. */
+    public function canAccessOperations(): bool
     {
-        if ($panel->getId() !== 'admin') {
-            return false;
-        }
-
-        return $this->isAdmin()
-            && $this->isActive()
-            && ! $this->trashed();
+        return $this->isAdmin() && $this->isActive();
     }
 
     public function isMainAdmin(): bool

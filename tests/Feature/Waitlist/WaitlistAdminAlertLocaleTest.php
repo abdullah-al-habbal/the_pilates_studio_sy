@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Tests\Feature\Waitlist;
 
 use App\Models\User;
+use App\Notifications\UrgentVacancyNotification;
 use App\Services\BookingSession\BookingSessionService;
 use App\Support\Time\StudioTime;
-use Filament\Notifications\DatabaseNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\DatabaseNotification as NotificationRow;
 use PHPUnit\Framework\Attributes\Test;
@@ -40,11 +40,11 @@ final class WaitlistAdminAlertLocaleTest extends TestCase
 
         app(BookingSessionService::class)->cancel($reservation->id, $admin, adminOverride: true);
 
-        $alert = NotificationRow::query()->where('type', DatabaseNotification::class)->sole();
+        $alert = NotificationRow::query()->where('type', UrgentVacancyNotification::class)->sole();
         $this->assertSame(__('waitlist.admin.urgent_title', [], 'en'), $alert->data['title']);
         $this->assertStringContainsString('Reformer Flow', $alert->data['body']);
         $this->assertStringNotContainsString('ريفورمر', $alert->data['body']);
-        $this->assertSame(__('waitlist.admin.open_scheduler', [], 'en'), $alert->data['actions'][0]['label']);
+        $this->assertSame(__('waitlist.admin.open_scheduler', [], 'en'), $alert->data['url_label']);
 
         // The caller's locale is restored afterwards.
         $this->assertSame('ar', app()->getLocale());

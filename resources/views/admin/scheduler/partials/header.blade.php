@@ -1,12 +1,12 @@
 <!-- resources/views/admin/scheduler/partial/header.blade.php -->
 <header
     class="sticky top-0 z-30 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700 shadow-sm px-4 sm:px-6 py-3 flex flex-wrap items-center gap-3">
-    <a href="{{ url('/admin') }}"
+    <a href="{{ route('admin.operations.index') }}"
         class="inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-900 dark:hover:text-gray-100 transition-colors mr-2">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
         </svg>
-        {{ __('dashboard.scheduler_ui.header.dashboard') }}
+        {{ __('dashboard.navigation.groups.operations') }}
     </a>
 
     <div class="h-5 w-px bg-gray-200 dark:bg-gray-700 hidden sm:block"></div>

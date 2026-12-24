@@ -2,11 +2,7 @@
 
 namespace App\Enums;
 
-use Filament\Support\Contracts\HasColor;
-use Filament\Support\Contracts\HasIcon;
-use Filament\Support\Contracts\HasLabel;
-
-enum ClassStatusEnum: string implements HasColor, HasIcon, HasLabel
+enum ClassStatusEnum: string
 {
     case ACTIVE = 'active';
     case INACTIVE = 'inactive';
@@ -16,22 +12,6 @@ enum ClassStatusEnum: string implements HasColor, HasIcon, HasLabel
         return match ($this) {
             self::ACTIVE => __('dashboard.resources.classes.statuses.active'),
             self::INACTIVE => __('dashboard.resources.classes.statuses.inactive'),
-        };
-    }
-
-    public function getColor(): string|array|null
-    {
-        return match ($this) {
-            self::ACTIVE => 'success',
-            self::INACTIVE => 'warning',
-        };
-    }
-
-    public function getIcon(): ?string
-    {
-        return match ($this) {
-            self::ACTIVE => 'heroicon-o-check-circle',
-            self::INACTIVE => 'heroicon-o-pause-circle',
         };
     }
 

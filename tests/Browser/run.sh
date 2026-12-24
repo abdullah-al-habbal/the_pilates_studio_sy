@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Browser tests of Operations → Settings and Testimonials, in a real Chrome against a real server.
+# Browser tests of the operation panel, in a real Chrome against a real server.
 #
-#   tests/Browser/run.sh
+#   tests/Browser/run.sh                 # all of them
+#   tests/Browser/run.sh auth records    # only these; give parallel runs a PORT each
 #
 # Uses its own database, storage folder and CSS build, all removed at the end. Nothing is added to the
 # project: playwright-core goes to the temporary folder (set PLAYWRIGHT_DIR to a folder that has it, to
@@ -10,6 +11,8 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 ROOT=$PWD
+SCRIPTS=("$@")
+[ $# -gt 0 ] || SCRIPTS=(auth settings testimonials records classes)
 DB=pilates_browser_tmp_$$
 PORT=${PORT:-8013}
 CHROME=${CHROME:-/usr/bin/google-chrome}
@@ -53,4 +56,4 @@ SERVER=$!
 for _ in $(seq 50); do curl -so /dev/null "http://127.0.0.1:$PORT/admin/login" && break; sleep 0.2; done
 
 BASE="http://127.0.0.1:$PORT" BUILD="$TMP/build" STORAGE="$TMP/storage/app/public" PLAYWRIGHT_DIR="$PLAYWRIGHT_DIR" CHROME="$CHROME" \
-    sh -c 'node tests/Browser/settings.mjs && node tests/Browser/testimonials.mjs && node tests/Browser/records.mjs && node tests/Browser/classes.mjs'
+    sh -c 'for name in "$@"; do node "tests/Browser/$name.mjs" || exit 1; done' sh "${SCRIPTS[@]}"

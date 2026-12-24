@@ -68,7 +68,7 @@ final readonly class SaveTestimonialHandler
             $testimonial->setTranslation('quote', $locale, $command->quote[$locale]);
         }
 
-        // No role at all is stored as NULL, as Filament did.
+        // No role at all is stored as NULL.
         $role = array_filter($command->role, fn (?string $text): bool => filled($text));
         $others = array_diff_key($testimonial->getTranslations('role'), array_flip(TestimonialFields::LOCALES));
         $role += $others;
