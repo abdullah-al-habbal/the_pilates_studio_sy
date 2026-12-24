@@ -7,6 +7,7 @@ import { initApprovalsTab } from './approvals.js';
 import { initClassesTab } from './classes.js';
 import { initSettingsTab, leaveSettingsTab } from './settings.js';
 import { initTestimonialsTab, leaveTestimonialsTab } from './testimonials.js';
+import { initOverviewTab, initReportsTab } from './insights.js';
 import { initRecordsScreen, leaveRecordsScreen } from './records.js';
 
 /** Records screens share one template; their sidebar buttons say which they are. */
@@ -32,7 +33,7 @@ export function initTabs() {
 
     const switchTabFromHash = () => {
         const [hash, recordId] = window.location.hash.replace('#', '').split('/');
-        const fixed = ['clients', 'store', 'finance', 'classes', 'notifications', 'approvals', 'settings', 'testimonials'];
+        const fixed = ['clients', 'store', 'finance', 'classes', 'notifications', 'approvals', 'settings', 'testimonials', 'overview', 'reports'];
         const tab = fixed.includes(hash) || (hash && isRecordsScreen(hash)) ? hash : 'clients';
 
         // Unsaved work: put the address back and let the form ask first.
@@ -93,6 +94,8 @@ export function loadTab(tab, openId = null) {
     container.innerHTML = template.innerHTML;
 
     if (records) setTimeout(() => initRecordsScreen(tab, openId), 0);
+    if (tab === 'overview') setTimeout(initOverviewTab, 0);
+    if (tab === 'reports') setTimeout(initReportsTab, 0);
     if (tab === 'clients') setTimeout(initClientsTab, 0);
     if (tab === 'store')   setTimeout(initStoreTab, 0);
     if (tab === 'finance') setTimeout(initFinanceTab, 0);

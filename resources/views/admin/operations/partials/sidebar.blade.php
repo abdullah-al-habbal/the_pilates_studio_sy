@@ -3,6 +3,23 @@
     <div class="glass-card rounded-2xl p-4">
         <h2 class="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-4 px-2">{{ __('dashboard.operations_ui.sidebar.navigation') }}</h2>
         <nav class="space-y-1">
+            <button data-tab="overview"
+                class="w-full text-start px-4 py-3 rounded-xl transition-all flex items-center gap-3 hover:bg-slate-100 dark:hover:bg-slate-800">
+                <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 13h6V4H4v9zm10 7h6v-9h-6v9zM4 20h6v-3H4v3zm10-13h6V4h-6v3z" />
+                </svg>
+                <span>{{ __('dashboard.operations_ui.insights.overview') }}</span>
+            </button>
+            @can('finance.view-reports')
+                <button data-tab="reports"
+                    class="w-full text-start px-4 py-3 rounded-xl transition-all flex items-center gap-3 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 20V10m7 10V4m7 16v-7" />
+                    </svg>
+                    <span>{{ __('dashboard.operations_ui.insights.reports') }}</span>
+                    <span class="ms-auto rounded-full bg-emerald-100 px-2 text-xs font-bold text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-200" title="{{ __('dashboard.operations_ui.insights.today_revenue') }}">{{ rescue(fn () => app(\App\Services\Reports\BusinessReportService::class)->todayBadge(), "—") }}</span>
+                </button>
+            @endcan
             <button data-tab="clients"
                 class="w-full text-left px-4 py-3 rounded-xl transition-all flex items-center gap-3 hover:bg-slate-100 dark:hover:bg-slate-800">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

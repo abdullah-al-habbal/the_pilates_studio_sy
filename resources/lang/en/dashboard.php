@@ -268,6 +268,18 @@ return [
         ],
     ],
     'operations_ui' => [
+        'insights' => [
+            'overview' => 'Overview',
+            'reports' => 'Reports',
+            'refresh' => 'Refresh',
+            'period' => 'Period',
+            'no_data' => 'No data yet.',
+            'highest' => 'Busiest day: :count attended',
+            'as_table' => 'Show the numbers',
+            'share' => ':percent% of bookings',
+            'today_revenue' => 'Today\'s revenue',
+            'load_failed' => 'Could not load the figures. Try again.',
+        ],
         'records' => require __DIR__ . '/records/common.php',
         'assign_package' => [
             'success' => 'Package assigned successfully.',

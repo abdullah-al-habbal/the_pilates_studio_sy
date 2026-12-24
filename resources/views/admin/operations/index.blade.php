@@ -40,6 +40,14 @@
     <template id="tpl-approvals">
         @include('admin.operations.partials.tab-approvals')
     </template>
+    <template id="tpl-overview">
+        @include('admin.operations.partials.tab-overview')
+    </template>
+    @can('finance.view-reports')
+        <template id="tpl-reports">
+            @include('admin.operations.partials.tab-reports')
+        </template>
+    @endcan
     <template id="tpl-records">
         @include('admin.operations.partials.tab-records')
     </template>

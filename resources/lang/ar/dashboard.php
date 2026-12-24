@@ -670,6 +670,18 @@ return [
         ],
     ],
     'operations_ui' => [
+        'insights' => [
+            'overview' => 'نظرة عامة',
+            'reports' => 'التقارير',
+            'refresh' => 'تحديث',
+            'period' => 'الفترة',
+            'no_data' => 'لا توجد بيانات بعد.',
+            'highest' => 'أعلى يوم: :count حضور',
+            'as_table' => 'عرض الأرقام',
+            'share' => ':percent% من الحجوزات',
+            'today_revenue' => 'إيراد اليوم',
+            'load_failed' => 'تعذّر تحميل الأرقام. حاول مجدداً.',
+        ],
         'records' => require __DIR__ . '/records/common.php',
         'assign_package' => [
             'success' => 'تم تعيين الباقة بنجاح.',
