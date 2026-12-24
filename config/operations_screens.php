@@ -16,6 +16,7 @@ return [
     Screens\StoreOrdersScreen::class,
     Screens\StoreItemsScreen::class,
     Screens\MerchandiseCategoriesScreen::class,
+    Screens\UsersScreen::class,
     Screens\AppNotificationsScreen::class,
     Screens\CurrenciesScreen::class,
     Screens\NotificationTemplatesScreen::class,
