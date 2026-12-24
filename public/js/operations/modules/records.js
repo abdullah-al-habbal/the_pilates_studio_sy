@@ -421,6 +421,20 @@ function fieldHtml(field, value) {
             ${hintHtml(field)}${errorHtml(DIALOG_ID, name)}</fieldset>`;
     }
 
+    if (field.type === "gallery") {
+        const photos = (value ?? []).map((photo) => `<div class="w-28 space-y-1 text-sm">
+            <img src="${esc(photo.url)}" alt="" class="h-24 w-28 rounded-xl object-cover bg-slate-200 dark:bg-slate-700">
+            <label class="flex min-h-9 items-center gap-2"><input type="radio" name="${name}_primary" value="${photo.id}" ${photo.primary ? "checked" : ""} class="h-5 w-5 accent-primary-600"> ${esc(t("main_photo"))}</label>
+            <label class="flex min-h-9 items-center gap-2"><input type="checkbox" name="${name}_remove[]" value="${photo.id}" class="h-5 w-5 accent-primary-600"> ${esc(t("remove_photo"))}</label>
+        </div>`).join("");
+        return `<fieldset><legend class="${LABEL}">${esc(field.label)}${optionalHtml(field)}</legend>
+            ${photos ? `<div class="mb-3 flex flex-wrap gap-3">${photos}</div>` : ""}
+            <div data-preview="${name}" class="mb-2 flex flex-wrap gap-2"></div>
+            <input id="${fieldId(name)}" name="${name}[]" data-name="${name}" data-file="${name}" type="file" multiple accept="${IMAGE_TYPES.join(",")}" aria-describedby="${DIALOG_ID}-error-${name}" class="peer sr-only">
+            <label for="${fieldId(name)}" class="${SECONDARY} cursor-pointer peer-focus-visible:ring-2 peer-focus-visible:ring-primary-500">${esc(t("add_photos"))}</label>
+            <p class="${HINT}">${esc(t("photo_hint", { size: state.meta.limits.photo_megabytes }))}</p>${hintHtml(field)}${errorHtml(DIALOG_ID, name)}</fieldset>`;
+    }
+
     if (field.type === "image" || field.type === "images") {
         const many = field.type === "images";
         return `<div><p class="${LABEL}">${esc(field.label)}${optionalHtml(field)}</p>

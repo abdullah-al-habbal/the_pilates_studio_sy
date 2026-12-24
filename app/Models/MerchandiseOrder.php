@@ -77,6 +77,11 @@ class MerchandiseOrder extends Model
         return $this->belongsTo(CenterMerchandise::class, 'merchandise_id');
     }
 
+    public function currency(): BelongsTo
+    {
+        return $this->belongsTo(Currency::class);
+    }
+
     public function customer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'customer_id');

@@ -11,7 +11,7 @@ use Illuminate\Validation\Rule;
  * One control of a records form: how the panel draws it and how the server checks it.
  *
  * Types: text, textarea, number, password, email, color, date, datetime, time, toggle, select, checklist,
- * image, images, richtext, repeater. `localized` gives one control for English and one for Arabic.
+ * image, gallery (several photos, one of them main), images, richtext, repeater. `localized` gives one control for English and one for Arabic.
  */
 final class Field
 {
@@ -148,6 +148,16 @@ final class Field
             return [
                 $name => ['sometimes', 'required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:' . UploadLimit::IMAGE_KILOBYTES],
                 "remove_{$name}" => ['sometimes', 'boolean'],
+            ];
+        }
+
+        if ($this->type === 'gallery') {
+            return [
+                $name => ['sometimes', 'array', 'max:10'],
+                "{$name}.*" => ['image', 'mimes:jpg,jpeg,png,webp', 'max:' . UploadLimit::IMAGE_KILOBYTES],
+                "{$name}_primary" => ['sometimes', 'nullable', 'integer'],
+                "{$name}_remove" => ['sometimes', 'array'],
+                "{$name}_remove.*" => ['integer'],
             ];
         }
 

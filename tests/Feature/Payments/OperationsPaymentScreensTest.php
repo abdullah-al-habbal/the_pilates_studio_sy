@@ -4,31 +4,20 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Payments;
 
-use App\Filament\Admin\Resources\Merchandise\MerchandiseOrders\Pages\CreateMerchandiseOrder;
 use App\Models\Booking;
 use App\Models\CenterMerchandise;
 use App\Models\ExchangeRateAudit;
 use App\Models\MerchandiseOrder;
 use App\Models\PaymentEntry;
-use Filament\Facades\Filament;
 use Illuminate\Testing\TestResponse;
-use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
- * The Filament admin workflows for rates and split payments, driven through the real pages.
- * Not a browser test: it exercises the Livewire components (form state, validation, hooks).
+ * The staff workflows for rates and split payments, driven through the Operation Panel's screens.
  */
-final class FilamentPaymentsTest extends PaymentTestCase
+final class OperationsPaymentScreensTest extends PaymentTestCase
 {
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        Filament::setCurrentPanel('admin');
-    }
-
     /**
      * @return array<string, array{0: string}>
      */
@@ -158,25 +147,31 @@ final class FilamentPaymentsTest extends PaymentTestCase
         return $item;
     }
 
+    /**
+     * @param  list<array<string, mixed>>  $payments
+     */
+    private function sell(CenterMerchandise $item, array $payments): TestResponse
+    {
+        return $this->postJson('/admin/operations/records/store-orders', [
+            'customer_id' => $this->client->id,
+            'merchandise_id' => $item->id,
+            'quantity' => 2,
+            'currency_id' => $this->usd->id,
+            'ordered_at' => now()->format('Y-m-d\TH:i'),
+            'payments' => $payments,
+        ]);
+    }
+
     #[Test]
     public function the_merchandise_form_records_an_exact_multi_currency_payment(): void
     {
         $this->actingAs($this->admin);
         $item = $this->merchandise();
 
-        Livewire::test(CreateMerchandiseOrder::class)
-            ->fillForm([
-                'customer_id' => $this->client->id,
-                'merchandise_id' => $item->id,
-                'quantity' => 2,
-                'currency_id' => $this->usd->id,
-                'payments' => [
-                    ['currency_id' => $this->usd->id, 'amount' => 100],
-                    ['currency_id' => $this->syp->id, 'amount' => 1500000],
-                ],
-            ])
-            ->call('create')
-            ->assertHasNoFormErrors();
+        $this->sell($item, [
+            ['currency_id' => $this->usd->id, 'amount' => 100],
+            ['currency_id' => $this->syp->id, 'amount' => 1500000],
+        ])->assertCreated();
 
         $order = MerchandiseOrder::firstOrFail();
         $this->assertSame(200, $order->price_base_amount);
@@ -190,16 +185,7 @@ final class FilamentPaymentsTest extends PaymentTestCase
         $this->actingAs($this->admin);
         $item = $this->merchandise();
 
-        Livewire::test(CreateMerchandiseOrder::class)
-            ->fillForm([
-                'customer_id' => $this->client->id,
-                'merchandise_id' => $item->id,
-                'quantity' => 2,
-                'currency_id' => $this->usd->id,
-                'payments' => [['currency_id' => $this->usd->id, 'amount' => 199]],
-            ])
-            ->call('create')
-            ->assertNotified('Payment not recorded');
+        $this->sell($item, [['currency_id' => $this->usd->id, 'amount' => 199]])->assertStatus(422);
 
         $this->assertSame(0, MerchandiseOrder::count());
         $this->assertSame(10, $item->refresh()->stock_quantity);

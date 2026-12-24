@@ -81,6 +81,7 @@ return [
     'page_expired' => 'This page is too old. Reload it and try again.',
     'forbidden' => 'Your account is not allowed to do this.',
     'load_failed' => 'This could not be loaded.',
+    'main_photo' => 'Main photo',
     'yes' => 'Yes',
     'no' => 'No',
     'errors' => [
