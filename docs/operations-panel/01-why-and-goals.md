@@ -20,14 +20,14 @@ The Operation Panel (`/admin/operations`) becomes the single, simple hub for dai
 
 - One sidebar, one look, one way of searching, editing and saving.
 - Every screen speaks business language in Arabic and English, right to left when Arabic.
-- Filament stays as a developer and support tool, read-only for anything the panel manages.
+- Filament keeps only what has not moved yet. A moved resource is deleted from it, not hidden.
 
 ## Principles
 
 ```csv
 Principle,What it means in practice
 Business language,"Names, help texts, group names and errors are written for staff. The technical key is kept only under ""Technical information"" for support."
-One editor per thing,"When the panel manages a resource, Filament becomes read-only and links to the panel, so no second editor can overwrite changes."
+One editor per thing,"When the panel does everything a Filament resource did, the resource is deleted, so no second editor can overwrite changes."
 Server-side data work,"Search, filters, sorting, paging and validation run on the server. The browser never filters a list it was given."
 The right control for each value,"A switch for on/off, a color picker for colors, a number with its unit and range, an image upload with preview, two side-by-side boxes for Arabic and English."
 Never lose work,"Unsaved-changes warning (close, Esc, Back, reload, leaving the tab); what was typed stays after an error."
@@ -42,4 +42,4 @@ Proven before release,"Automated PHP and browser tests, a migration rehearsal, t
 
 - Changing business rules while moving a screen. A rule found to be wrong is reported and fixed separately, with approval.
 - Touching other panels (for example the Scheduler Panel) or other modules (product search, finance search) unless asked.
-- Deleting Filament code in the same step. Pages are first made read-only; removal can come later.
+- Deleting a Filament resource before the panel offers every function it had.

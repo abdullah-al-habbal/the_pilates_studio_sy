@@ -28,7 +28,8 @@ Copy the checklists from [09-checklists.md](09-checklists.md) into the task.
 - Backend: routes, gate, actions, requests, commands, handlers, services, repository methods, resource shape, history
   table if needed.
 - Data: migrations (add or fill only), single definition source if the data is predefined.
-- Filament: what becomes read-only and where the "Open in Operations" button goes.
+- Filament: a function by function list (columns, filters, sorting, bulk actions, delete and restore, relation managers) with
+  where each one lives in the panel. The resource is deleted in the same commit.
 - Tests: feature, unit, browser scenarios.
 - **Gate:** plan approved.
 
@@ -41,7 +42,7 @@ Order that worked for App Settings:
 3. Requests, commands, handlers, actions, resource, routes, gate, with feature tests.
 4. Blade template, sidebar entry, `tabs.js` wiring, `api.js` methods, the ES module, translations in both languages.
 5. Readers hardened where the audit found problems (typed reads, defaults, escaping), with tests.
-6. Filament made read-only with a link to the panel.
+6. Filament resource deleted, with its translation keys, tests and doc mentions. Links to its routes point at the panel.
 7. Docs: feature page, `docs/index.md`, `docs/STATE.md`, known gaps.
 - Rules while building: server-side search and filters, layer model, `declare(strict_types=1)`, transactions for
   multi-step writes, no change to unrelated modules.
@@ -74,7 +75,6 @@ Order that worked for App Settings:
 ## Phase 8: Production and clean-up
 
 - Release to production only with explicit approval, following `docs/rules/release-sync.md`.
-- After it has run well in production, the read-only Filament pages may be removed in a separate, small commit.
 
 ## Size and timing
 

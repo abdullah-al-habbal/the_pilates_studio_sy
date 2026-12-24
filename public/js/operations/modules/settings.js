@@ -346,6 +346,8 @@ function renderView(item) {
             <details class="text-slate-500 dark:text-slate-400">
                 <summary class="cursor-pointer font-semibold">${esc(t("technical"))}</summary>
                 <p class="mt-2">${esc(t("technical_key"))}: <code dir="ltr" class="select-all">${esc(item.key)}</code></p>
+                <p class="mt-1">${esc(t("technical_type"))}: <code dir="ltr">${esc(item.type)}</code></p>
+                <p class="mt-1">${esc(t("created_at"))}: ${esc(item.created_at ? dateText(item.created_at) : t("not_set"))}</p>
             </details>
             <div class="flex flex-wrap justify-end gap-2">
                 <button type="button" data-setting-close class="${SECONDARY}">${esc(t("close"))}</button>

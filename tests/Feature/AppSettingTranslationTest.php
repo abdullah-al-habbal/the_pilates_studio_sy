@@ -4,18 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Filament\Admin\Resources\AppSettings\Pages\ListAppSettings;
-use App\Filament\Admin\Resources\AppSettings\Pages\ViewAppSetting;
 use App\Http\Middleware\EnsureActivePackageMiddleware;
 use App\Http\Middleware\MobileAppVersion\CheckAppVersionMiddleware;
 use App\Models\AppSetting;
 use App\Models\Language;
-use App\Models\User;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -162,16 +157,5 @@ final class AppSettingTranslationTest extends TestCase
             DB::table('app_settings')->whereIn('key', ['site_name', 'walk_in_price', 'custom_key'])->delete();
             DB::table('languages')->delete();
         }
-    }
-
-    #[Test]
-    public function admins_see_the_settings_in_filament(): void
-    {
-        Filament::setCurrentPanel('admin');
-        $this->actingAs(User::factory()->admin()->create());
-        $setting = $this->setting();
-
-        Livewire::test(ListAppSettings::class)->assertOk();
-        Livewire::test(ViewAppSetting::class, ['record' => $setting->getRouteKey()])->assertOk();
     }
 }

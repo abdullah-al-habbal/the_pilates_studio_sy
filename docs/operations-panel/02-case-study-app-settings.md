@@ -11,7 +11,7 @@ Phase,What happened,Output
 2. Build,"Backend layers, Blade template, ES module, translations, routes, gate. Filament kept unchanged at first.",Working Settings tab
 3. Server-side rule,"All search and group filtering moved to the server; checked in the browser.",No client-side filtering left
 4. Critical review,"A separate review of the finished work, without changing code. Findings grouped A–E by severity.",Review findings
-5. Remediation,"Every finding fixed: single definition file, typed values, conflicts per field, history, read-only Filament, accessibility, error statuses.","Code, tests and docs"
+5. Remediation,"Every finding fixed: single definition file, typed values, conflicts per field, history, one editor only, accessibility, error statuses.","Code, tests and docs"
 6. Commit,"Full diff reviewed, secrets scan, Pint, JS syntax checks, full PHP suite, browser tests, migration rehearsal.",One local commit
 7. Push and dev deploy,"Normal push to dev (never force). The CI workflow deployed and ran the two new migrations on the dev database.",Ready for QA
 ```
@@ -44,7 +44,7 @@ History,None,"`app_setting_audits` (append-only, migration `2026_12_18_000200`):
 Public API,All rows returned,"Only definitions with `public => true`; unknown keys never returned"
 Errors,Some HTTP errors became 500,"405, 413, 419, 429, 503 keep their status in JSON responses"
 Access,Admin role only,"Admin role and active account (`settings.manage`); deactivated admins refused on Operations and Scheduler routes"
-Filament,Full editor,"Read-only list and view, with an ""Edit in Operations"" button; edit and create have no route"
+Filament,Full editor,"Resource deleted (first read-only, then removed once the panel had every function)"
 Website,Raw values printed,"Escaped and validated output (JSON-LD, colors, links, app prefix); opening hours localized"
 ```
 
@@ -53,7 +53,7 @@ Website,Raw values printed,"Escaped and validated output (JSON-LD, colors, links
 ```csv
 Problem,Lesson
 Search was first done in the browser on the loaded list,"Decide at the start that lists, search and filters are server-side. Check it in review."
-"Filament could still save, silently overwriting panel changes","Make the old screen read-only in the same release as the new editor."
+"Filament could still save, silently overwriting panel changes","Delete the old screen in the same release as the new editor."
 Some stored values were not valid for their type,"Never replace them silently: show them as a problem and let an admin choose a new value."
 The help texts had several historical wordings,"A migration may only fill what is empty or still has a known shipped wording. An admin's own text is kept."
 `classes.js` rewrote the address to `#classes` after leaving its tab,"Other tab modules may react to address changes. Browser-test tab switching, Back and Forward."

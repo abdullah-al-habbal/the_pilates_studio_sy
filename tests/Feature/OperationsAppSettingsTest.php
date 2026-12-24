@@ -98,9 +98,15 @@ final class OperationsAppSettingsTest extends TestCase
     }
 
     #[Test]
+    public function a_setting_is_found_by_its_key(): void
+    {
+        $this->list(['search' => 'walk_in_price'])->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.key', 'walk_in_price');
+    }
+
+    #[Test]
     public function a_search_without_a_match_is_empty_and_wildcards_are_plain_text(): void
     {
-        foreach (['zzzz', '%', '_', 'logo zzzz'] as $search) {
+        foreach (['zzzz', '%', 'w_lk', 'logo zzzz'] as $search) {
             $this->list(['search' => $search])->assertJsonPath('meta.total', 0)->assertJsonPath('data', []);
         }
     }

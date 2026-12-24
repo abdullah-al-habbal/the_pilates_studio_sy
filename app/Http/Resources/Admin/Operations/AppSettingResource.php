@@ -43,6 +43,8 @@ final class AppSettingResource extends JsonResource
             'editable' => $definition !== null,
             'kind' => $definition?->kind->value,
             'value' => $definition === null ? null : app(SettingValueCodec::class)->decode($definition, $setting->value),
+            'type' => $setting->type?->value,
+            'created_at' => $setting->created_at?->toIso8601String(),
             'updated_at' => $setting->updated_at?->toIso8601String(),
             ...($definition === null ? [] : $this->presentation($definition, $setting)),
         ];

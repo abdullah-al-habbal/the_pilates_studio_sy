@@ -18,7 +18,6 @@ return [
         'resources' => [
             'users' => 'المستخدمون',
             'app_notifications' => 'إشعارات التطبيق',
-            'app_settings' => 'إعدادات التطبيق',
             'recurrence_patterns' => ' أنماط التكرار',
             'class_categories' => 'فئات الحصص',
             'instructors' => 'المدربون',
@@ -836,6 +835,8 @@ return [
             'updated_at' => 'آخر تحديث',
             'technical' => 'معلومات تقنية',
             'technical_key' => 'المعرّف المخصص للدعم التقني',
+            'technical_type' => 'النوع',
+            'created_at' => 'تاريخ الإنشاء',
             'read_only' => 'هذا الإعداد للعرض فقط.',
             'not_set' => 'غير محدد',
             'on' => 'مفعّل',

@@ -41,7 +41,7 @@ be refused. An instructor change on an active class is now conflict-checked on s
 `CurrencyFactory` no longer produces real ISO codes (it collided with USD/SYP and flaked `QuickOrderTest`).
 
 ## App settings in the Operations panel (2026-12-18)
-On local `dev` only, not pushed or deployed: Operations → Settings is the only editor, Filament is read-only
+On local `dev` only, not pushed or deployed: Operations → Settings is the only editor, the Filament resource is deleted
 ([features/app-settings.md](features/app-settings.md)). Review findings A1–E3 are fixed there. Also changed for every JSON
 route: HTTP errors keep their own status (405, 413, 419, 429, 503 instead of 500), and deactivated admins get 403 on all
 Operations and Scheduler routes. Migrations `2026_12_18_000100` and `000200` have run on no shared database; on Production

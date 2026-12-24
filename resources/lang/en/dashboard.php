@@ -17,7 +17,6 @@ return [
         'resources' => [
             'users' => 'Users',
             'app_notifications' => 'App Notifications',
-            'app_settings' => 'App Settings',
             'recurrence_patterns' => 'Recurrence Patterns',
             'class_categories' => 'Class Categories',
             'instructors' => 'Instructors',
@@ -434,6 +433,8 @@ return [
             'updated_at' => 'Last updated',
             'technical' => 'Technical information',
             'technical_key' => 'Identifier for technical support',
+            'technical_type' => 'Type',
+            'created_at' => 'Created',
             'read_only' => 'This setting can only be viewed.',
             'not_set' => 'Not set',
             'on' => 'On',

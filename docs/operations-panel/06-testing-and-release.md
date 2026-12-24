@@ -39,7 +39,7 @@ Docs,"Feature doc, `docs/index.md`, `docs/STATE.md`, `docs/ops/known-gaps.md` up
    asset upload. A push is not a deploy: watch the run, rerun a job that failed to connect, confirm the migrations ran and
    the health check passed.
 4. **QA on the dev server:** give QA a short list of what to try (the new screen in both languages, the website parts that
-   read the data, the read-only Filament page, error cases). QA reports issues.
+   read the data, that the old Filament page is gone, error cases). QA reports issues.
 5. **Production** only with explicit approval, through the release process in `docs/rules/release-sync.md`.
 
 ## QA brief template
@@ -47,5 +47,5 @@ Docs,"Feature doc, `docs/index.md`, `docs/STATE.md`, `docs/ops/known-gaps.md` up
 - Where: the dev server, Operations → <screen>, in Arabic and English, desktop and phone.
 - Try: search, each filter, viewing, editing every kind of field, a wrong value, closing with unsaved changes, two admins
   editing the same record.
-- Check also: the website pages and mobile app screens that show this data; the Filament page is view-only.
+- Check also: the website pages and mobile app screens that show this data; the old Filament page is gone.
 - Known issues: list them so QA does not report them again.

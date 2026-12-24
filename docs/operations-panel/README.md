@@ -25,7 +25,7 @@ into a method for the next ones.
 - **Business language:** names, help texts, groups and errors written for staff. Technical keys are shown only under "Technical information".
 - **The server owns the data:** search, filters, validation, names and limits all come from the server. The browser only renders.
 - **Never lose work or data:** unsaved-changes guard, field-level conflict detection, append-only history, no value rewritten by a migration.
-- **One editor only:** when the panel takes over, the Filament resource becomes read-only and links to the panel.
+- **One editor only:** once the panel does everything the Filament resource did, the resource is deleted with its code, translations, tests and doc mentions.
 - **Prove it:** PHP tests, browser tests in real Chrome, a migration rehearsal on a copy of the structure, then QA on `dev`.
 - **Critical review after building:** a separate review pass, then fixes, before the commit.
 

@@ -6,11 +6,6 @@ namespace Tests\Feature;
 
 use App\Enums\UserRoleEnum;
 use App\Enums\UserStatusEnum;
-use App\Filament\Admin\Resources\AppSettings\AppSettingResource;
-use App\Filament\Admin\Resources\AppSettings\Pages\CreateAppSetting;
-use App\Filament\Admin\Resources\AppSettings\Pages\EditAppSetting;
-use App\Filament\Admin\Resources\AppSettings\Pages\ListAppSettings;
-use App\Filament\Admin\Resources\AppSettings\Pages\ViewAppSetting;
 use App\Http\Middleware\EnsureActivePackageMiddleware;
 use App\Http\Middleware\MobileAppVersion\CheckAppVersionMiddleware;
 use App\Models\AppSetting;
@@ -27,7 +22,6 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
-use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\HttpFoundation\Exception\BadRequestException;
@@ -231,31 +225,6 @@ final class AppSettingExposureTest extends TestCase
         $this->getJson(self::URL)->assertForbidden()->assertJsonPath('code', 'FORBIDDEN');
     }
 
-    // ── Filament is read-only ───────────────────────────────────────────
-
-    #[Test]
-    public function filament_shows_settings_but_has_no_way_to_write_them(): void
-    {
-        Filament::setCurrentPanel('admin');
-        $this->actingAs(User::factory()->admin()->create());
-        $setting = $this->setting('walk_in_price');
-        $record = ['record' => $setting->getRouteKey()];
-
-        $this->assertSame(['index', 'view'], array_keys(AppSettingResource::getPages()));
-        $this->assertFalse(AppSettingResource::canCreate());
-        $this->assertFalse(AppSettingResource::canEdit($setting));
-        $this->assertFalse(AppSettingResource::canDelete($setting));
-        $this->assertFalse(AppSettingResource::canDeleteAny());
-
-        Livewire::test(ListAppSettings::class)->assertOk()->assertTableActionDoesNotExist('edit')->assertTableActionDoesNotExist('delete');
-        Livewire::test(ViewAppSetting::class, $record)->assertOk()->assertActionDoesNotExist('edit')->assertActionExists('openInOperations');
-        Livewire::test(EditAppSetting::class, $record)->assertForbidden();
-        Livewire::test(CreateAppSetting::class)->assertForbidden();
-        $this->get("/admin/app-settings/{$setting->getRouteKey()}/edit")->assertNotFound();
-
-        $this->assertSame('16', $setting->refresh()->value);
-    }
-
     /** @return array<string, array{string, string, string}> name, MIME type, content */
     public static function refusedFiles(): array
     {
@@ -285,16 +254,6 @@ final class AppSettingExposureTest extends TestCase
 
         @unlink($path);
         $this->assertSame($setting->value, $setting->refresh()->value);
-    }
-
-    /** The edit page is closed, but its form must not offer SVG if someone opens it again. */
-    #[Test]
-    public function the_filament_form_has_the_same_file_limits(): void
-    {
-        $form = (string) file_get_contents(app_path('Filament/Admin/Resources/AppSettings/Schemas/AppSettingForm.php'));
-
-        $this->assertStringContainsString("acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])", $form);
-        $this->assertStringContainsString('maxSize(UploadLimit::IMAGE_KILOBYTES)', $form);
     }
 
     // ── Mobile API ──────────────────────────────────────────────────────
