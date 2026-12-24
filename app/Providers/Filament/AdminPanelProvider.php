@@ -4,16 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers\Filament;
 
-use App\Filament\Admin\Widgets\AttendanceTrendChart;
-use App\Filament\Admin\Widgets\CategoryPerformanceWidget;
-use App\Filament\Admin\Widgets\Stats\BookingStatsOverview;
-use App\Filament\Admin\Widgets\Stats\ClassStatsOverview;
-use App\Filament\Admin\Widgets\Stats\InsightsStatsOverview;
-use App\Filament\Admin\Widgets\Stats\NotificationStatsOverview;
-use App\Filament\Admin\Widgets\Stats\TopPerformersStatsOverview;
-use App\Filament\Admin\Widgets\Stats\UserStatsOverview;
-use App\Filament\Admin\Widgets\StatsOverview;
-use App\Filament\Admin\Widgets\TopInstructorsWidget;
+use App\Filament\Admin\Widgets\QuickLinks;
 use App\Models\ClassSession;
 use Filament\Auth\Pages\EditProfile;
 use Filament\Http\Middleware\Authenticate;
@@ -33,7 +24,6 @@ use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
-use LaraZeus\SpatieTranslatable\SpatieTranslatablePlugin;
 
 class AdminPanelProvider extends PanelProvider
 {
@@ -50,26 +40,11 @@ class AdminPanelProvider extends PanelProvider
             // Bell for urgent waitlist vacancies (WaitlistAdminAlertService) and other admin alerts.
             ->databaseNotifications()
             ->databaseNotificationsPolling('30s')
-            ->discoverResources(in: app_path('Filament/Admin/Resources'), for: 'App\Filament\Admin\Resources')
-            ->discoverPages(in: app_path('Filament/Admin/Pages'), for: 'App\Filament\Admin\Pages')
             ->pages([
                 Dashboard::class,
             ])
-            ->plugins([
-                SpatieTranslatablePlugin::make()
-                    ->persist(),
-            ])
             ->widgets([
-                StatsOverview::class,
-                AttendanceTrendChart::class,
-                CategoryPerformanceWidget::class,
-                TopInstructorsWidget::class,
-                BookingStatsOverview::class,
-                ClassStatsOverview::class,
-                InsightsStatsOverview::class,
-                NotificationStatsOverview::class,
-                TopPerformersStatsOverview::class,
-                UserStatsOverview::class,
+                QuickLinks::class,
             ])
             ->middleware($this->getMiddleware())
             ->authMiddleware($this->getAuthMiddleware())

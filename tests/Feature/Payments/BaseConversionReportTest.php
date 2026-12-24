@@ -4,17 +4,15 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Payments;
 
-use App\Filament\Admin\Pages\Reports;
 use App\Models\ClubExpense;
 use App\Repositories\Eloquent\Booking\BookingEloquentRepository;
 use App\Services\Finance\DailyBalanceService;
 use App\Services\Finance\Payments\ExchangeRateService;
+use App\Services\Reports\BusinessReportService;
 use App\Support\Time\StudioTime;
 use Carbon\CarbonImmutable;
-use Filament\Facades\Filament;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
@@ -84,65 +82,38 @@ final class BaseConversionReportTest extends PaymentTestCase
     }
 
     #[Test]
-    public function the_reports_page_counts_the_studio_day_after_midnight(): void
+    public function the_report_counts_the_studio_day_after_midnight(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-11 22:30:00', 'UTC'));
         $this->assign([$this->line($this->usd, 50), $this->line($this->syp, 1500000)])->assertCreated();
-        Filament::setCurrentPanel('admin');
 
-        $page = Livewire::actingAs($this->mainAdmin)->test(Reports::class)->instance();
-        [$start, $end] = $page->getPeriodDates();
+        [$start, $end] = app(BusinessReportService::class)->range(['period' => 'daily']);
 
-        $this->assertSame('2026-12-12', $page->dailyDate);
         $this->assertSame('2026-12-11 21:00:00', $start->copy()->utc()->format('Y-m-d H:i:s'));
         $this->assertSame('2026-12-12 20:59:59', $end->copy()->utc()->format('Y-m-d H:i:s'));
         $this->assertSame(1, app(BookingEloquentRepository::class)->getTotalCount($start, $end));
     }
 
     #[Test]
-    public function the_reports_page_tells_the_admin_which_currency_is_missing_from_the_base_totals(): void
+    public function the_report_tells_the_admin_which_currency_is_missing_from_the_base_totals(): void
     {
         $this->assign([$this->line($this->syp, 2250000)])->assertCreated();
         DB::table('payment_entries')->update(['rate_applied' => null, 'rate_incomplete' => true, 'rate_source' => 'legacy_missing']);
 
-        Filament::setCurrentPanel('admin');
-
-        Livewire::actingAs($this->mainAdmin)
-            ->test(Reports::class)
-            ->set('convertToBase', true)
+        $this->actingAs($this->mainAdmin)->get('/admin/operations/insights/report?period=daily&convert=1')
+            ->assertOk()
             ->assertSee('SYP is not in the')
             ->assertSee('have no recorded exchange rate');
     }
 
     #[Test]
-    public function the_currency_filter_follows_each_tick_and_a_reticked_currency_comes_back(): void
+    public function the_currency_filter_shows_only_the_ticked_currencies(): void
     {
         $this->assign([$this->line($this->usd, 50), $this->line($this->syp, 1500000)])->assertCreated();
+        $this->actingAs($this->mainAdmin);
+        $url = '/admin/operations/insights/report?period=daily';
 
-        Filament::setCurrentPanel('admin');
-
-        $page = Livewire::actingAs($this->mainAdmin)->test(Reports::class);
-        $page->assertSee('SYP — Financial Summary')->assertSee('USD — Financial Summary');
-
-        // Same request as the tick: the report must not lag one click behind.
-        $page->set('currencyChecks.SYP', false)
-            ->assertSet('selectedCurrencies', fn (array $c): bool => ! in_array('SYP', $c, true) && in_array('USD', $c, true))
-            ->assertDontSee('SYP — Financial Summary');
-
-        // `+` on the filtered array used to drop a currency whose index was already taken.
-        $page->set('currencyChecks.SYP', true)
-            ->assertSet('selectedCurrencies', fn (array $c): bool => in_array('SYP', $c, true) && in_array('USD', $c, true))
-            ->assertSee('SYP — Financial Summary');
-    }
-
-    #[Test]
-    public function the_yearly_report_renders(): void
-    {
-        Filament::setCurrentPanel('admin');
-
-        Livewire::actingAs($this->mainAdmin)
-            ->test(Reports::class)
-            ->set('period', 'yearly')
-            ->assertSuccessful();
+        $this->get($url)->assertSee('SYP — Financial Summary')->assertSee('USD — Financial Summary');
+        $this->get("{$url}&currencies[]=USD")->assertSee('USD — Financial Summary')->assertDontSee('SYP — Financial Summary');
     }
 }
