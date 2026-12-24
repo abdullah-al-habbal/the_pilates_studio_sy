@@ -2,9 +2,15 @@
 
 declare(strict_types=1);
 
+use App\Models\AppNotification;
+use App\Models\CenterMerchandiseCategory;
+use App\Models\ClassCategory;
 use App\Models\Currency;
 use App\Models\Instructor;
 use App\Models\Language;
+use App\Models\NotificationTemplate;
+use App\Models\RecurrencePattern;
+use App\Models\StaticPage;
 use App\Models\User;
 use Database\Seeders\AppSettingSeeder;
 use Database\Seeders\TestimonialSeeder;
@@ -35,5 +41,11 @@ Model::unguarded(fn () => app(TestimonialSeeder::class)->run()); // as db:seed d
 foreach ([['Sarah', 'سارة'], ['Adam', 'آدم']] as [$en, $ar]) {
     Instructor::query()->create(['name' => ['en' => $en, 'ar' => $ar], 'title' => ['en' => 'Coach', 'ar' => 'مدرب']]);
 }
+StaticPage::query()->create(['slug' => 'about', 'title' => ['en' => 'About', 'ar' => 'من نحن'], 'content' => ['en' => '<p>Welcome</p>', 'ar' => '<p>أهلاً</p>']]);
+ClassCategory::query()->create(['name' => ['en' => 'Reformer', 'ar' => 'ريفورمر'], 'slug' => 'reformer', 'color' => '#10b981']);
+CenterMerchandiseCategory::query()->create(['name' => ['en' => 'Socks', 'ar' => 'جوارب']]);
+NotificationTemplate::query()->create(['key' => 'session_reminder', 'title' => ['en' => 'Reminder', 'ar' => 'تذكير'], 'body' => ['en' => ':class at :time', 'ar' => ':class في :time']]);
+RecurrencePattern::query()->create(['name' => 'weekly', 'label' => ['en' => 'Weekly', 'ar' => 'أسبوعياً'], 'interval_days' => 7]);
+AppNotification::query()->create(['user_id' => User::factory()->create(['fullname' => 'Lina Client'])->id, 'type' => 'text', 'title' => ['en' => 'Hello', 'ar' => 'أهلاً'], 'message' => ['en' => 'Message', 'ar' => 'رسالة'], 'data' => []]);
 User::factory()->mainAdmin()->create(['fullname' => 'Browser Main', 'email' => 'main@example.test', 'password' => 'password']);
 User::factory()->admin()->create(['fullname' => 'Browser Admin', 'email' => 'browser@example.test', 'password' => 'password']);

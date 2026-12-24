@@ -19,15 +19,15 @@ AppSettings,done (309a8d8)
 Testimonials,done (3292480)
 Shared records screen,done
 Instructors,done
-ClassCategories,todo
-StaticPages,todo
-MerchandiseCategories,todo
+ClassCategories,done
+StaticPages,done
+MerchandiseCategories,done
 CenterMerchandises,todo
-NotificationTemplates,todo
-AppNotifications,todo
-Languages,todo
-RecurrencePatterns,todo
-Currencies,todo
+NotificationTemplates,done
+AppNotifications,done
+Languages,done
+RecurrencePatterns,done
+Currencies,done
 WaitlistEntries,todo
 BookingSessions,todo
 Packages,todo
@@ -42,3 +42,6 @@ Independent review,todo
 ## Decisions for review
 - Instructors: delete is refused while they teach; permanent delete only when no class (deleted ones included) names them.
 - Records screens use one engine instead of one hand-written screen per resource.
+- Currencies: delete refused for the base currency and any currency that prices or money records use (the old delete
+  silently removed prices and blanked bookings). Class, store categories and repeat patterns in use are refused too.
+- Website page text is now cleaned of scripts when saved (known gap for newly saved pages).

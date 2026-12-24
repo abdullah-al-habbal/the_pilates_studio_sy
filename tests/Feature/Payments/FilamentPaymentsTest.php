@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Feature\Payments;
 
 use App\Filament\Admin\Resources\Bookings\Pages\CreateBooking;
-use App\Filament\Admin\Resources\Currencies\Pages\EditCurrency;
 use App\Filament\Admin\Resources\Merchandise\MerchandiseOrders\Pages\CreateMerchandiseOrder;
 use App\Models\Booking;
 use App\Models\CenterMerchandise;
@@ -13,6 +12,7 @@ use App\Models\ExchangeRateAudit;
 use App\Models\MerchandiseOrder;
 use App\Models\PaymentEntry;
 use Filament\Facades\Filament;
+use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -38,7 +38,15 @@ final class FilamentPaymentsTest extends PaymentTestCase
         return ['admin' => ['admin'], 'main admin' => ['mainAdmin']];
     }
 
-    // ------------------------------------------------------------ currency rate editing
+    // ------------------------------------------------------------ currency rate editing (Operations → Currencies)
+
+    private function editSyp(array $changes): TestResponse
+    {
+        $url = "/admin/operations/records/currencies/{$this->syp->id}";
+        $data = $this->getJson($url)->assertOk()->json('data');
+
+        return $this->postJson($url, $changes + ['version' => $data['version']] + $data['values']);
+    }
 
     #[Test]
     #[DataProvider('privilegedRoles')]
@@ -46,10 +54,7 @@ final class FilamentPaymentsTest extends PaymentTestCase
     {
         $this->actingAs($this->{$who});
 
-        Livewire::test(EditCurrency::class, ['record' => $this->syp->getRouteKey()])
-            ->fillForm(['exchange_rate' => 16000])
-            ->call('save')
-            ->assertHasNoFormErrors();
+        $this->editSyp(['exchange_rate' => 16000])->assertOk();
 
         $this->assertSame('16000.00000000', $this->syp->refresh()->getRawOriginal('exchange_rate'));
 
@@ -64,10 +69,7 @@ final class FilamentPaymentsTest extends PaymentTestCase
     {
         $this->actingAs($this->admin);
 
-        Livewire::test(EditCurrency::class, ['record' => $this->syp->getRouteKey()])
-            ->fillForm(['exchange_rate' => '15000.123456'])
-            ->call('save')
-            ->assertNotified('Exchange rate not changed');
+        $this->editSyp(['exchange_rate' => '15000.123456'])->assertStatus(422)->assertJsonPath('code', 'PAYMENT_RATE_INVALID');
 
         $this->assertSame('15000.00000000', $this->syp->refresh()->getRawOriginal('exchange_rate'));
     }
@@ -78,25 +80,18 @@ final class FilamentPaymentsTest extends PaymentTestCase
         $this->actingAs($this->admin);
         $auditsBefore = ExchangeRateAudit::count();
 
-        Livewire::test(EditCurrency::class, ['record' => $this->syp->getRouteKey()])
-            ->fillForm(['symbol' => 'S£'])
-            ->call('save')
-            ->assertHasNoFormErrors();
+        $this->editSyp(['symbol' => 'S£'])->assertOk();
 
         $this->assertSame('S£', $this->syp->refresh()->symbol);
         $this->assertSame($auditsBefore, ExchangeRateAudit::count());
     }
 
     #[Test]
-    public function a_customer_cannot_open_the_currency_page(): void
+    public function a_customer_cannot_change_a_rate(): void
     {
         $this->actingAs($this->client);
 
-        try {
-            Livewire::test(EditCurrency::class, ['record' => $this->syp->getRouteKey()])->assertForbidden();
-        } catch (\Throwable) {
-            $this->addToAssertionCount(1); // refused before rendering
-        }
+        $this->postJson("/admin/operations/records/currencies/{$this->syp->id}", ['exchange_rate' => 1, 'version' => 'x'])->assertForbidden();
 
         $this->assertSame('15000.00000000', $this->syp->refresh()->getRawOriginal('exchange_rate'));
     }

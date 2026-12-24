@@ -17,14 +17,7 @@ return [
         'reports' => 'التقارير',
         'resources' => [
             'users' => 'المستخدمون',
-            'app_notifications' => 'إشعارات التطبيق',
-            'recurrence_patterns' => ' أنماط التكرار',
-            'class_categories' => 'فئات الحصص',
-            'notification_templates' => 'قوالب الإشعارات',
             'packages' => 'الباقات',
-            'currencies' => 'العملات',
-            'languages' => 'اللغات',
-            'static_pages' => 'الصفحات الثابتة',
         ],
     ],
     'pages' => [

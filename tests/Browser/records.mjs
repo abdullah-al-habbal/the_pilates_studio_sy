@@ -93,6 +93,25 @@ await page.waitForFunction(() => document.querySelectorAll("#records-list li").l
 check(true, "restoring the selection empties the deleted list");
 await page.fill("#records-search", "zzzz");
 
+// ─── Website pages: formatted text ────────────────────────────────────
+await open("en", "static-pages");
+await page.locator("[data-record-edit]").first().click();
+await page.waitForSelector(`${D} [contenteditable]`);
+await page.locator(`${D} [contenteditable]`).first().click();
+await page.keyboard.press("Control+A");
+await page.keyboard.type("Our studio");
+await page.keyboard.press("Control+A");
+await page.locator(`${D} [data-command=bold]`).first().click();
+await shot("dialog-richtext");
+await page.click(`${D} [type=submit]`);
+await closed();
+await idle();
+await page.locator("[data-record-view]").first().click();
+await page.waitForSelector(`${D} .ops-prose`);
+check((await page.locator(`${D} .ops-prose b, ${D} .ops-prose strong`).first().innerText()).includes("Our studio"), "formatted text is saved");
+await page.locator(`${D} [data-close]`).first().click();
+await closed();
+
 // ─── Every screen, both languages, phone and desktop ─────────────────
 await page.setViewportSize({ width: 375, height: 800 });
 await open("en", "instructors");

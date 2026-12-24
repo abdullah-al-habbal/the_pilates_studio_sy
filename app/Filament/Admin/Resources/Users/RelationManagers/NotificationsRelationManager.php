@@ -58,7 +58,7 @@ class NotificationsRelationManager extends RelationManager
             ])
             ->actions([
                 ViewAction::make()
-                    ->url(fn ($record) => route('filament.admin.resources.app-notifications.view', $record)),
+                    ->url(fn ($record) => route('admin.operations.index') . '#sent-notifications'),
                 DeleteAction::make(),
             ])
             ->bulkActions([

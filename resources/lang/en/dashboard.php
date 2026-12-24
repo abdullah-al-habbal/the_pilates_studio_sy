@@ -16,14 +16,7 @@ return [
         'reports' => 'Reports',
         'resources' => [
             'users' => 'Users',
-            'app_notifications' => 'App Notifications',
-            'recurrence_patterns' => 'Recurrence Patterns',
-            'class_categories' => 'Class Categories',
-            'notification_templates' => 'Notification Templates',
             'packages' => 'Packages',
-            'currencies' => 'Currencies',
-            'languages' => 'Languages',
-            'static_pages' => 'Static Pages',
         ],
     ],
     'pages' => [

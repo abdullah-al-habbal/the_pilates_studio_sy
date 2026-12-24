@@ -46,4 +46,4 @@
   as "check the form", and stays blocked until the window is reopened (`public/js/scheduler/walkin.js`, `submitNew`).
 - What the mobile app does with `maintenance_mode`, and which app settings it reads at all, is not known from this repository
   ([features/app-settings.md](../features/app-settings.md)).
-- `landing/static-page.blade.php` prints the content of static pages unescaped: whoever edits them can add scripts to the website.
+- `landing/static-page.blade.php` prints static page content unescaped. Operations → Website pages cleans it on save; content stored before that is still printed as it is until it is saved again.
