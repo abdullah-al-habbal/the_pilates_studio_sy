@@ -440,6 +440,10 @@ function formData(form) {
 }
 
 function wireForm(form) {
+    // A toolbar press must not take the focus: the selected words would be forgotten.
+    form.addEventListener("mousedown", (event) => {
+        if (event.target.closest("[data-command]")) event.preventDefault();
+    });
     form.addEventListener("input", (event) => {
         const rich = event.target.closest("[data-rich]");
         if (rich) {
