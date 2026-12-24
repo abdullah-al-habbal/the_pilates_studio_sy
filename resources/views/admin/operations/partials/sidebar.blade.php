@@ -84,6 +84,9 @@
                     <button type="button" data-tab="{{ $screen->key() }}" data-records
                         class="w-full text-start px-4 py-2.5 rounded-xl transition-all flex items-center gap-3 hover:bg-slate-100 dark:hover:bg-slate-800">
                         <span>{{ $screen->text('title') }}</span>
+                        @if ($badge = $screen->badge())
+                            <span class="ms-auto rounded-full bg-amber-100 px-2 text-xs font-bold text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">{{ $badge }}</span>
+                        @endif
                     </button>
                 @endforeach
             </nav>

@@ -9,6 +9,9 @@ const state = {
     instructorId: '',
     categoryId: '',
     scope: 'active',
+    sort: 'newest',
+    upcoming: '',
+    selected: new Set(),
     wizard: null,
     listRequestId: 0,
     popstateBound: false,
@@ -93,6 +96,28 @@ export async function initClassesTab() {
         syncListUrl();
         loadClasses();
     });
+    const sort = document.getElementById('classes-sort');
+    const upcoming = document.getElementById('classes-upcoming-filter');
+    state.selected.clear();
+    sort.value = state.sort;
+    upcoming.value = state.upcoming;
+    sort.addEventListener('change', () => { state.sort = sort.value; state.page = 1; loadClasses(); });
+    upcoming.addEventListener('change', () => { state.upcoming = upcoming.value; state.page = 1; loadClasses(); });
+    document.getElementById('classes-select-all').addEventListener('change', (event) => {
+        document.querySelectorAll('[data-class-select]').forEach((box) => {
+            box.checked = event.currentTarget.checked;
+            box.checked ? state.selected.add(box.dataset.classSelect) : state.selected.delete(box.dataset.classSelect);
+        });
+        renderBulk();
+    });
+    document.querySelectorAll('[data-classes-bulk]').forEach((button) => button.addEventListener('click', () => {
+        const action = button.dataset.classesBulk;
+        const message = `${button.textContent.trim()} (${state.selected.size})?`;
+        confirmMutation(message, async () => {
+            await OperationsAPI.request(`/admin/operations/classes/bulk/${action}`, 'POST', { ids: [...state.selected].map(Number) });
+            state.selected.clear();
+        });
+    }));
     create.addEventListener('click', () => openWizard());
     loadClasses();
 }
@@ -181,7 +206,9 @@ async function loadClasses() {
     const body = document.getElementById('classes-table-body');
     if (!body) return;
     const requestId = ++state.listRequestId;
-    body.innerHTML = `<tr><td colspan="5" class="px-5 py-10 text-center text-slate-400">${escapeHtml(t('loading', 'Loading classes…'))}</td></tr>`;
+    state.selected.clear();
+    renderBulk();
+    body.innerHTML = `<tr><td colspan="6" class="px-5 py-10 text-center text-slate-400">${escapeHtml(t('loading', 'Loading classes…'))}</td></tr>`;
     try {
         const response = await OperationsAPI.getClasses({
             page: state.page,
@@ -191,12 +218,14 @@ async function loadClasses() {
             instructor_id: state.instructorId,
             category_id: state.categoryId,
             scope: state.scope,
+            sort: state.sort,
+            upcoming: state.upcoming,
         });
         if (requestId !== state.listRequestId) return;
         renderList(response.data ?? [], response.meta ?? {});
     } catch (error) {
         if (requestId !== state.listRequestId) return;
-        body.innerHTML = `<tr><td colspan="5" class="px-5 py-10 text-center text-rose-500">${escapeHtml(error.message)}</td></tr>`;
+        body.innerHTML = `<tr><td colspan="6" class="px-5 py-10 text-center text-rose-500">${escapeHtml(error.message)}</td></tr>`;
     }
 }
 
@@ -211,14 +240,15 @@ function renderList(classes, meta) {
             loadClasses();
             return;
         }
-        body.innerHTML = `<tr><td colspan="5" class="px-5 py-10 text-center text-slate-400">${escapeHtml(t('empty', 'No classes found.'))}</td></tr>`;
+        body.innerHTML = `<tr><td colspan="6" class="px-5 py-10 text-center text-slate-400">${escapeHtml(t('empty', 'No classes found.'))}</td></tr>`;
         pagination.innerHTML = paginationSummary(meta);
         return;
     }
     body.innerHTML = classes.map((item) => {
         const schedule = item.schedule;
         return `<tr class="border-b border-slate-100 dark:border-slate-800 last:border-0 hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
-            <td class="px-5 py-4"><div class="font-bold">${escapeHtml(item.display_title)}</div><div class="text-xs text-slate-500">${escapeHtml(item.instructor?.display_name || t('no_instructor', 'No instructor'))}</div></td>
+            <td class="ps-5 py-4"><input type="checkbox" data-class-select="${item.id}" aria-label="${escapeHtml(item.display_title)}" class="h-5 w-5 accent-primary-600"></td>
+            <td class="px-5 py-4"><div class="font-bold">${escapeHtml(item.display_title)}</div>${item.booking_sessions_count ? `<span class="inline-block rounded-full bg-sky-100 px-2 text-xs font-bold text-sky-800 dark:bg-sky-900/40 dark:text-sky-300">${escapeHtml(t('has_bookings', 'Has bookings'))}</span>` : ''}<div class="text-xs text-slate-500">${escapeHtml(item.instructor?.display_name || t('no_instructor', 'No instructor'))}</div></td>
             <td class="px-5 py-4 text-sm"><div>${escapeHtml(schedule.start_date)} – ${escapeHtml(schedule.end_date)}</div><div class="text-xs text-slate-500">${escapeHtml(formatTime(schedule.start_time))} – ${escapeHtml(formatTime(schedule.end_time))}</div></td>
             <td class="px-5 py-4 text-sm">${item.total_spots} <span class="text-slate-400">· ${item.upcoming_sessions_count} ${escapeHtml(t('sessions', 'sessions'))}</span></td>
             <td class="px-5 py-4"><span class="px-2 py-1 rounded-full text-xs font-bold ${item.trashed ? 'bg-rose-100 text-rose-700' : item.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${escapeHtml(item.trashed ? t('deleted', 'Deleted') : item.status)}</span></td>
@@ -226,9 +256,27 @@ function renderList(classes, meta) {
         </tr>`;
     }).join('');
     bindListActions(body);
+    body.querySelectorAll('[data-class-select]').forEach((box) => box.addEventListener('change', () => {
+        box.checked ? state.selected.add(box.dataset.classSelect) : state.selected.delete(box.dataset.classSelect);
+        renderBulk();
+    }));
     pagination.innerHTML = `${paginationSummary(meta)}<div class="flex gap-2"><button ${meta.current_page <= 1 ? 'disabled' : ''} id="classes-prev" class="px-3 py-1 rounded-lg border disabled:opacity-40">${escapeHtml(t('previous', 'Previous'))}</button><button ${meta.current_page >= meta.last_page ? 'disabled' : ''} id="classes-next" class="px-3 py-1 rounded-lg border disabled:opacity-40">${escapeHtml(t('next', 'Next'))}</button></div>`;
     document.getElementById('classes-prev')?.addEventListener('click', () => { state.page = meta.current_page - 1; syncListUrl(); loadClasses(); });
     document.getElementById('classes-next')?.addEventListener('click', () => { state.page = meta.current_page + 1; syncListUrl(); loadClasses(); });
+}
+
+function renderBulk() {
+    const bar = document.getElementById('classes-bulk');
+    if (!bar) return;
+    bar.hidden = state.selected.size === 0;
+    document.getElementById('classes-bulk-count').textContent = t('selected', ':count selected').replace(':count', state.selected.size);
+    const all = document.getElementById('classes-select-all');
+    const boxes = document.querySelectorAll('[data-class-select]');
+    if (all) all.checked = boxes.length > 0 && state.selected.size === boxes.length;
+    // Only what makes sense for the list being shown.
+    bar.querySelector('[data-classes-bulk="delete"]').hidden = state.scope === 'trashed';
+    bar.querySelector('[data-classes-bulk="restore"]').hidden = state.scope === 'active';
+    bar.querySelector('[data-classes-bulk="force"]').hidden = state.scope === 'active';
 }
 
 const classPageUrl = (classId, page) => `/admin/operations/classes/${classId}/${page}`;
@@ -431,6 +479,8 @@ function renderWizard() {
         wizard.form.schedule_mode = event.currentTarget.value;
         renderWizard();
     }));
+    bindRichFields();
+    document.getElementById('wizard-add-instructor')?.addEventListener('click', quickInstructor);
     document.getElementById('wizard-back')?.addEventListener('click', () => { captureWizard(); wizard.step--; renderWizard(); });
     document.getElementById('wizard-next')?.addEventListener('click', () => nextWizard());
 }
@@ -445,9 +495,58 @@ function comboField(type, field, label, placeholder, value, initialLabel) {
         </div></label>`;
 }
 
+// Plain text from before formatting keeps its line breaks in the editor.
+const editorHtml = (value) => /<[a-z][\s\S]*>/i.test(value ?? '') ? value : escapeHtml(value).replace(/\n/g, '<br>');
+
+function richField(name, label, value, dir) {
+    const tool = (command, text) => `<button type="button" data-rich-command="${command}" class="rounded-lg border px-3 py-1 text-sm">${text}</button>`;
+    return `<div data-rich><p class="mb-1">${escapeHtml(label)}</p>
+        <div class="mb-1 flex flex-wrap gap-1" role="toolbar">${tool('bold', '<b>B</b>')}${tool('italic', '<i>I</i>')}${tool('underline', '<u>U</u>')}${tool('insertUnorderedList', '•')}${tool('insertOrderedList', '1.')}</div>
+        <div contenteditable="true" role="textbox" aria-multiline="true" aria-label="${escapeHtml(label)}" dir="${dir}" class="field ops-prose min-h-24 max-h-56 overflow-y-auto">${editorHtml(value)}</div>
+        <textarea data-class-field="${name}" hidden>${escapeHtml(value)}</textarea></div>`;
+}
+
+function bindRichFields() {
+    document.querySelectorAll('[data-rich]').forEach((rich) => {
+        const editor = rich.querySelector('[contenteditable]');
+        const sync = () => { rich.querySelector('textarea').value = editor.textContent.trim() ? editor.innerHTML : ''; };
+        editor.addEventListener('input', sync);
+        rich.querySelectorAll('[data-rich-command]').forEach((button) => {
+            // Keeps the selected words selected while the button is pressed.
+            button.addEventListener('mousedown', (event) => event.preventDefault());
+            button.addEventListener('click', () => { editor.focus(); document.execCommand(button.dataset.richCommand); sync(); });
+        });
+    });
+}
+
+// An instructor who is not listed yet can be added without leaving the class.
+async function quickInstructor() {
+    const result = await Swal.fire({
+        title: t('add_instructor', 'Add instructor'),
+        html: `<input id="quick-instructor-en" class="swal2-input" dir="ltr" placeholder="${escapeHtml(t('instructor_name_en', 'Name in English'))}"><input id="quick-instructor-ar" class="swal2-input" dir="rtl" placeholder="${escapeHtml(t('instructor_name_ar', 'Name in Arabic'))}">`,
+        showCancelButton: true,
+        confirmButtonText: t('save', 'Save changes'),
+        preConfirm: () => {
+            const en = document.getElementById('quick-instructor-en').value.trim();
+            const ar = document.getElementById('quick-instructor-ar').value.trim() || en;
+            if (!en) return Swal.showValidationMessage(t('instructor_required', 'A name is required.'));
+            return { en, ar };
+        },
+    });
+    if (!result.isConfirmed) return;
+    try {
+        const created = await OperationsAPI.request('/admin/operations/records/instructors', 'POST', { name: result.value });
+        state.options.instructors.push({ id: created.data.id, name: display(result.value) });
+        captureWizard();
+        state.wizard.form.instructor_id = created.data.id;
+        state.wizard.instructorLabel = display(result.value);
+        renderWizard();
+    } catch (error) { OperationsUI.toast(error.message, 'error'); }
+}
+
 function stepInformation(form, options) {
     const record = state.wizard?.record;
-    return `<div class="space-y-4"><div class="grid md:grid-cols-2 gap-4"><label>${escapeHtml(t('title_en', 'English title'))}<input data-class-field="title.en" value="${escapeHtml(form.title.en)}" class="field"></label><label>${escapeHtml(t('title_ar', 'Arabic title'))}<input data-class-field="title.ar" value="${escapeHtml(form.title.ar)}" class="field"></label></div><div class="grid md:grid-cols-2 gap-4">${comboField('instructor', 'instructor_id', t('instructor', 'Instructor'), t('instructor_placeholder', 'Search instructors…'), form.instructor_id, record?.instructor?.display_name)}${comboField('category', 'class_category_id', t('category', 'Category'), t('category_placeholder', 'Search categories…'), form.class_category_id, record?.category?.display_name)}</div><label>${escapeHtml(t('description_en', 'English description'))}<textarea data-class-field="about.en" class="field" rows="3">${escapeHtml(form.about.en)}</textarea></label><label>${escapeHtml(t('description_ar', 'Arabic description'))}<textarea data-class-field="about.ar" class="field" rows="3">${escapeHtml(form.about.ar)}</textarea></label><label>${escapeHtml(t('status', 'Status'))}<select data-class-field="status" class="field">${options.statuses.map((item) => `<option value="${item.value}" ${form.status === item.value ? 'selected' : ''}>${escapeHtml(item.label)}</option>`).join('')}</select></label></div>`;
+    return `<div class="space-y-4"><div class="grid md:grid-cols-2 gap-4"><label>${escapeHtml(t('title_en', 'English title'))}<input data-class-field="title.en" value="${escapeHtml(form.title.en)}" class="field"></label><label>${escapeHtml(t('title_ar', 'Arabic title'))}<input data-class-field="title.ar" value="${escapeHtml(form.title.ar)}" class="field"></label></div><div class="grid md:grid-cols-2 gap-4">${comboField('instructor', 'instructor_id', t('instructor', 'Instructor'), t('instructor_placeholder', 'Search instructors…'), form.instructor_id, state.wizard?.instructorLabel ?? record?.instructor?.display_name)}${comboField('category', 'class_category_id', t('category', 'Category'), t('category_placeholder', 'Search categories…'), form.class_category_id, record?.category?.display_name)}</div><button type="button" id="wizard-add-instructor" class="text-sm font-bold text-primary-600">+ ${escapeHtml(t('add_instructor', 'Add instructor'))}</button>${richField('about.en', t('description_en', 'English description'), form.about.en, 'ltr')}${richField('about.ar', t('description_ar', 'Arabic description'), form.about.ar, 'rtl')}<label>${escapeHtml(t('status', 'Status'))}<select data-class-field="status" class="field">${options.statuses.map((item) => `<option value="${item.value}" ${form.status === item.value ? 'selected' : ''}>${escapeHtml(item.label)}</option>`).join('')}</select></label></div>`;
 }
 function stepSchedule(form, options) { const locked = Boolean(state.wizard?.record?.is_schedule_locked); const disabled = locked ? 'disabled' : ''; return `<div class="space-y-5">${locked ? `<p class="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">${escapeHtml(t('schedule_locked', 'This schedule is locked because it has customer bookings.'))}</p>` : ''}<div class="flex gap-3"><label><input type="radio" name="schedule_mode" data-class-field="schedule_mode" value="weekdays" ${form.schedule_mode === 'weekdays' ? 'checked' : ''} ${disabled}> ${escapeHtml(t('specific_days', 'Specific weekdays'))}</label><label><input type="radio" name="schedule_mode" data-class-field="schedule_mode" value="interval" ${form.schedule_mode === 'interval' ? 'checked' : ''} ${disabled}> ${escapeHtml(t('automated', 'Automated recurrence'))}</label></div>${form.schedule_mode === 'weekdays' ? `<div><p class="font-bold mb-2">${escapeHtml(t('choose_days', 'Choose days'))}</p><div class="grid grid-cols-2 md:grid-cols-4 gap-2">${options.weekdays.map((day) => `<label class="rounded-xl border p-3"><input type="checkbox" data-class-field="weekdays" value="${day.value}" ${form.weekdays.includes(day.value) ? 'checked' : ''} ${disabled}> ${escapeHtml(day.label)}</label>`).join('')}</div></div>` : `<label>${escapeHtml(t('recurrence', 'Recurrence'))}<select data-class-field="recurrence_pattern_id" class="field" ${disabled}>${options.recurrence_patterns.map((item) => `<option value="${item.id}" ${Number(form.recurrence_pattern_id) === item.id ? 'selected' : ''}>${escapeHtml(display(item.label))}</option>`).join('')}</select></label>`}</div>`; }
 function stepDateTime(form) { const disabled = state.wizard?.record?.is_schedule_locked ? 'disabled' : ''; return `<div class="grid md:grid-cols-2 gap-4"><label>${escapeHtml(t('start_date', 'Start date'))}<input type="text" data-operations-picker="date" data-class-field="start_date" value="${escapeHtml(form.start_date)}" class="field" ${disabled}></label><label>${escapeHtml(t('end_date', 'End date'))}<input type="text" data-operations-picker="date" data-class-field="end_date" value="${escapeHtml(form.end_date)}" class="field" ${disabled}></label><label>${escapeHtml(t('start_time', 'Start time'))}<input type="text" data-operations-picker="time" data-class-field="start_time" value="${escapeHtml(form.start_time)}" class="field" ${disabled}></label><label>${escapeHtml(t('end_time', 'End time'))}<input type="text" data-operations-picker="time" data-class-field="end_time" value="${escapeHtml(form.end_time)}" class="field" ${disabled}></label></div>`; }

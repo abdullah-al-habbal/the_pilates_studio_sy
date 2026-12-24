@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Classes;
 
 use App\Enums\WeekdayEnum;
+use App\Support\Html\SafeHtml;
 use Illuminate\Validation\ValidationException;
 
 final readonly class ClassInputNormalizer
@@ -160,6 +161,7 @@ final readonly class ClassInputNormalizer
             return null;
         }
 
-        return $text;
+        // Formatted text is cleaned; plain text is left exactly as typed.
+        return $html && $text !== strip_tags($text) ? SafeHtml::clean($text) : $text;
     }
 }

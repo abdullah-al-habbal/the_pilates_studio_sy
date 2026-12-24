@@ -1,0 +1,48 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'packages' => [
+        'title' => 'Packages',
+        'description' => 'What clients buy: sessions, validity and price.',
+        'add' => 'Add package',
+        'name' => 'Name',
+        'credits' => 'Sessions',
+        'validity' => 'Valid for (days)',
+        'validity_hint' => '0 means it never expires',
+        'days' => ':count days',
+        'unlimited' => 'No expiry',
+        'type' => 'Kind',
+        'enabled' => 'On sale',
+        'on' => 'On sale',
+        'off' => 'Off sale',
+        'status' => 'Status',
+        'price' => 'Price',
+        'prices' => 'Prices',
+        'prices_hint' => 'One price for each currency. Other currencies are converted from the base price.',
+        'currency' => 'Currency',
+        'amount' => 'Amount',
+        'features' => 'Features',
+        'feature' => 'Feature',
+        'feature_name' => 'Label (optional)',
+        'bookings' => 'Bookings',
+        'counts' => ':total in all, :active active',
+        'person' => 'Client',
+        'remaining' => 'Sessions left',
+        'expires' => 'Expires',
+        'details' => 'Details',
+        'sort_credits' => 'Most sessions',
+        'sort_bookings' => 'Most bought',
+        'sort_active' => 'Most active bookings',
+        'sort_type' => 'Kind',
+        'delete_blocked' => 'Clients have bought this package. Turn it off instead.',
+        'force_blocked' => 'This package appears in booking records, so it is kept.',
+        'types' => [
+            'standard' => 'Standard',
+            'by_system' => 'Made by the system',
+            'for_freeze_client' => 'Left over from a freeze',
+            'walk_in' => 'Walk-in',
+        ],
+    ],
+];

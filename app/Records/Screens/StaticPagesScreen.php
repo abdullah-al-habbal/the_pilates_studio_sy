@@ -8,10 +8,9 @@ use App\Models\StaticPage;
 use App\Models\User;
 use App\Records\Field;
 use App\Records\Screen;
+use App\Support\Html\SafeHtml;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
-use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
 
 /** The pages of the website and app. They are predefined: none is added or removed here. */
 final class StaticPagesScreen extends Screen
@@ -75,10 +74,8 @@ final class StaticPagesScreen extends Screen
 
     public function save(?Model $record, array $data, User $actor): Model
     {
-        $sanitizer = new HtmlSanitizer((new HtmlSanitizerConfig)->allowSafeElements()->allowRelativeLinks()->withMaxInputLength(200000));
-
         foreach ($data['content'] ?? [] as $locale => $html) {
-            $data['content'][$locale] = $sanitizer->sanitize((string) $html);
+            $data['content'][$locale] = SafeHtml::clean((string) $html);
         }
 
         return parent::save($record, $data, $actor);
@@ -86,15 +83,13 @@ final class StaticPagesScreen extends Screen
 
     public function detail(Model $record): array
     {
-        $sanitizer = new HtmlSanitizer((new HtmlSanitizerConfig)->allowSafeElements()->allowRelativeLinks()->withMaxInputLength(200000));
-
         return ['sections' => [
             ['title' => $this->text('details'), 'items' => [
                 [$this->text('address'), $record->slug],
                 [$this->text('visible'), $this->common($record->is_active ? 'yes' : 'no')],
                 [$this->text('order'), (string) $record->sort_order],
                 [$this->text('title_field'), $this->translated($record, 'title')],
-                [$this->text('content'), $sanitizer->sanitize($this->translated($record, 'content')), 'html'],
+                [$this->text('content'), SafeHtml::clean($this->translated($record, 'content')), 'html'],
                 [$this->text('photo'), $record->image_url, 'image'],
             ]],
             $this->timestamps($record),

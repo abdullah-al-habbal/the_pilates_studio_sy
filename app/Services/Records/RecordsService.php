@@ -30,7 +30,11 @@ final readonly class RecordsService
         foreach ($screen->filters() as $key => $filter) {
             $value = $filters[$key] ?? $filter['default'] ?? '';
 
-            if ($value !== '' && array_key_exists($value, $filter['options'])) {
+            $allowed = ($filter['type'] ?? 'select') === 'date'
+                ? preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1
+                : array_key_exists($value, $filter['options']);
+
+            if ($value !== '' && $allowed) {
                 $filter['apply']($query, $value);
             }
         }

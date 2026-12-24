@@ -31,6 +31,8 @@ use Illuminate\View\View;
 
 final readonly class ClassesManagementAction
 {
+    private const SORTS = ['newest', 'oldest', 'title', 'instructor', 'start_date', 'start_time', 'spots', 'status'];
+
     public function __construct(
         private ClassLifecycleService $lifecycle,
         private ClassInputNormalizer $normalizer,
@@ -48,6 +50,8 @@ final readonly class ClassesManagementAction
             'scope' => ['nullable', Rule::in(['active', 'all', 'trashed'])],
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
+            'sort' => ['nullable', Rule::in(self::SORTS)],
+            'upcoming' => ['nullable', Rule::in(['yes', 'no'])],
         ]);
 
         $query = Classes::query()
@@ -71,12 +75,50 @@ final readonly class ClassesManagementAction
             ->when($data['instructor_id'] ?? null, fn (Builder $query, int $id) => $query->where('instructor_id', $id))
             ->when($data['category_id'] ?? null, fn (Builder $query, int $id) => $query->where('class_category_id', $id));
 
+        if ($data['upcoming'] ?? null) {
+            $upcoming = fn (Builder $sessions) => $sessions
+                ->whereDate('date', '>=', now()->toDateString())
+                ->where('status', ClassSessionStatusEnum::SCHEDULED->value);
+
+            $data['upcoming'] === 'yes' ? $query->whereHas('sessions', $upcoming) : $query->whereDoesntHave('sessions', $upcoming);
+        }
+
+        $locale = app()->getLocale();
+
+        match ($data['sort'] ?? 'newest') {
+            'oldest' => $query->oldest()->oldest('id'),
+            'title' => $query->orderBy("title->{$locale}")->orderBy('id'),
+            'instructor' => $query->orderBy(Instructor::query()->select("name->{$locale}")->whereColumn('instructors.id', 'classes.instructor_id')->limit(1))->orderBy('id'),
+            'start_date' => $query->orderByDesc('start_date')->orderByDesc('id'),
+            'start_time' => $query->orderBy('start_time')->orderBy('id'),
+            'spots' => $query->orderByDesc('total_spots')->orderBy('id'),
+            'status' => $query->orderBy('status')->orderBy('id'),
+            default => $query->latest()->latest('id'),
+        };
+
         return ClassManagementResource::collection(
-            $query->latest()->paginate(
+            $query->paginate(
                 perPage: (int) ($data['per_page'] ?? 20),
                 page: $data['page'] ?? null,
             ),
         )->response();
+    }
+
+    /** Several classes at once, each through the same lifecycle rules as one. */
+    public function bulk(Request $request, string $action): JsonResponse
+    {
+        $ids = array_map(intval(...), $request->validate([
+            'ids' => ['required', 'array', 'max:100'],
+            'ids.*' => ['integer'],
+        ])['ids']);
+
+        $count = match ($action) {
+            'delete' => $this->lifecycle->softDeleteMany($ids),
+            'restore' => $this->lifecycle->restoreMany($ids),
+            default => $this->lifecycle->forceDeleteMany($ids),
+        };
+
+        return response()->json(['data' => ['count' => $count]]);
     }
 
     public function lookup(Request $request): JsonResponse

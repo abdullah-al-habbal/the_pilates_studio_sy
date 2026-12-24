@@ -31,7 +31,7 @@ export function initTabs() {
     let currentTab = null;
 
     const switchTabFromHash = () => {
-        const hash = window.location.hash.replace('#', '');
+        const [hash, recordId] = window.location.hash.replace('#', '').split('/');
         const fixed = ['clients', 'store', 'finance', 'classes', 'notifications', 'approvals', 'settings', 'testimonials'];
         const tab = fixed.includes(hash) || (hash && isRecordsScreen(hash)) ? hash : 'clients';
 
@@ -44,11 +44,14 @@ export function initTabs() {
             history.pushState({}, '', url);
             return;
         }
+        // The same screen with a record named: only its details are asked for.
+        // "#screen/12" opens one record; "#screen/class=5" shows the list already filtered.
+        const open = recordId && isRecordsScreen(tab) ? recordId : null;
         currentTab = tab;
 
         if (tab !== 'classes') stripClassParams();
 
-        loadTab(tab);
+        loadTab(tab, open);
 
         buttons.forEach(b => {
             const isActive = b.dataset.tab === tab;
@@ -81,7 +84,7 @@ export function initTabs() {
     switchTabFromHash();
 }
 
-export function loadTab(tab) {
+export function loadTab(tab, openId = null) {
     const container = document.getElementById('tab-content-container');
     const records   = isRecordsScreen(tab);
     const template  = document.getElementById(records ? 'tpl-records' : `tpl-${tab}`);
@@ -89,7 +92,7 @@ export function loadTab(tab) {
 
     container.innerHTML = template.innerHTML;
 
-    if (records) setTimeout(() => initRecordsScreen(tab), 0);
+    if (records) setTimeout(() => initRecordsScreen(tab, openId), 0);
     if (tab === 'clients') setTimeout(initClientsTab, 0);
     if (tab === 'store')   setTimeout(initStoreTab, 0);
     if (tab === 'finance') setTimeout(initFinanceTab, 0);

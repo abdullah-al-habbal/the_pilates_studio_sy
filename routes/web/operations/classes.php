@@ -10,6 +10,7 @@ Route::prefix('classes')->name('classes.')->controller(ClassesManagementAction::
     Route::get('/options', 'options')->name('options');
     Route::get('/lookup', 'lookup')->name('lookup');
     Route::post('/preview', 'preview')->name('preview');
+    Route::post('/bulk/{action}', 'bulk')->whereIn('action', ['delete', 'restore', 'force'])->name('bulk');
     Route::post('/', 'store')->name('store');
     Route::get('/{classId}/view', 'detail')->name('detail');
     Route::get('/{classId}/edit', 'editPage')->name('edit-page');

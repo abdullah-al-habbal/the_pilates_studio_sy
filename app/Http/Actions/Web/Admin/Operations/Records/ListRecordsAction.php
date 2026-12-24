@@ -41,6 +41,7 @@ final readonly class ListRecordsAction
                     'filters' => collect($screen->filters())->map(fn (array $filter, string $key): array => [
                         'key' => $key,
                         'label' => $filter['label'],
+                        'type' => $filter['type'] ?? 'select',
                         'default' => (string) ($filter['default'] ?? ''),
                         'options' => collect($filter['options'])->map(fn (string $label, int|string $value): array => ['value' => (string) $value, 'label' => $label])->values(),
                     ])->values(),

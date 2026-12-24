@@ -55,9 +55,10 @@ async function send(path, body) {
 
 // ─── List ────────────────────────────────────────────────────────────────
 
-export async function initRecordsScreen(key) {
+export async function initRecordsScreen(key, openId = null) {
     if (!root()) return;
-    Object.assign(state, { key, meta: null, rows: [], search: "", filters: {}, sort: "", page: 1 });
+    const filters = openId?.includes("=") ? Object.fromEntries(new URLSearchParams(openId)) : {};
+    Object.assign(state, { key, meta: null, rows: [], search: "", filters: { ...filters }, sort: "", page: 1 });
     state.selected.clear();
     clearTimeout(state.timer);
 
@@ -72,6 +73,15 @@ export async function initRecordsScreen(key) {
     });
 
     await load();
+    if (openId && state.key === key) {
+        // The address goes back to the plain screen, so closing the details leaves no trace.
+        history.replaceState(history.state, "", `#${key}`);
+        Object.entries(filters).forEach(([name, value]) => {
+            const control = root()?.querySelector(`[data-record-control="filter:${name}"]`);
+            if (control) control.value = value;
+        });
+        if (/^\d+$/.test(openId)) openDetail(Number(openId));
+    }
 }
 
 function scheduleSearch(event) {
@@ -129,6 +139,11 @@ function renderShell() {
                 `<option value="${esc(option.value)}" ${option.value === value ? "selected" : ""}>${esc(option.label)}</option>`).join("")}</select>
         </label>`;
 
+    const date = (name, label) => `
+        <label class="flex items-center gap-2 text-sm font-semibold">${esc(label)}
+            <input type="date" dir="ltr" data-record-control="${esc(name)}" class="${CONTROL}">
+        </label>`;
+
     root().innerHTML = `
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div class="min-w-0 space-y-1">
@@ -142,7 +157,7 @@ function renderShell() {
             <input id="records-search" type="search" enterkeyhint="search" autocomplete="off" maxlength="100" dir="auto" class="w-full ${CONTROL}">
         </search>
         <div class="flex flex-wrap items-center gap-3">
-            ${meta.filters.map((filter) => select(`filter:${filter.key}`, filter.label,
+            ${meta.filters.map((filter) => filter.type === "date" ? date(`filter:${filter.key}`, filter.label) : select(`filter:${filter.key}`, filter.label,
                 filter.default === "" ? [{ value: "", label: t("all") }, ...filter.options] : filter.options, filter.default)).join("")}
             ${meta.sorts.length > 1 ? select("sort", t("sort"), meta.sorts, meta.sorts[0].value) : ""}
         </div>
@@ -327,6 +342,23 @@ function renderDetail(record) {
 // ─── Fields ──────────────────────────────────────────────────────────────
 
 const fieldId = (name) => `${DIALOG_ID}-${name}`;
+/** Dropdowns longer than this can be narrowed by typing. */
+const LONG_LIST = 12;
+const longLists = new Map();
+
+const optionsHtml = (options, value) => `<option value="">${esc(t("choose"))}</option>${options.map((option) =>
+    `<option value="${esc(option.value)}" ${String(value ?? "") === option.value ? "selected" : ""}>${esc(option.label)}</option>`).join("")}`;
+
+/** Keeps the chosen one listed whatever is typed; a single match is chosen. */
+function narrow(box) {
+    const select = document.getElementById(box.dataset.narrow);
+    const term = box.value.trim().toLocaleLowerCase();
+    const found = longLists.get(box.dataset.narrow).filter((option) => !term || option.value === select.value || option.label.toLocaleLowerCase().includes(term));
+    const matches = found.filter((option) => option.value !== select.value);
+    const value = term && !select.value && matches.length === 1 ? matches[0].value : select.value;
+    select.innerHTML = optionsHtml(found, value);
+    if (value) select.dispatchEvent(new Event("change", { bubbles: true }));
+}
 
 /** name: the form name (`name[en]`), key: the name the server reports errors under (`name.en`). */
 function controlHtml(field, name, key, value, dir = "auto") {
@@ -334,8 +366,11 @@ function controlHtml(field, name, key, value, dir = "auto") {
     const common = `id="${id}" name="${name}" data-name="${key}" aria-describedby="${DIALOG_ID}-error-${key}" ${field.required ? "required" : ""} ${field.disabled ? "disabled" : ""}`;
 
     if (field.type === "select") {
-        const options = field.options.map((option) => `<option value="${esc(option.value)}" ${String(value ?? "") === option.value ? "selected" : ""}>${esc(option.label)}</option>`).join("");
-        return `<select ${common} class="${INPUT}"><option value="">${esc(t("choose"))}</option>${options}</select>`;
+        const select = `<select ${common} class="${INPUT}">${optionsHtml(field.options, value)}</select>`;
+        if (field.options.length <= LONG_LIST) return select;
+
+        longLists.set(id, field.options);
+        return `<input type="search" data-narrow="${id}" autocomplete="off" dir="auto" aria-label="${esc(`${t("search")}: ${field.label}`)}" placeholder="${esc(t("search"))}" class="${INPUT} mb-2" ${field.disabled ? "disabled" : ""}>${select}`;
     }
     if (field.type === "textarea") {
         return `<textarea ${common} dir="${dir}" rows="4" ${field.max ? `maxlength="${field.max}"` : ""} class="${INPUT}">\n${esc(value)}</textarea>`;
@@ -445,11 +480,15 @@ function wireForm(form) {
         if (event.target.closest("[data-command]")) event.preventDefault();
     });
     form.addEventListener("input", (event) => {
+        if (event.target.dataset.narrow) return narrow(event.target);
         const rich = event.target.closest("[data-rich]");
         if (rich) {
             const editor = rich.querySelector("[contenteditable]");
             rich.querySelector("textarea").value = editor.textContent.trim() || editor.querySelector("img,li") ? editor.innerHTML : "";
         }
+    });
+    form.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && event.target.dataset.narrow) event.preventDefault();
     });
     form.addEventListener("change", (event) => {
         const { file, remove } = event.target.dataset;

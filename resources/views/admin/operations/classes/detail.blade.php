@@ -33,6 +33,14 @@
             <div class="glass-card rounded-2xl p-5"><p class="text-xs font-bold uppercase tracking-wide text-slate-500">{{ __('dashboard.operations_ui.classes.bookings') }}</p><p class="mt-2 font-bold">{{ $class->booking_sessions_count }}</p></div>
         </div>
 
+        <div class="glass-card flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl p-6 text-sm">
+            @php($upcoming = $class->sessions()->whereDate('date', '>=', now()->toDateString())->where('status', \App\Enums\ClassSessionStatusEnum::SCHEDULED->value)->count())
+            <span>{{ __('dashboard.operations_ui.classes.duration') }}: <b>{{ (int) $class->duration_minutes }}</b></span>
+            <span>{{ __('dashboard.operations_ui.classes.upcoming_count') }}: <b>{{ $upcoming }}</b></span>
+            <span>{{ __('dashboard.operations_ui.classes.past_count') }}: <b>{{ max(0, $sessions->total() - $upcoming) }}</b></span>
+            <a href="{{ route('admin.operations.index') }}#booking-sessions/class={{ $class->id }}" class="ms-auto font-bold text-primary-600">{{ __('dashboard.operations_ui.classes.booked_seats') }} →</a>
+        </div>
+
         <div class="glass-card rounded-2xl p-6">
             <h3 class="text-lg font-bold">{{ __('dashboard.operations_ui.classes.schedule') }}</h3>
             <p class="mt-2 text-slate-600 dark:text-slate-300">{{ $scheduleLabel ?: '—' }}</p>
@@ -42,7 +50,8 @@
         @if(filled($class->getTranslation('about', $locale, false) ?: $class->getTranslation('about', 'en')))
             <div class="glass-card rounded-2xl p-6">
                 <h3 class="text-lg font-bold">About this class</h3>
-                <p class="mt-3 whitespace-pre-line text-slate-600 dark:text-slate-300">{{ strip_tags($class->getTranslation('about', $locale, false) ?: $class->getTranslation('about', 'en')) }}</p>
+                @php($about = $class->getTranslation('about', $locale, false) ?: $class->getTranslation('about', 'en'))
+                <div class="ops-prose mt-3 text-slate-600 dark:text-slate-300 {{ $about === strip_tags($about) ? 'whitespace-pre-line' : '' }}">{!! $about === strip_tags($about) ? e($about) : \App\Support\Html\SafeHtml::clean($about) !!}</div>
             </div>
         @endif
 

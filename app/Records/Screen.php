@@ -98,6 +98,18 @@ abstract class Screen
         return [];
     }
 
+    /** A small count shown beside the screen's name in the sidebar. */
+    public function badge(): ?string
+    {
+        return null;
+    }
+
+    /** @return array{label: string, type: 'date', options: array{}, apply: \Closure} */
+    protected function dateFilter(string $label, \Closure $apply): array
+    {
+        return ['label' => $label, 'type' => 'date', 'options' => [], 'apply' => $apply];
+    }
+
     /** The first one is the default. @return array<string, array{0: string, 1: \Closure}> */
     public function sorts(): array
     {
