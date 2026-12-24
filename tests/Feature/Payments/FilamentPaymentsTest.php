@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Payments;
 
-use App\Filament\Admin\Resources\Bookings\Pages\CreateBooking;
 use App\Filament\Admin\Resources\Merchandise\MerchandiseOrders\Pages\CreateMerchandiseOrder;
 use App\Models\Booking;
 use App\Models\CenterMerchandise;
@@ -101,15 +100,13 @@ final class FilamentPaymentsTest extends PaymentTestCase
     /**
      * @param  list<array<string, mixed>>  $payments
      */
-    private function createBookingWith(array $payments)
+    private function createBookingWith(array $payments): TestResponse
     {
-        return Livewire::test(CreateBooking::class)
-            ->fillForm([
-                'user_id' => $this->client->id,
-                'package_id' => $this->package->id,
-                'payments' => $payments,
-            ])
-            ->call('create');
+        return $this->postJson('/admin/operations/records/bookings', [
+            'user_id' => $this->client->id,
+            'package_id' => $this->package->id,
+            'payments' => $payments,
+        ]);
     }
 
     #[Test]
@@ -120,7 +117,7 @@ final class FilamentPaymentsTest extends PaymentTestCase
         $this->createBookingWith([
             ['currency_id' => $this->usd->id, 'amount' => 50],
             ['currency_id' => $this->syp->id, 'amount' => 1500000],
-        ])->assertHasNoFormErrors();
+        ])->assertCreated();
 
         $booking = Booking::firstOrFail();
         $this->assertSame(150, $booking->price_base_amount);
@@ -132,7 +129,7 @@ final class FilamentPaymentsTest extends PaymentTestCase
     {
         $this->actingAs($this->admin);
 
-        $this->createBookingWith([['currency_id' => $this->usd->id, 'amount' => 149]])->assertNotified('Payment not recorded');
+        $this->createBookingWith([['currency_id' => $this->usd->id, 'amount' => 149]])->assertStatus(422);
 
         $this->assertSame(0, Booking::count());
         $this->assertSame(0, PaymentEntry::count());
@@ -143,12 +140,10 @@ final class FilamentPaymentsTest extends PaymentTestCase
     {
         $this->actingAs($this->admin);
 
-        $page = $this->createBookingWith([
+        $this->createBookingWith([
             ['currency_id' => $this->usd->id, 'amount' => 100],
             ['currency_id' => $this->usd->id, 'amount' => 50],
-        ]);
-
-        $this->assertTrue($page->errors()->isNotEmpty(), 'the form must flag the repeated currency');
+        ])->assertJsonValidationErrors('payments.0.currency_id');
 
         $this->assertSame(0, Booking::count());
     }

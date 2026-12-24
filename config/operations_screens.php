@@ -11,6 +11,7 @@ return [
     Screens\BookingSessionsScreen::class,
     Screens\WaitlistScreen::class,
     Screens\ClassCategoriesScreen::class,
+    Screens\BookingsScreen::class,
     Screens\PackagesScreen::class,
     Screens\MerchandiseCategoriesScreen::class,
     Screens\AppNotificationsScreen::class,

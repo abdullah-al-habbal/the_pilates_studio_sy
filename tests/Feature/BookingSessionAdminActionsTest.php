@@ -5,12 +5,6 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Enums\BookingStatusEnum;
-use App\Filament\Admin\Resources\Bookings\Pages\EditBooking;
-use App\Filament\Admin\Resources\Bookings\RelationManagers\BookingSessionsRelationManager as BookingRM;
-use App\Filament\Admin\Resources\BookingSessions\BookingSessionResource;
-use App\Filament\Admin\Resources\BookingSessions\Pages\ListBookingSessions;
-use App\Filament\Admin\Resources\Classes\Pages\EditClasses;
-use App\Filament\Admin\Resources\Classes\RelationManagers\BookingSessionsRelationManager as ClassRM;
 use App\Models\Booking;
 use App\Models\BookingSession;
 use App\Models\ClassSession;
@@ -18,16 +12,14 @@ use App\Models\Package;
 use App\Models\User;
 use App\Services\Booking\BookingFreezeService;
 use App\Services\BookingSession\BookingSessionService;
-use Filament\Actions\Testing\TestAction;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
-use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 /**
- * Filament must never change a booking session without BookingSessionService: raw create/edit
+ * Staff screens must never change a booking session without BookingSessionService: raw create/edit
  * used to leave remaining_credits untouched, so credits drifted silently.
  */
 final class BookingSessionAdminActionsTest extends TestCase
@@ -39,7 +31,6 @@ final class BookingSessionAdminActionsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Filament::setCurrentPanel('admin');
         $this->actingAs(User::factory()->admin()->create());
 
     }
@@ -72,20 +63,28 @@ final class BookingSessionAdminActionsTest extends TestCase
         ]);
     }
 
-    private function bookingRm(Booking $booking)
+    private const URL = '/admin/operations/records/booking-sessions';
+
+    private function reserve(Booking $booking, ClassSession $class): TestResponse
     {
-        return Livewire::test(BookingRM::class, ['ownerRecord' => $booking, 'pageClass' => EditBooking::class]);
+        return $this->postJson(self::URL, ['booking_id' => $booking->id, 'class_session_id' => $class->id]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function act(BookingSession $session, string $action, array $data = []): TestResponse
+    {
+        return $this->postJson(self::URL . "/{$session->id}/{$action}", $data);
     }
 
     #[Test]
-    public function reserving_from_the_booking_page_spends_a_credit(): void
+    public function reserving_spends_a_credit(): void
     {
         $booking = $this->booking(8, 8);
         $class = ClassSession::factory()->create(['date' => now()->addDays(3)->toDateString()]);
 
-        $this->bookingRm($booking)
-            ->callAction(TestAction::make('reserve')->table(), ['class_session_id' => $class->id])
-            ->assertHasNoActionErrors();
+        $this->reserve($booking, $class)->assertCreated();
 
         $this->assertSame(7, $booking->refresh()->remaining_credits);
         $this->assertDatabaseHas('booking_sessions', ['booking_id' => $booking->id, 'class_session_id' => $class->id, 'status' => 'reserved']);
@@ -97,21 +96,19 @@ final class BookingSessionAdminActionsTest extends TestCase
         $booking = $this->booking(8, 8, BookingStatusEnum::FROZEN);
         $class = ClassSession::factory()->create(['date' => now()->addDays(3)->toDateString()]);
 
-        $this->bookingRm($booking)
-            ->callAction(TestAction::make('reserve')->table(), ['class_session_id' => $class->id]);
+        $this->reserve($booking, $class)->assertStatus(422);
 
         $this->assertSame(8, $booking->refresh()->remaining_credits);
         $this->assertDatabaseCount('booking_sessions', 0);
     }
 
     #[Test]
-    public function cancelling_from_the_booking_page_restores_the_credit(): void
+    public function cancelling_restores_the_credit(): void
     {
         $booking = $this->booking(8, 7);
         $session = $this->reserved($booking);
 
-        $this->bookingRm($booking)
-            ->callAction(TestAction::make('cancelReservation')->table($session), ['reason' => 'test']);
+        $this->act($session, 'cancel', ['reason' => 'test'])->assertOk();
 
         $this->assertSame(8, $booking->refresh()->remaining_credits);
         $this->assertSame('cancelled', $session->refresh()->status->value);
@@ -124,8 +121,7 @@ final class BookingSessionAdminActionsTest extends TestCase
         $session = $this->reserved($booking);
         $other = ClassSession::factory()->create(['date' => now()->addDays(6)->toDateString()]);
 
-        $this->bookingRm($booking)
-            ->callAction(TestAction::make('swapClass')->table($session), ['new_class_session_id' => $other->id]);
+        $this->act($session, 'swap', ['new_class_session_id' => $other->id])->assertOk();
 
         $this->assertSame(7, $booking->refresh()->remaining_credits);
         $this->assertDatabaseHas('booking_sessions', ['booking_id' => $booking->id, 'class_session_id' => $other->id, 'status' => 'reserved']);
@@ -138,60 +134,20 @@ final class BookingSessionAdminActionsTest extends TestCase
         $a = $this->reserved($booking);
         $b = $this->reserved($booking);
 
-        $this->bookingRm($booking)->callAction(TestAction::make('delete')->table($a));
+        $this->act($a, 'delete')->assertOk();
         $this->assertSame(7, $booking->refresh()->remaining_credits);
 
-        $this->bookingRm($booking)->selectTableRecords([$b->id])->callAction(TestAction::make('delete')->table()->bulk());
+        $this->postJson(self::URL . '/bulk/delete', ['ids' => [$b->id]])->assertOk();
         $this->assertSame(8, $booking->refresh()->remaining_credits);
     }
 
     #[Test]
-    public function the_class_page_reserves_through_the_service_for_a_chosen_booking(): void
+    public function a_row_is_never_edited_directly(): void
     {
-        $booking = $this->booking(8, 8);
-        $class = ClassSession::factory()->create([
-            'date' => now()->addDays(3)->toDateString(),
-            'start_time' => sprintf('%02d:%02d:00', 6 + intdiv(self::$slot, 60), self::$slot++ % 60),
-        ])->class;
-        $classSession = ClassSession::where('class_id', $class->id)->first();
+        $session = $this->reserved($this->booking());
 
-        Livewire::test(ClassRM::class, ['ownerRecord' => $classSession, 'pageClass' => EditClasses::class])
-            ->callAction(TestAction::make('reserve')->table(), ['booking_id' => $booking->id])
-            ->assertHasNoActionErrors();
-
-        $this->assertSame(7, $booking->refresh()->remaining_credits);
-    }
-
-    #[Test]
-    public function no_raw_create_edit_associate_or_dissociate_action_exists(): void
-    {
-        $booking = $this->booking();
-        $session = $this->reserved($booking);
-
-        $rm = $this->bookingRm($booking);
-        $rm->assertActionDoesNotExist(TestAction::make('create')->table());
-        $rm->assertActionDoesNotExist(TestAction::make('edit')->table($session));
-
-        $this->assertFalse(BookingSessionResource::canCreate());
-        $this->assertFalse(BookingSessionResource::canEdit($session));
-        $this->assertArrayNotHasKey('create', BookingSessionResource::getPages());
-        $this->assertArrayNotHasKey('edit', BookingSessionResource::getPages());
-
-        Livewire::test(ListBookingSessions::class)
-            ->assertActionDoesNotExist('create')
-            ->assertSuccessful();
-    }
-
-    #[Test]
-    public function the_standalone_resource_delete_restores_the_credit(): void
-    {
-        $booking = $this->booking(8, 7);
-        $session = $this->reserved($booking);
-
-        Livewire::test(ListBookingSessions::class)
-            ->callAction(TestAction::make('delete')->table($session));
-
-        $this->assertSame(8, $booking->refresh()->remaining_credits);
+        $this->postJson(self::URL . "/{$session->id}", ['version' => 'x', 'booking_id' => 1])->assertStatus(422);
+        $this->assertSame([], $this->getJson(self::URL . "/{$session->id}")->assertOk()->json('data.fields'));
     }
 
     #[Test]
@@ -284,13 +240,13 @@ final class BookingSessionAdminActionsTest extends TestCase
         $this->assertFalse($stranger->can('cancel', $session));
 
         $this->actingAs($stranger);
-        $this->get('/admin/booking-sessions')->assertForbidden();
+        $this->getJson(self::URL)->assertForbidden();
     }
 
     #[Test]
     public function the_session_list_is_reachable_by_an_admin_without_any_gate_bypass(): void
     {
         $this->booking();
-        $this->get('/admin/booking-sessions')->assertOk();
+        $this->getJson(self::URL)->assertOk();
     }
 }

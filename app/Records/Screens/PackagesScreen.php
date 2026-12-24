@@ -12,7 +12,6 @@ use App\Models\Package;
 use App\Models\User;
 use App\Records\Field;
 use App\Records\Screen;
-use App\Services\Currency\CurrencyService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -77,7 +76,7 @@ final class PackagesScreen extends Screen
     {
         $base = $record->getBasePrice();
 
-        return $base === null ? '—' : number_format($base) . ' ' . app(CurrencyService::class)->getBaseCurrency()->code;
+        return $base === null ? '—' : number_format($base) . ' ' . strtoupper((string) config('currency.base_currency'));
     }
 
     private function validity(Model $record): string
