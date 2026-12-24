@@ -68,6 +68,7 @@ class BookingEloquentRepository
     public function getTotalCount(?CarbonInterface $startDate = null, ?CarbonInterface $endDate = null, ?int $creatorId = null): int
     {
         return (int) Booking::query()
+            ->purchases()
             ->when($creatorId, fn ($q) => $q->where('created_by', $creatorId))
             ->when($startDate, fn ($q) => $q->where('purchased_at', '>=', Carbon::instance($startDate)->utc()))
             ->when($endDate, fn ($q) => $q->where('purchased_at', '<=', Carbon::instance($endDate)->utc()))
@@ -84,11 +85,7 @@ class BookingEloquentRepository
 
     public function countActive(): int
     {
-        return Booking::where('status', BookingStatusEnum::ACTIVE)
-            ->where(function ($q) {
-                $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
-            })
-            ->count();
+        return Booking::query()->effectiveStatus(BookingStatusEnum::ACTIVE)->count();
     }
 
     public function sumTotalCredits(): int

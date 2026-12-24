@@ -13,6 +13,8 @@ use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -40,6 +42,32 @@ class ClassSession extends Model
             'total_spots' => 'integer',
             'status' => ClassSessionStatusEnum::class,
         ];
+    }
+
+    /** Sessions whose end time has passed on the studio clock. */
+    #[Scope]
+    protected function ended(Builder $query): void
+    {
+        $now = StudioTime::now();
+
+        $query->where(fn (Builder $query) => $query
+            ->where($query->qualifyColumn('date'), '<', $now->toDateString())
+            ->orWhere(fn (Builder $query) => $query
+                ->where($query->qualifyColumn('date'), $now->toDateString())
+                ->where($query->qualifyColumn('end_time'), '<=', $now->toTimeString())));
+    }
+
+    /** Sessions whose start time is still ahead on the studio clock. */
+    #[Scope]
+    protected function notStarted(Builder $query): void
+    {
+        $now = StudioTime::now();
+
+        $query->where(fn (Builder $query) => $query
+            ->where($query->qualifyColumn('date'), '>', $now->toDateString())
+            ->orWhere(fn (Builder $query) => $query
+                ->where($query->qualifyColumn('date'), $now->toDateString())
+                ->where($query->qualifyColumn('start_time'), '>', $now->toTimeString())));
     }
 
     public function isScheduled(): bool

@@ -6,6 +6,9 @@ declare(strict_types=1);
 
 namespace App\Repositories\Eloquent\Classes;
 
+use App\Enums\AttendanceStatusEnum;
+use App\Enums\BookingSessionStatusEnum;
+use App\Enums\ClassSessionStatusEnum;
 use App\Enums\ClassStatusEnum;
 use App\Models\Classes;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -51,22 +54,24 @@ class ClassesEloquentRepository
         return $query->latest()->paginate($perPage);
     }
 
+    /** Attended seats of the sessions that took place in the range: ended on the studio clock and not cancelled. */
     public function getPopularClassesSummary(int $limit = 5, ?Carbon $startDate = null, ?Carbon $endDate = null): Collection
     {
         return $this->model->newQuery()
             ->with([
-                'sessions' => function ($query) use ($startDate, $endDate) {
-                    $query->when($startDate, fn ($q) => $q->where('date', '>=', $startDate))
-                        ->when($endDate, fn ($q) => $q->where('date', '<=', $endDate))
-                        ->with('bookingSessions');
-                },
+                'sessions' => fn ($query) => $query
+                    ->ended()
+                    ->where('status', '!=', ClassSessionStatusEnum::CANCELLED)
+                    ->when($startDate, fn ($q) => $q->where('date', '>=', $startDate))
+                    ->when($endDate, fn ($q) => $q->where('date', '<=', $endDate))
+                    ->withCount(['bookingSessions as attended_count' => fn ($seats) => $seats
+                        ->where('status', BookingSessionStatusEnum::RESERVED)
+                        ->where('attendance_status', AttendanceStatusEnum::ATTENDED)]),
             ])
             ->get()
             ->map(function ($class) {
                 $totalSessions = $class->sessions->count();
-                $totalAttendance = $class->sessions->sum(function ($session) {
-                    return $session->bookingSessions->count();
-                });
+                $totalAttendance = (int) $class->sessions->sum('attended_count');
 
                 return (object) [
                     'id' => $class->id,

@@ -21,6 +21,7 @@ use App\Models\Package;
 use App\Models\RecurrencePattern;
 use App\Models\User;
 use App\Models\UserSetting;
+use App\Support\Time\StudioTime;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -53,6 +54,9 @@ final class OverviewService
     {
         $data = $this->stats->getOverviewStats();
         $label = fn (string $key, array $replace = []): string => __("dashboard.widgets.stats_overview.{$key}", $replace);
+        $attendance = $data['attendance'];
+        $rate = $attendance['reserved'] > 0 ? round(($attendance['attended'] / $attendance['reserved']) * 100) . '%' : __('widgets.insights.na');
+        $trend = $data['missed_trend'];
         $used = $data['total_credits_sold'] > 0 ? round(($data['credits_consumed'] / $data['total_credits_sold']) * 100) : 0;
 
         return [
@@ -60,8 +64,10 @@ final class OverviewService
             [$label('active_bookings'), number_format($data['active_bookings']), $label('active_bookings_description')],
             [$label('credits_sold'), number_format($data['total_credits_sold']), $label('credits_sold_description')],
             [$label('credits_consumed'), number_format($data['credits_consumed']), $label('credits_consumed_usage', ['percentage' => $used])],
-            [$label('attendance_rate'), $data['attendance_rate'] . '%', $label('attendance_rate_description')],
-            [$label('missed'), (string) $data['missed'], $label('missed_description', ['trend' => ($data['missed_trend'] > 0 ? '+' : '') . $data['missed_trend']])],
+            [$label('attendance_rate'), $rate, __('widgets.headline.attendance_rate_desc', $attendance)],
+            [__('widgets.bookings.missed'), (string) $data['missed'], $trend === null
+                ? __('widgets.headline.missed_no_trend')
+                : __('widgets.headline.missed_trend', ['trend' => ($trend > 0 ? '+' : '') . $trend])],
             [$label('upcoming_full_sessions'), (string) $data['upcoming_full_sessions'], $label('upcoming_full_sessions_description')],
         ];
     }
@@ -84,21 +90,21 @@ final class OverviewService
 
     private function bookings(): array
     {
-        $of = fn (BookingStatusEnum $status): int => Booking::where('status', $status->value)->count();
-        $seats = fn (BookingSessionStatusEnum $status): int => BookingSession::where('status', $status->value)->count();
+        $of = fn (BookingStatusEnum $status): int => Booking::query()->effectiveStatus($status)->count();
+        $reserved = fn () => BookingSession::where('status', BookingSessionStatusEnum::RESERVED->value);
 
         return [
-            $this->tile('bookings', 'total', Booking::withTrashed()->count()),
+            $this->tile('bookings', 'total', Booking::query()->purchases()->count()),
             $this->tile('bookings', 'active', $of(BookingStatusEnum::ACTIVE), true),
             $this->tile('bookings', 'exhausted', $of(BookingStatusEnum::EXHAUSTED), true),
             $this->tile('bookings', 'expired', $of(BookingStatusEnum::EXPIRED), true),
             $this->tile('bookings', 'cancelled', $of(BookingStatusEnum::CANCELLED)),
-            $this->tile('bookings', 'credits', (int) Booking::where('status', BookingStatusEnum::ACTIVE->value)->sum('remaining_credits'), true),
+            $this->tile('bookings', 'credits', (int) Booking::query()->effectiveStatus(BookingStatusEnum::ACTIVE)->sum('remaining_credits'), true),
             $this->tile('bookings', 'total_reservations', BookingSession::count()),
-            $this->tile('bookings', 'reserved', $seats(BookingSessionStatusEnum::RESERVED), true),
+            $this->tile('bookings', 'reserved', $reserved()->whereHas('classSession', fn ($session) => $session->notStarted())->count(), true),
             $this->tile('bookings', 'attended', BookingSession::where('attendance_status', AttendanceStatusEnum::ATTENDED->value)->count(), true),
-            $this->tile('bookings', 'cancelled_sessions', $seats(BookingSessionStatusEnum::CANCELLED)),
-            $this->tile('bookings', 'missed', BookingSession::where('status', BookingSessionStatusEnum::RESERVED->value)->where('attendance_status', AttendanceStatusEnum::MISSED->value)->count(), true),
+            $this->tile('bookings', 'cancelled_sessions', BookingSession::where('status', BookingSessionStatusEnum::CANCELLED->value)->count()),
+            $this->tile('bookings', 'missed', $reserved()->where('attendance_status', AttendanceStatusEnum::MISSED->value)->whereHas('classSession', fn ($session) => $session->ended())->count(), true),
         ];
     }
 
@@ -111,8 +117,8 @@ final class OverviewService
             $this->tile('classes', 'total', Classes::withTrashed()->count()),
             $this->tile('classes', 'active', $of(ClassStatusEnum::ACTIVE), true),
             $this->tile('classes', 'inactive', $of(ClassStatusEnum::INACTIVE)),
-            $this->tile('classes', 'today', $sessions(ClassSessionStatusEnum::SCHEDULED)->whereDate('date', today())->count(), true),
-            $this->tile('classes', 'scheduled', $sessions(ClassSessionStatusEnum::SCHEDULED)->count(), true),
+            $this->tile('classes', 'today', $sessions(ClassSessionStatusEnum::SCHEDULED)->whereDate('date', StudioTime::now()->toDateString())->count(), true),
+            $this->tile('classes', 'scheduled', $sessions(ClassSessionStatusEnum::SCHEDULED)->notStarted()->count(), true),
             $this->tile('classes', 'completed', $sessions(ClassSessionStatusEnum::COMPLETED)->count()),
             $this->tile('classes', 'cancelled', $sessions(ClassSessionStatusEnum::CANCELLED)->count()),
             $this->tile('classes', 'instructors', Instructor::count()),
@@ -130,7 +136,7 @@ final class OverviewService
             $this->tile('notifications', 'unread', $total - $read, true),
             $this->tile('notifications', 'read', $read, true),
             $this->tile('notifications', 'read_rate', ($total > 0 ? round(($read / $total) * 100) : 0) . '%', true),
-            $this->tile('notifications', 'sent_today', AppNotification::whereDate('created_at', today())->count()),
+            $this->tile('notifications', 'sent_today', AppNotification::where('created_at', '>=', StudioTime::now()->startOfDay()->utc())->count()),
         ];
     }
 

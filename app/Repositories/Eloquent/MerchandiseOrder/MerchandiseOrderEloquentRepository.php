@@ -7,11 +7,12 @@ namespace App\Repositories\Eloquent\MerchandiseOrder;
 use App\Models\CenterMerchandise;
 use App\Models\MerchandiseOrder;
 use App\Models\PaymentEntry;
+use App\Services\Finance\Payments\ExactMath;
+use Brick\Math\BigRational;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 class MerchandiseOrderEloquentRepository
 {
@@ -91,35 +92,49 @@ class MerchandiseOrderEloquentRepository
             ->count();
     }
 
+    /**
+     * Best-selling items, each listed once. Amounts of different currencies cannot be compared as numbers, so
+     * items are ranked by base-currency value at each payment's own rate; `revenue` keeps the amounts as paid
+     * (currency id => amount). A payment without a known rate is shown but adds nothing to the rank.
+     *
+     * @return Collection<int, object{merchandise_id: int, name: mixed, quantity: int, revenue: array<int, int>}>
+     */
     public function getTopSellingSummary(
         int $limit = 5,
         ?CarbonInterface $startDate = null,
         ?CarbonInterface $endDate = null,
     ): Collection {
-        return $this->ledgerOrders($startDate, $endDate, null)
-            ->select([
-                'o.merchandise_id as merchandise_id',
-                'payment_entries.currency_id as currency_id',
-                DB::raw('SUM(payment_entries.amount) as revenue'),
-                DB::raw('COUNT(DISTINCT o.id) as orders_count'),
-            ])
-            ->groupBy('o.merchandise_id', 'payment_entries.currency_id')
-            ->orderByDesc('revenue')
-            ->limit($limit)
+        $top = $this->ledgerOrders($startDate, $endDate, null)
+            ->selectRaw('o.merchandise_id as merchandise_id, payment_entries.currency_id as currency_id, payment_entries.rate_applied as rate, SUM(payment_entries.amount) as total')
+            ->groupBy('o.merchandise_id', 'payment_entries.currency_id', 'payment_entries.rate_applied')
+            ->orderBy('payment_entries.currency_id')
             ->get()
-            ->map(function ($item) use ($startDate, $endDate) {
-                // The units of the very orders whose payments are added up in `revenue`.
-                $item->quantity = (int) MerchandiseOrder::query()
-                    ->whereIn('id', $this->ledgerOrders($startDate, $endDate, null)
-                        ->where('o.merchandise_id', $item->merchandise_id)
-                        ->where('payment_entries.currency_id', $item->currency_id)
-                        ->select('o.id'))
-                    ->sum('quantity');
+            ->groupBy('merchandise_id')
+            ->map(fn (Collection $lines, int $merchandiseId): object => (object) [
+                'merchandise_id' => $merchandiseId,
+                'revenue' => $lines->groupBy('currency_id')->map(fn (Collection $paid): int => (int) $paid->sum('total'))->all(),
+                'value' => ExactMath::sum($lines
+                    ->filter(fn (PaymentEntry $line): bool => $line->rate !== null)
+                    ->map(fn (PaymentEntry $line): BigRational => ExactMath::value((int) $line->total, (string) $line->rate))),
+            ])
+            ->sort(fn (object $a, object $b): int => $b->value->compareTo($a->value))
+            ->take($limit);
 
-                $merch = CenterMerchandise::find($item->merchandise_id);
-                $item->name = $merch?->name ?? [];
+        // The units of the very orders whose payments are added up in `revenue`; a split payment is still one order.
+        $units = MerchandiseOrder::query()
+            ->whereIn('id', $this->ledgerOrders($startDate, $endDate, null)->select('o.id'))
+            ->whereIn('merchandise_id', $top->keys())
+            ->groupBy('merchandise_id')
+            ->selectRaw('merchandise_id, SUM(quantity) as units')
+            ->pluck('units', 'merchandise_id');
 
-                return $item;
-            });
+        $items = CenterMerchandise::query()->findMany($top->keys())->keyBy('id');
+
+        return $top->map(fn (object $item): object => (object) [
+            'merchandise_id' => $item->merchandise_id,
+            'name' => $items->get($item->merchandise_id)?->name ?? [],
+            'quantity' => (int) ($units[$item->merchandise_id] ?? 0),
+            'revenue' => $item->revenue,
+        ])->values();
     }
 }

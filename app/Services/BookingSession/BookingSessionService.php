@@ -30,6 +30,7 @@ use App\Services\Currency\PricingService;
 use App\Services\Finance\Payments\PurchasePaymentService;
 use App\Services\Log\LoggingService;
 use App\Services\Waitlist\WaitlistService;
+use App\Support\Time\StudioTime;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Collection;
@@ -630,9 +631,10 @@ class BookingSessionService
         });
     }
 
-    public function countAttended(): int
+    /** @return array{attended: int, reserved: int} */
+    public function recentAttendance(int $days): array
     {
-        return $this->repository->countAttended();
+        return $this->repository->recentAttendance($days);
     }
 
     public function countMissed(): int
@@ -640,10 +642,8 @@ class BookingSessionService
         return $this->repository->countMissed();
     }
 
-    public function countMissedForMonth(int $month, ?int $year = null): int
+    public function countMissedForMonth(int $month, int $year): int
     {
-        $year = $year ?? now()->year;
-
         return $this->repository->countMissedForMonth($month, $year);
     }
 
@@ -657,8 +657,8 @@ class BookingSessionService
         $sessions = $this->repository->getAttendanceTrend($days);
 
         $dates = collect();
-        for ($i = 0; $i <= $days; $i++) {
-            $date = now()->subDays($days - $i)->toDateString();
+        for ($i = $days - 1; $i >= 0; $i--) {
+            $date = StudioTime::now()->subDays($i)->toDateString();
             $dates->put($date, $sessions->get($date, 0));
         }
 

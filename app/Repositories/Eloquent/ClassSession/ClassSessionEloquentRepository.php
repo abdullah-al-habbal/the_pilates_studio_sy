@@ -168,17 +168,10 @@ class ClassSessionEloquentRepository
 
     public function countUpcomingFullSessions(): int
     {
-        $now = now();
-
         return $this->model->newQuery()
             ->whereHas('class', fn (Builder $query) => $query->where('status', ClassStatusEnum::ACTIVE->value))
-            ->where(function ($query) use ($now) {
-                $query->whereDate('date', '>', $now->toDateString())
-                    ->orWhere(function ($q) use ($now) {
-                        $q->whereDate('date', '=', $now->toDateString())
-                            ->whereTime('start_time', '>', $now->toTimeString());
-                    });
-            })
+            ->where('status', ClassSessionStatusEnum::SCHEDULED->value)
+            ->notStarted()
             ->whereHas(
                 'bookingSessions',
                 fn ($query) => $query->where('status', BookingSessionStatusEnum::RESERVED->value),

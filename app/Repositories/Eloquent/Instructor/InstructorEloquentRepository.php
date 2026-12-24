@@ -7,6 +7,7 @@ declare(strict_types=1);
 namespace App\Repositories\Eloquent\Instructor;
 
 use App\Enums\AttendanceStatusEnum;
+use App\Enums\BookingSessionStatusEnum;
 use App\Enums\ClassStatusEnum;
 use App\Models\Instructor;
 use Illuminate\Database\Eloquent\Collection;
@@ -21,24 +22,20 @@ class InstructorEloquentRepository
             ->get();
     }
 
+    /** Ranked by attended seats in the instructor's classes. */
     public function getTopByAttendance(int $limit = 5): Collection
     {
-        return Instructor::withCount([
+        return Instructor::with([
             'classes' => function ($query) {
                 $query->withCount([
-                    'sessions as attended_sessions_count' => function ($q) {
-                        $q->whereHas('bookingSessions', fn ($bsq) => $bsq->where('attendance_status', AttendanceStatusEnum::ATTENDED));
-                    },
+                    'bookingSessions as attended_seats_count' => fn ($seats) => $seats
+                        ->where('booking_sessions.status', BookingSessionStatusEnum::RESERVED)
+                        ->where('booking_sessions.attendance_status', AttendanceStatusEnum::ATTENDED),
                 ]);
             },
         ])
             ->get()
-            ->map(function ($instructor) {
-                $attendedCount = $instructor->classes->sum('attended_sessions_count');
-                $instructor->attended_count = $attendedCount;
-
-                return $instructor;
-            })
+            ->each(fn (Instructor $instructor) => $instructor->setAttribute('attended_count', (int) $instructor->classes->sum('attended_seats_count')))
             ->sortByDesc('attended_count')
             ->take($limit);
     }

@@ -35,14 +35,6 @@ class InstructorService
 
     public function getTopInstructors(int $limit = 5): Collection
     {
-        $instructors = $this->repository->getTopByAttendance($limit);
-
-        foreach ($instructors as $instructor) {
-            $totalSessions = $instructor->classes->sum(fn ($class) => $class->sessions_count ?? 0);
-            $attendedSessions = $instructor->attended_count ?? 0;
-            $instructor->avg_attendance = $totalSessions > 0 ? (int) round(($attendedSessions / $totalSessions) * 100) : 0;
-        }
-
-        return $instructors;
+        return $this->repository->getTopByAttendance($limit);
     }
 }

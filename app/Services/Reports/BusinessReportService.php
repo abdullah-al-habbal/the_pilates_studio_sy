@@ -64,7 +64,6 @@ final class BusinessReportService
         [$start, $end] = $range;
         $base = $this->currencies->getBaseCurrency();
         $summary = $this->balances->getSummaryForRange(start: $start, end: $end, currencies: $codes ?: null, convertToBase: $convert);
-        $totalBookings = $this->bookings->getTotalCount($start, $end);
         $locale = app()->getLocale();
         $name = fn (mixed $value): string => (string) (is_array($value) ? ($value[$locale] ?? $value['en'] ?? '') : $value);
 
@@ -72,24 +71,23 @@ final class BusinessReportService
             'base' => $base,
             'summary' => $summary,
             'converted' => $summary->contains(fn (CurrencySummaryData $item): bool => $item->baseConversionApplied),
-            'bookings' => $totalBookings,
+            'bookings' => $this->bookings->getTotalCount($start, $end),
             'orders' => $this->orders->getTotalCount($start, $end),
             'classes' => $this->classes->getPopularClassesSummary(5, $start, $end)->values()->map(fn (object $class): array => [
                 'title' => $name($class->title),
                 'attendees' => $class->total_attendance,
                 'sessions' => $class->sessions_count,
                 'average' => $class->avg_attendance,
-                'share' => $totalBookings > 0 ? (int) min(100, round(($class->total_attendance / $totalBookings) * 100)) : 0,
             ])->all(),
-            'merchandise' => $this->orders->getTopSellingSummary(5, $start, $end)->values()->map(function (object $item) use ($name): array {
-                $currency = Currency::findOrFail($item->currency_id);
+            'merchandise' => $this->orders->getTopSellingSummary(5, $start, $end)->map(fn (object $item): array => [
+                'name' => $name($item->name),
+                'revenue' => collect($item->revenue)->map(function (int $amount, int $currencyId): string {
+                    $currency = Currency::findOrFail($currencyId);
 
-                return [
-                    'name' => $name($item->name),
-                    'revenue' => number_format((int) $item->revenue, $currency->decimal_places) . " {$currency->symbol} ({$currency->code})",
-                    'quantity' => $item->quantity,
-                ];
-            })->all(),
+                    return number_format($amount, $currency->decimal_places) . " {$currency->symbol} ({$currency->code})";
+                })->implode(' + '),
+                'quantity' => $item->quantity,
+            ])->all(),
         ];
     }
 

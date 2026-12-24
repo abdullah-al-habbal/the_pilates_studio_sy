@@ -10,6 +10,7 @@ use App\Enums\AttendanceStatusEnum;
 use App\Enums\BookingSessionStatusEnum;
 use App\Models\BookingSession;
 use App\Services\Log\LoggingService;
+use App\Support\Time\StudioTime;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -268,9 +269,30 @@ class BookingSessionEloquentRepository
         ]);
     }
 
-    public function countAttended(): int
+    /**
+     * Reserved seats of the classes that ended in the last $days studio days, and how many of them are
+     * recorded as attended. A seat nobody marked is stored as missed, so it counts as reserved only.
+     *
+     * @return array{attended: int, reserved: int}
+     */
+    public function recentAttendance(int $days): array
     {
-        return $this->model->where('attendance_status', AttendanceStatusEnum::ATTENDED)->count();
+        $seats = $this->model->query()
+            ->where('status', BookingSessionStatusEnum::RESERVED)
+            ->whereHas('classSession', fn (Builder $session) => $session
+                ->ended()
+                ->where('date', '>=', $this->firstDayOf($days)));
+
+        return [
+            'attended' => (clone $seats)->where('attendance_status', AttendanceStatusEnum::ATTENDED)->count(),
+            'reserved' => $seats->count(),
+        ];
+    }
+
+    /** First of the last $days studio days, today included. */
+    private function firstDayOf(int $days): string
+    {
+        return StudioTime::now()->subDays($days - 1)->toDateString();
     }
 
     public function countMissed(): int
@@ -280,15 +302,16 @@ class BookingSessionEloquentRepository
             ->count();
     }
 
+    /** Seats of classes that ended in the month without a recorded attendance: marked missed, or never marked. */
     public function countMissedForMonth(int $month, int $year): int
     {
         return $this->model->query()
-            ->join('class_sessions', 'booking_sessions.class_session_id', '=', 'class_sessions.id')
-            ->where('booking_sessions.status', BookingSessionStatusEnum::RESERVED)
-            ->where('booking_sessions.attendance_status', AttendanceStatusEnum::MISSED)
-            ->whereNull('class_sessions.deleted_at')
-            ->whereMonth('class_sessions.date', $month)
-            ->whereYear('class_sessions.date', $year)
+            ->where('status', BookingSessionStatusEnum::RESERVED)
+            ->where('attendance_status', AttendanceStatusEnum::MISSED)
+            ->whereHas('classSession', fn (Builder $session) => $session
+                ->ended()
+                ->whereMonth('date', $month)
+                ->whereYear('date', $year))
             ->count();
     }
 
@@ -299,13 +322,11 @@ class BookingSessionEloquentRepository
 
     public function getAttendanceTrend(int $days = 30): Collection
     {
-        $startDate = now()->subDays($days)->startOfDay();
-
         return $this->model->query()
             ->join('class_sessions', 'booking_sessions.class_session_id', '=', 'class_sessions.id')
             ->where('booking_sessions.attendance_status', AttendanceStatusEnum::ATTENDED)
             ->whereNull('class_sessions.deleted_at')
-            ->whereDate('class_sessions.date', '>=', $startDate)
+            ->where('class_sessions.date', '>=', $this->firstDayOf($days))
             ->selectRaw('class_sessions.date as date, COUNT(*) as count')
             ->groupBy('class_sessions.date')
             ->orderBy('class_sessions.date')

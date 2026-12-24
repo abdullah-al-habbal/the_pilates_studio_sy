@@ -2,11 +2,17 @@
 
 // filePath: lang/en/widgets.php
 return [
+    'headline' => [
+        'attendance_rate_desc' => 'Last 30 days: attendance recorded for :attended of :reserved seats in ended classes',
+        'missed_trend' => 'This month · :trend% vs last month',
+        'missed_no_trend' => 'This month · none last month',
+    ],
+
     'users' => [
         'heading' => 'Users',
         'total' => 'Total Users',
         'active' => 'Active',
-        'active_desc' => 'Verified & active accounts',
+        'active_desc' => 'Accounts not deactivated',
         'deactivated' => 'Deactivated',
         'deactivated_desc' => 'Manually deactivated',
         'unverified' => 'Unverified',
@@ -33,8 +39,8 @@ return [
         'attended' => 'Attended',
         'attended_desc' => 'Completed sessions',
         'cancelled_sessions' => 'Cancelled Sessions',
-        'missed' => 'Missed Sessions',
-        'missed_desc' => 'Reserved but did not attend',
+        'missed' => 'No Attendance Recorded',
+        'missed_desc' => 'Class ended: marked missed or never marked',
     ],
 
     'classes' => [

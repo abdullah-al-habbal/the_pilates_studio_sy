@@ -58,8 +58,7 @@
                             <p class="text-sm text-slate-500">
                                 {{ $t('popular_classes.attendees', ['count' => $class['attendees']]) }} ·
                                 {{ $t('popular_classes.sessions', ['count' => $class['sessions']]) }} ·
-                                {{ $t('popular_classes.avg', ['count' => $class['average']]) }} ·
-                                {{ __('dashboard.operations_ui.insights.share', ['percent' => $class['share']]) }}
+                                {{ $t('popular_classes.avg', ['count' => $class['average']]) }}
                             </p>
                         </li>
                     @empty

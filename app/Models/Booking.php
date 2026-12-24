@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\BookingSourceTypeEnum;
 use App\Enums\BookingStatusEnum;
+use App\Enums\Finance\PaymentOriginEnum;
 use App\Observers\BookingObserver;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
@@ -139,6 +140,46 @@ class Booking extends Model
                             );
                     });
             });
+    }
+
+    /**
+     * One row per purchase. A freeze-resume copy continues a purchase already counted, and a request
+     * nobody paid for (still pending, or cancelled while pending) was never a purchase.
+     */
+    #[Scope]
+    protected function purchases(Builder $query): void
+    {
+        $query
+            ->where('source_type', '!=', BookingSourceTypeEnum::FREEZE_RESUME)
+            ->where(fn (Builder $query) => $query
+                ->whereNull('payment_origin')
+                ->orWhere('payment_origin', '!=', PaymentOriginEnum::PENDING));
+    }
+
+    /**
+     * The status a booking has in fact. Nothing expires bookings on a schedule and a used walk-in keeps
+     * saying ACTIVE, so stored ACTIVE rows are read by the same rule BookingEditService applies:
+     * no credits left is EXHAUSTED, past expiry is EXPIRED, anything else is ACTIVE.
+     */
+    #[Scope]
+    protected function effectiveStatus(Builder $query, BookingStatusEnum $status): void
+    {
+        $stillActive = fn (Builder $query) => $query->where('status', BookingStatusEnum::ACTIVE);
+
+        match ($status) {
+            BookingStatusEnum::ACTIVE => $query->where($stillActive)
+                ->where('remaining_credits', '>', 0)
+                ->where(fn (Builder $query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now())),
+            BookingStatusEnum::EXHAUSTED => $query->where(fn (Builder $query) => $query
+                ->where('status', $status)
+                ->orWhere(fn (Builder $query) => $query->where($stillActive)->where('remaining_credits', '<=', 0))),
+            BookingStatusEnum::EXPIRED => $query->where(fn (Builder $query) => $query
+                ->where('status', $status)
+                ->orWhere(fn (Builder $query) => $query->where($stillActive)
+                    ->where('remaining_credits', '>', 0)
+                    ->where('expires_at', '<=', now()))),
+            default => $query->where('status', $status),
+        };
     }
 
     public function isExpired(): bool

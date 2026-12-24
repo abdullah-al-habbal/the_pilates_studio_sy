@@ -2,11 +2,17 @@
 
 // filePath: lang/ar/widgets.php
 return [
+    'headline' => [
+        'attendance_rate_desc' => 'آخر 30 يوماً: سُجّل الحضور في :attended من أصل :reserved مقعداً في حصص انتهت',
+        'missed_trend' => 'هذا الشهر · :trend% مقارنة بالشهر الماضي',
+        'missed_no_trend' => 'هذا الشهر · لا يوجد في الشهر الماضي',
+    ],
+
     'users' => [
         'heading' => 'المستخدمون',
         'total' => 'إجمالي المستخدمين',
         'active' => 'نشط',
-        'active_desc' => 'حسابات موثقة ونشطة',
+        'active_desc' => 'حسابات غير معطّلة',
         'deactivated' => 'معطّل',
         'deactivated_desc' => 'تم تعطيله يدوياً',
         'unverified' => 'غير موثق',
@@ -33,8 +39,8 @@ return [
         'attended' => 'حضر',
         'attended_desc' => 'جلسات مكتملة',
         'cancelled_sessions' => 'جلسات ملغاة',
-        'missed' => 'جلسات فائتة',
-        'missed_desc' => 'محجوز ولم يحضر',
+        'missed' => 'بلا حضور مسجّل',
+        'missed_desc' => 'انتهت الحصة: سُجّل غياب أو لم يُسجّل شيء',
     ],
 
     'classes' => [

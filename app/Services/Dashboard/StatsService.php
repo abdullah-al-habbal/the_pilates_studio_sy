@@ -8,6 +8,7 @@ use App\Services\ClassCategory\ClassCategoryService;
 use App\Services\ClassSession\ClassSessionService;
 use App\Services\Instructor\InstructorService;
 use App\Services\User\UserService;
+use App\Support\Time\StudioTime;
 use Illuminate\Support\Collection;
 
 class StatsService
@@ -27,12 +28,15 @@ class StatsService
         $activeBookings = $this->bookingService->countActive();
         $totalCreditsSold = $this->bookingService->sumTotalCredits();
         $creditsConsumed = $this->bookingService->sumUsedCredits();
-        $attendanceRate = $this->calculateAttendanceRate();
-        $missedCurrent = $this->bookingSessionService->countMissedForMonth(now()->month);
-        $missedPrevious = $this->bookingSessionService->countMissedForMonth(now()->subMonth()->month);
+        $attendance = $this->bookingSessionService->recentAttendance(30);
+        // From the first of the month: a month before the 31st would otherwise overflow back into this month.
+        $month = StudioTime::now()->startOfMonth();
+        $lastMonth = $month->subMonth();
+        $missedCurrent = $this->bookingSessionService->countMissedForMonth($month->month, $month->year);
+        $missedPrevious = $this->bookingSessionService->countMissedForMonth($lastMonth->month, $lastMonth->year);
         $missedTrend = $missedPrevious > 0
             ? (int) round((($missedCurrent - $missedPrevious) / $missedPrevious) * 100)
-            : 0;
+            : null;
         $cancellationRate = $this->calculateCancellationRate();
         $upcomingFullSessions = $this->classSessionService->countUpcomingFullSessions();
         $revenueByPackage = $this->bookingService->getRevenueByPackage();
@@ -42,7 +46,7 @@ class StatsService
             'active_bookings' => $activeBookings,
             'total_credits_sold' => $totalCreditsSold,
             'credits_consumed' => $creditsConsumed,
-            'attendance_rate' => $attendanceRate,
+            'attendance' => $attendance,
             'attendance_trend' => $this->bookingSessionService->getAttendanceTrend(30)->values()->toArray(),
             'missed' => $missedCurrent,
             'missed_trend' => $missedTrend,
@@ -50,14 +54,6 @@ class StatsService
             'upcoming_full_sessions' => $upcomingFullSessions,
             'revenue_by_package' => $revenueByPackage,
         ];
-    }
-
-    private function calculateAttendanceRate(): int
-    {
-        $total = $this->bookingSessionService->totalSessionsCount();
-        $attended = $this->bookingSessionService->countAttended();
-
-        return $total > 0 ? (int) round(($attended / $total) * 100) : 0;
     }
 
     private function calculateCancellationRate(): int
