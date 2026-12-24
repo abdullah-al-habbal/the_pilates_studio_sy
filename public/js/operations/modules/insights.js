@@ -64,7 +64,15 @@ export function initReportsTab() {
         load(body, `report?${query}`, request.signal);
     };
 
-    form.addEventListener('change', run);
+    // Each end of a custom range limits the other, so a range cannot be typed backwards.
+    const { from, to } = form.elements;
+    const today = to.max;
+    const limit = () => {
+        to.min = from.value;
+        from.max = to.value || today;
+    };
+
+    form.addEventListener('change', () => { limit(); run(); });
     form.addEventListener('submit', (event) => event.preventDefault());
     run();
 }

@@ -107,10 +107,13 @@ class MerchandiseOrderEloquentRepository
             ->orderByDesc('revenue')
             ->limit($limit)
             ->get()
-            ->map(function ($item) {
+            ->map(function ($item) use ($startDate, $endDate) {
+                // The units of the very orders whose payments are added up in `revenue`.
                 $item->quantity = (int) MerchandiseOrder::query()
-                    ->where('merchandise_id', $item->merchandise_id)
-                    ->whereHas('paymentEntries', fn ($q) => $q->where('currency_id', $item->currency_id))
+                    ->whereIn('id', $this->ledgerOrders($startDate, $endDate, null)
+                        ->where('o.merchandise_id', $item->merchandise_id)
+                        ->where('payment_entries.currency_id', $item->currency_id)
+                        ->select('o.id'))
                     ->sum('quantity');
 
                 $merch = CenterMerchandise::find($item->merchandise_id);
