@@ -1,9 +1,9 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Admin\Resources\Testimonials;
 
-use App\Filament\Admin\Resources\Testimonials\Pages\CreateTestimonial;
-use App\Filament\Admin\Resources\Testimonials\Pages\EditTestimonial;
 use App\Filament\Admin\Resources\Testimonials\Pages\ListTestimonials;
 use App\Filament\Admin\Resources\Testimonials\Pages\ViewTestimonial;
 use App\Filament\Admin\Resources\Testimonials\Schemas\TestimonialForm;
@@ -18,6 +18,10 @@ use Illuminate\Database\Eloquent\Model;
 use LaraZeus\SpatieTranslatable\Resources\Concerns\Translatable;
 use UnitEnum;
 
+/**
+ * Read-only. Testimonials are managed in Operations → Testimonials, which validates and protects against overwriting
+ * another admin. The Create and Edit pages are kept but have no route, and the can…() methods refuse them.
+ */
 class TestimonialResource extends Resource
 {
     use Translatable;
@@ -62,6 +66,31 @@ class TestimonialResource extends Resource
         return 'primary';
     }
 
+    public static function canCreate(): bool
+    {
+        return false;
+    }
+
+    public static function canEdit(Model $record): bool
+    {
+        return false;
+    }
+
+    public static function canDelete(Model $record): bool
+    {
+        return false;
+    }
+
+    public static function canDeleteAny(): bool
+    {
+        return false;
+    }
+
+    public static function canReplicate(Model $record): bool
+    {
+        return false;
+    }
+
     public static function form(Schema $schema): Schema
     {
         return TestimonialForm::configure($schema);
@@ -86,9 +115,7 @@ class TestimonialResource extends Resource
     {
         return [
             'index' => ListTestimonials::route('/'),
-            'create' => CreateTestimonial::route('/create'),
             'view' => ViewTestimonial::route('/{record}'),
-            'edit' => EditTestimonial::route('/{record}/edit'),
         ];
     }
 }

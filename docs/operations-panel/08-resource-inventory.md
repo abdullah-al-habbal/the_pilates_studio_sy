@@ -6,7 +6,7 @@ routes in `routes/web/operations/*.php` only. Each migration's audit must confir
 ```csv
 Resource,Filament pages,Filament group,Panel today,Risk,Suggested step
 AppSettings,"list, view (create and edit have no route)",Configuration,Settings tab: full management,Done,"QA on dev, then production; later remove the unused Filament pages"
-Testimonials,"list, create, edit, view",Configuration,None,Low: website content,"Wave 1: first full create, edit, delete migration; good pilot for images and ordering"
+Testimonials,"list, view (create and edit have no route)",Configuration,Testimonials tab: full management,Done,"QA on dev, then production; later remove the unused Filament pages"
 Instructors,"list, create, edit, view",Configuration,"Used by class management (`classes/options`), no own screen",Low–medium: images; used by classes and the mobile API,Wave 1
 ClassCategories,"list, create, edit, view",Configuration,"Used by class management, no own screen",Low–medium: used by classes and reports,Wave 1
 StaticPages,"list, create, edit, view",Configuration,None,"Medium: rich text, shown raw on the website today (known gap)",Wave 1; plan safe rich-text editing first

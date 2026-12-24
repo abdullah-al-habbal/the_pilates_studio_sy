@@ -13,7 +13,7 @@ class LandingTestimonialVO
         public readonly string $name,
         public readonly string $role,
         public readonly string $quote,
-        public readonly string $avatar,
+        public readonly ?string $avatar,
         public readonly int $rating,
     ) {}
 
@@ -22,9 +22,9 @@ class LandingTestimonialVO
         return new self(
             id: $testimonial->id,
             name: $testimonial->getTranslation('name', app()->getLocale()),
-            role: $testimonial->getTranslation('role', app()->getLocale()),
+            role: (string) $testimonial->getTranslation('role', app()->getLocale()),
             quote: $testimonial->getTranslation('quote', app()->getLocale()),
-            avatar: $testimonial->avatar_url ?: $testimonial->avatar,
+            avatar: $testimonial->avatar_url,
             rating: $testimonial->rating,
         );
     }

@@ -338,6 +338,45 @@ const OperationsAPI = {
         return data;
     },
 
+    getTestimonials(params = {}) {
+        return this.request(`/admin/operations/testimonials?${new URLSearchParams(params).toString()}`);
+    },
+
+    getTestimonial(id) {
+        return this.request(`/admin/operations/testimonials/${id}`);
+    },
+
+    // Add (id null) or edit. Multipart because of the photo; errors carry the same fields as request().
+    async saveTestimonial(id, form) {
+        const response = await fetch(`/admin/operations/testimonials${id ? `/${id}` : ""}`, {
+            method: "POST",
+            headers: { Accept: "application/json", "X-CSRF-TOKEN": document.querySelector('meta[name="csrf-token"]').content },
+            body: form,
+        });
+        // A proxy that refuses a large upload answers with HTML, not JSON.
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+            const error = new Error(data.message || "");
+            Object.assign(error, { errors: data.errors ?? null, code: data.code ?? null, status: response.status, data });
+            throw error;
+        }
+
+        return data;
+    },
+
+    moveTestimonial(id, direction) {
+        return this.request(`/admin/operations/testimonials/${id}/move`, "POST", { direction });
+    },
+
+    setTestimonialVisibility(id, isActive) {
+        return this.request(`/admin/operations/testimonials/${id}/visibility`, "POST", { is_active: isActive });
+    },
+
+    deleteTestimonial(id) {
+        return this.request(`/admin/operations/testimonials/${id}`, "DELETE");
+    },
+
     getPendingExpenses() {
         return this.request("/admin/operations/approvals/pending");
     },

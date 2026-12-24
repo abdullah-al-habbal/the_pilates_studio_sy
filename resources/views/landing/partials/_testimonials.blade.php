@@ -31,11 +31,15 @@
                         </blockquote>
 
                         <div class="flex items-center gap-4 pt-6 border-t border-slate-100 dark:border-dark-700">
-                            <img
-                                src="{{ $testimonial->avatar }}"
-                                alt="{{ $testimonial->name }}"
-                                class="block w-12 h-12 rounded-full object-cover aspect-square bg-slate-200 dark:bg-dark-700"
-                            >
+                            @if($testimonial->avatar)
+                                <img
+                                    src="{{ $testimonial->avatar }}"
+                                    alt="{{ $testimonial->name }}"
+                                    class="block w-12 h-12 rounded-full object-cover aspect-square bg-slate-200 dark:bg-dark-700"
+                                >
+                            @else
+                                <span aria-hidden="true" class="flex shrink-0 w-12 h-12 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/40 text-lg font-bold text-primary-700 dark:text-primary-300">{{ mb_substr($testimonial->name, 0, 1) }}</span>
+                            @endif
                             <div>
                                 <div class="font-bold text-slate-900 dark:text-white text-sm">{{ $testimonial->name }}</div>
                                 <div class="text-xs text-slate-500 dark:text-slate-400">{{ $testimonial->role }}</div>

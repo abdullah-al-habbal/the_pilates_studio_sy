@@ -45,4 +45,9 @@
             @include('admin.operations.partials.tab-settings')
         </template>
     @endcan
+    @can('testimonials.manage')
+        <template id="tpl-testimonials">
+            @include('admin.operations.partials.tab-testimonials')
+        </template>
+    @endcan
 @endsection

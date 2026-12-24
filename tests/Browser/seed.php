@@ -6,7 +6,9 @@ use App\Models\Currency;
 use App\Models\Language;
 use App\Models\User;
 use Database\Seeders\AppSettingSeeder;
+use Database\Seeders\TestimonialSeeder;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 // Data for tests/Browser/run.sh. Refuses to write anywhere but in the database that script has just created.
@@ -28,4 +30,5 @@ Currency::query()->firstOrCreate(
     ['name' => ['en' => 'US Dollar', 'ar' => 'دولار'], 'symbol' => '$', 'decimal_places' => 2, 'exchange_rate' => 1.0, 'is_active' => true],
 );
 app(AppSettingSeeder::class)->run();
+Model::unguarded(fn () => app(TestimonialSeeder::class)->run()); // as db:seed does
 User::factory()->admin()->create(['fullname' => 'Browser Admin', 'email' => 'browser@example.test', 'password' => 'password']);

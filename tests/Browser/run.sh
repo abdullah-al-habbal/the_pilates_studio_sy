@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Browser tests of Operations → Settings, in a real Chrome against a real server.
+# Browser tests of Operations → Settings and Testimonials, in a real Chrome against a real server.
 #
 #   tests/Browser/run.sh
 #
@@ -53,4 +53,4 @@ SERVER=$!
 for _ in $(seq 50); do curl -so /dev/null "http://127.0.0.1:$PORT/admin/login" && break; sleep 0.2; done
 
 BASE="http://127.0.0.1:$PORT" BUILD="$TMP/build" STORAGE="$TMP/storage/app/public" PLAYWRIGHT_DIR="$PLAYWRIGHT_DIR" CHROME="$CHROME" \
-    node tests/Browser/settings.mjs
+    sh -c 'node tests/Browser/settings.mjs && node tests/Browser/testimonials.mjs'

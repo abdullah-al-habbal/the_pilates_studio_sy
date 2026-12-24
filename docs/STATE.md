@@ -47,6 +47,11 @@ route: HTTP errors keep their own status (405, 413, 419, 429, 503 instead of 500
 Operations and Scheduler routes. Migrations `2026_12_18_000100` and `000200` have run on no shared database; on Production
 they must follow `2026_12_11_000200` and `000300`. Full suite: 836 passed. `tests/Browser/run.sh`: 74 passed.
 
+## Testimonials in the Operations panel (2026-12-24)
+On local `dev` only, not pushed or deployed: Operations → Testimonials is the only editor, Filament is view-only
+([features/testimonials.md](features/testimonials.md)). No migration. Also fixes the website section breaking when a
+testimonial had no role or photo.
+
 ## Results (this snapshot)
 ```csv
 Check,Result
