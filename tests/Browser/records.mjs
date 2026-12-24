@@ -115,6 +115,12 @@ await closed();
 // ─── Every screen, both languages, phone and desktop ─────────────────
 await page.setViewportSize({ width: 375, height: 800 });
 await open("en", "instructors");
+const menu = page.locator("#nav-toggle");
+check(await menu.isVisible() && !(await page.locator("#nav-panel").isVisible()), "on a phone the menu is folded");
+await menu.click();
+await page.click('[data-tab="users"]');
+await idle();
+check(!(await page.locator("#nav-panel").isVisible()) && (await menu.innerText()).includes("Users"), "choosing a screen folds the menu and names it");
 const screens = await page.locator("[data-tab][data-records]").evaluateAll((buttons) => buttons.map((button) => button.dataset.tab));
 for (const locale of ["en", "ar"]) {
     for (const screen of screens) {
@@ -137,6 +143,43 @@ for (const locale of ["en", "ar"]) {
         }
     }
 }
+// ─── Overview, reports and classes ────────────────────────────────────
+const ready = {
+    overview: () => page.waitForSelector("#overview-body dl"),
+    reports: () => page.waitForSelector("#report-body dl"),
+    classes: () => page.waitForLoadState("networkidle"),
+};
+for (const [width, label] of [[375, "phone"], [1440, "desktop"]]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const locale of ["en", "ar"]) {
+        for (const [tab, wait] of Object.entries(ready)) {
+            await page.goto(`${BASE}/locale/${locale}`);
+            await page.goto(`${BASE}/admin/operations#${tab}`);
+            await page.reload();
+            await wait();
+            check((await overflow()) === 0, `${locale} ${tab}: fits a ${label}`);
+            await shot(`${label}-${locale}-${tab}`);
+        }
+    }
+}
+await page.goto(`${BASE}/admin/operations#reports`);
+await page.reload();
+await ready.reports();
+await page.locator("#report-filters label", { has: page.locator("[value=custom]") }).click();
+await page.waitForFunction(() => !document.querySelector("#report-body dl"));
+check(await page.locator("#report-filters [name=from]").isVisible(), "a custom range asks for both ends");
+await page.locator("#report-filters label", { has: page.locator("[value=yearly]") }).click();
+await ready.reports();
+check(true, "the yearly report loads");
+
+// ─── The Filament shell and the scheduler still open ──────────────────
+for (const url of ["/admin", "/admin/profile", "/admin/scheduler"]) {
+    const response = await page.goto(`${BASE}${url}`);
+    check(response.status() === 200, `${url} opens`);
+    await page.waitForLoadState("networkidle");
+    await shot(`page-${url.split("/").pop()}`);
+}
+
 await page.setViewportSize({ width: 1440, height: 1000 });
 for (const screen of screens) {
     await open("ar", screen);

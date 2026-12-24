@@ -23,7 +23,8 @@ class ClassCategoryEloquentRepository
         ])
             ->withCount('classes')
             ->get()
-            ->sortByDesc(fn ($category) => $category->classes->sum('attended_sessions_count'))
+            ->each(fn (ClassCategory $category) => $category->setAttribute('attended_count', (int) $category->classes->sum('attended_sessions_count')))
+            ->sortByDesc('attended_count')
             ->take($limit);
     }
 }

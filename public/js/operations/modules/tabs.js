@@ -31,6 +31,14 @@ export function initTabs() {
 
     let currentTab = null;
 
+    const navToggle = document.getElementById('nav-toggle');
+    const navPanel = document.getElementById('nav-panel');
+    const setMenu = (open) => {
+        navPanel?.classList.toggle('max-lg:hidden', !open);
+        navToggle?.setAttribute('aria-expanded', String(open));
+    };
+    navToggle?.addEventListener('click', () => setMenu(navToggle.getAttribute('aria-expanded') !== 'true'));
+
     const switchTabFromHash = () => {
         const [hash, recordId] = window.location.hash.replace('#', '').split('/');
         const fixed = ['clients', 'store', 'finance', 'classes', 'notifications', 'approvals', 'settings', 'testimonials', 'overview', 'reports'];
@@ -63,7 +71,12 @@ export function initTabs() {
             b.classList.toggle('active-tab', isActive);
             b.classList.toggle('hover:bg-slate-100', !isActive);
             b.classList.toggle('dark:hover:bg-slate-800', !isActive);
+            if (isActive) {
+                const name = document.getElementById('nav-current');
+                if (name) name.textContent = b.querySelector('span')?.textContent.trim() ?? '';
+            }
         });
+        setMenu(false);
     };
 
     buttons.forEach(btn => {

@@ -74,6 +74,9 @@ export async function initClassesTab() {
         return;
     }
 
+    // Another tab may have been opened while the options were loading.
+    if (!search.isConnected) return;
+
     normalizeListState();
     syncListControls();
     syncListUrl({ replace: true });

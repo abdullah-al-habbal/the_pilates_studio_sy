@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\ClassCategory;
 use App\Models\Currency;
+use App\Models\Instructor;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
@@ -27,6 +29,8 @@ final class OperationsInsightsTest extends TestCase
     public function the_overview_shows_every_group_in_both_languages(): void
     {
         $this->actingAs(User::factory()->admin()->create());
+        ClassCategory::factory()->create();
+        Instructor::factory()->create();
 
         foreach (['en', 'ar'] as $locale) {
             app()->setLocale($locale);

@@ -1,6 +1,15 @@
 <!-- resources\views\admin\operations\partials\sidebar.blade.php -->
 <aside class="lg:col-span-3 space-y-4">
-    <div class="glass-card rounded-2xl p-4">
+    {{-- Small screens: the menu folds away so the chosen screen is what you see. --}}
+    <button type="button" id="nav-toggle" aria-expanded="false" aria-controls="nav-panel"
+        class="glass-card flex w-full items-center gap-3 rounded-2xl p-4 text-start font-semibold lg:hidden">
+        <svg class="size-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+        <span>{{ __('dashboard.operations_ui.sidebar.navigation') }}</span>
+        <span id="nav-current" class="ms-auto min-w-0 truncate text-slate-500"></span>
+    </button>
+    <div id="nav-panel" class="glass-card rounded-2xl p-4 max-lg:hidden">
         <h2 class="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-4 px-2">{{ __('dashboard.operations_ui.sidebar.navigation') }}</h2>
         <nav class="space-y-1">
             <button data-tab="overview"
