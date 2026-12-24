@@ -122,8 +122,8 @@ class Booking extends Model
                 $query
                     // No expiry clause on the ACTIVE branch: it must match the generated column
                     // behind unique_active_booking_per_user, which tests status and credits only.
-                    // With the clause, a stale row slipped past Filament's validation and the
-                    // insert then crashed as an unhandled Livewire exception.
+                    // With the clause, a stale row slipped past validation and the
+                    // insert then crashed.
                     ->where(function (Builder $query): void {
                         $query
                             ->where('status', BookingStatusEnum::ACTIVE)

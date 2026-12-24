@@ -71,7 +71,7 @@ final readonly class PaymentLineDTO
             return (int) $value;
         }
 
-        // Form libraries (Filament numeric inputs) hand whole numbers over as floats: 150.0 is 150,
+        // Numeric form inputs can hand whole numbers over as floats: 150.0 is 150,
         // 150.5 is not a whole number and still fails below.
         if (is_float($value) && is_finite($value) && floor($value) === $value && abs($value) < 1e15) {
             return (int) $value;

@@ -13,7 +13,7 @@ final readonly class ClassInputNormalizer
     private const MODE_WEEKDAYS = 'weekdays';
 
     /**
-     * Normalize class input without assuming whether it came from Filament or Operations.
+     * Normalize class input without assuming whether it came from a panel form or another caller.
      *
      * @param  array<string, mixed>  $data
      *

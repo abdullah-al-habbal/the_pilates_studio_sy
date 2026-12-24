@@ -191,7 +191,7 @@ final readonly class SessionConflictDetector
     }
 
     /**
-     * Times arrive as 'H:i' from Filament and 'H:i:s' from the database; the
+     * Times arrive as 'H:i' from forms and 'H:i:s' from the database; the
      * comparison only works if both sides use the same shape.
      */
     private function normaliseTime(mixed $time): string

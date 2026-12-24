@@ -104,7 +104,7 @@ class ApplicationServiceProvider extends ServiceProvider
 
     /**
      * The single source of truth for who may do what with money. The rules are exactly the ones the
-     * actions used to check inline; every finance action, view and Filament page asks these gates.
+     * actions used to check inline; every finance action, view and report asks these gates.
      */
     private function configureFinancialAbilities(): void
     {

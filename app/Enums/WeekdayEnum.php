@@ -57,7 +57,7 @@ enum WeekdayEnum: string implements HasLabel
     }
 
     /**
-     * @return array<string, string> value => label, for Filament selects
+     * @return array<string, string> value => label, for select fields
      */
     public static function options(): array
     {

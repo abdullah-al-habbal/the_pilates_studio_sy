@@ -25,9 +25,8 @@ final class ClassSessionGenerationService
     /**
      * Validate, resolve the candidate dates, reject on any conflict, then insert.
      *
-     * The whole thing runs in one transaction: previously this ran outside any
-     * transaction and the Filament panel has database transactions disabled, so
-     * a failure here left a committed class with zero sessions.
+     * The whole thing runs in one transaction: outside one,
+     * a failure here would leave a committed class with zero sessions.
      */
     public function generate(Classes $class): void
     {

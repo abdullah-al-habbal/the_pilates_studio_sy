@@ -42,7 +42,7 @@ final readonly class ClassScheduleValidationService
     /**
      * A class is scheduled by weekdays OR by a recurrence interval — never both,
      * never neither. The database cannot express this (nullable FK + JSON column),
-     * so it is enforced here and mirrored in the Filament form.
+     * so it is enforced here.
      *
      * @param  list<WeekdayEnum>  $weekdays
      */
@@ -66,9 +66,8 @@ final readonly class ClassScheduleValidationService
 
     /**
      * Sessions may not cross midnight, so the end time must be strictly later
-     * than the start time. Previously only the Filament form enforced this,
-     * which left factories, seeders and tinker free to create negative-duration
-     * sessions.
+     * than the start time. Enforced here so that factories, seeders and tinker
+     * cannot create negative-duration sessions either.
      */
     public function assertValidTimes(mixed $startTime, mixed $endTime): void
     {
@@ -87,9 +86,9 @@ final readonly class ClassScheduleValidationService
     }
 
     /**
-     * Generation needs a bounded range. The column is nullable and the Filament
-     * form marks it required, so this only fires for programmatic writes — where
-     * it used to silently truncate the range to "today" instead.
+     * Generation needs a bounded range. The column is nullable and the forms
+     * require it, so this only fires for programmatic writes, which would otherwise
+     * truncate the range to "today".
      */
     public function assertEndDatePresent(mixed $endDate): void
     {
@@ -101,8 +100,8 @@ final readonly class ClassScheduleValidationService
     }
 
     /**
-     * Both bounds must be present for this to say anything — it is also called
-     * live from the Filament form while the admin is still filling fields in.
+     * Both bounds must be present for this to say anything — it can be called
+     * while the fields are still being filled in.
      *
      * $intervalDays is null in weekday mode, where the minimum-span rule makes
      * no sense.
