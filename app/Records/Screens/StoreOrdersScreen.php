@@ -6,6 +6,7 @@ namespace App\Records\Screens;
 
 use App\DTOs\Finance\PaymentLineDTO;
 use App\DTOs\Operations\PlaceOrderDTO;
+use App\Exceptions\RecordRefusedException;
 use App\Handlers\Admin\Operations\CreateClientHandler;
 use App\Models\CenterMerchandise;
 use App\Models\Currency;
@@ -191,7 +192,14 @@ final class StoreOrdersScreen extends Screen
     public function delete(Model $record, User $actor): void
     {
         DB::transaction(function () use ($record): void {
-            MerchandiseOrder::query()->lockForUpdate()->find($record->getKey())?->delete();
+            $order = MerchandiseOrder::query()->lockForUpdate()->find($record->getKey());
+
+            // A refund or a payment may have arrived since the button was offered.
+            if ($order !== null && ($refusal = $this->canDelete($order)) !== true) {
+                throw new RecordRefusedException((string) $refusal);
+            }
+
+            $order?->delete();
         });
     }
 

@@ -25,8 +25,10 @@ const OperationsUI = {
         };
         const toast = document.createElement("div");
         toast.className = `${colors[type]} text-white px-6 py-4 rounded-2xl shadow-xl flex items-center gap-3 animate-in slide-in-from-right-10 duration-300`;
-        toast.innerHTML = `<span class="font-medium">${message}</span>
+        toast.innerHTML = `<span class="font-medium"></span>
             <button onclick="this.parentElement.remove()" aria-label="${window.__("operations_ui.settings.close")}" class="ml-auto opacity-70 hover:opacity-100">&times;</button>`;
+        // Messages can carry names staff typed (a class in a conflict, say): always text.
+        toast.querySelector("span").textContent = message;
         container.appendChild(toast);
         this.announce(toast.querySelector("span").textContent, type === "error" || type === "warning");
         setTimeout(() => {
