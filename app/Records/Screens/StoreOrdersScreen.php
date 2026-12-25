@@ -14,8 +14,10 @@ use App\Models\MerchandiseOrder;
 use App\Models\Refund;
 use App\Models\User;
 use App\Records\Field;
+use App\Records\Lookup;
 use App\Records\Screen;
 use App\Services\Merchandise\MerchandiseOrderService;
+use App\Support\Operations\ListedPrice;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -51,7 +53,22 @@ final class StoreOrdersScreen extends Screen
 
     public function searchable(): array
     {
-        return ['merchandise_name_snapshot', 'customer.fullname'];
+        return ['merchandise_name_snapshot->en', 'merchandise_name_snapshot->ar', 'customer.fullname', 'customer.phone_number'];
+    }
+
+    public function lookups(): array
+    {
+        return [
+            'clients' => new Lookup(fn (): Builder => User::customers()->orderBy('fullname'), ['fullname', 'phone_number'], fn (User $user): string => $user->fullname),
+            'items' => new Lookup(
+                fn (): Builder => CenterMerchandise::query()->with('prices'),
+                ['name'],
+                fn (CenterMerchandise $item): string => $this->translated($item, 'name') . ' — ' . $this->text('item_option', [
+                    'stock' => $item->stock_quantity,
+                    'price' => ListedPrice::of($item) === null ? '—' : number_format(ListedPrice::of($item)) . ' ' . strtoupper((string) config('currency.base_currency')),
+                ]),
+            ),
+        ];
     }
 
     public function sorts(): array
@@ -97,30 +114,20 @@ final class StoreOrdersScreen extends Screen
 
     public function fields(?Model $record): array
     {
-        $customers = User::customers()->orderBy('fullname')->pluck('fullname', 'id');
+        $lookups = $this->lookups();
 
         if ($record !== null) {
-            if ($record->customer_id !== null && ! $customers->has($record->customer_id)) {
-                $customers->put($record->customer_id, (string) $record->customer?->fullname);
-            }
-
             return [
-                Field::make('select', 'customer_id', $this->text('person'))->required()->options($customers),
+                Field::make('lookup', 'customer_id', $this->text('person'))->required()
+                    ->lookup('clients', $lookups['clients'], $record->customer_id === null ? null : ['value' => (string) $record->customer_id, 'label' => (string) $record->customer?->fullname]),
                 Field::make('datetime', 'ordered_at', $this->text('ordered'))->required(),
             ];
         }
 
-        $currencies = Currency::query()->where('is_active', true)->orderBy('code')->get()->mapWithKeys(fn (Currency $currency): array => [$currency->id => $currency->code]);
+        $currencies = fn () => Currency::query()->where('is_active', true)->orderBy('code')->pluck('code', 'id');
 
         return [
-            Field::make('select', 'merchandise_id', $this->text('item'))->required()->options(
-                CenterMerchandise::query()->with('prices')->get()->mapWithKeys(fn (CenterMerchandise $item): array => [
-                    $item->id => $this->translated($item, 'name') . ' — ' . $this->text('item_option', [
-                        'stock' => $item->stock_quantity,
-                        'price' => $item->getBasePrice() === null ? '—' : number_format($item->getBasePrice()) . ' ' . strtoupper((string) config('currency.base_currency')),
-                    ]),
-                ]),
-            ),
+            Field::make('lookup', 'merchandise_id', $this->text('item'))->required()->lookup('items', $lookups['items']),
             Field::make('number', 'quantity', $this->text('quantity'))->required()->default(1)->rules(['integer', 'min:1']),
             Field::make('select', 'currency_id', $this->text('currency'))->required()->options($currencies)->hint($this->text('currency_hint')),
             Field::make('repeater', 'payments', $this->text('payments'))->hint($this->text('payments_hint'))->fields([
@@ -128,7 +135,7 @@ final class StoreOrdersScreen extends Screen
                 Field::make('number', 'amount', $this->text('amount'))->required()->rules(['integer', 'min:1']),
             ]),
             Field::make('datetime', 'ordered_at', $this->text('ordered'))->required()->default(now()->format('Y-m-d\TH:i')),
-            Field::make('select', 'customer_id', $this->text('person'))->options($customers)->rules(['required_without:new_fullname'])->hint($this->text('person_hint')),
+            Field::make('lookup', 'customer_id', $this->text('person'))->lookup('clients', $lookups['clients'])->rules(['required_without:new_fullname'])->hint($this->text('person_hint')),
             Field::make('text', 'new_fullname', $this->text('new_fullname'))->max(255)->rules(['required_with:new_phone']),
             Field::make('text', 'new_phone', $this->text('new_phone'))->max(20)->rules(['required_with:new_fullname', Rule::unique('users', 'phone_number')->whereNull('deleted_at')]),
             Field::make('email', 'new_email', $this->text('new_email'))->max(255)->rules([Rule::unique('users', 'email')->whereNull('deleted_at')]),

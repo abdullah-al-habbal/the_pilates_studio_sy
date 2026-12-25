@@ -1,100 +1,29 @@
 // /home/lenovo/work/projects/the_pilates_studio_sy/public/js/operations/modules/finance.js
 import { SplitPayment, loadPaymentConfig, paymentErrorMessage, RATE_STALE_CODE } from "./split-payment.js";
-let allCategories = [];
+import { esc, failedHtml } from "./shared/records.js";
 
-function initCategoryDropdown() {
+/** Suggests the categories already used, searched by the server. A new name can simply be typed. */
+function initCategorySuggestions() {
     const input = document.getElementById('category-input');
-    const dropdown = document.getElementById('category-dropdown');
-    if (!input || !dropdown) return;
-    const parent = input.parentNode;
-    const wrapper = document.createElement('div');
-    wrapper.className = 'relative flex-1';
-    parent.insertBefore(wrapper, input);
-    wrapper.appendChild(input);
+    const list = document.getElementById('category-options');
+    if (!input || !list) return;
+    let timer = null;
+    let newest = 0;
 
-    const clearBtn = document.createElement('button');
-    clearBtn.type = 'button';
-    clearBtn.innerHTML = '&times;';
-    clearBtn.className = 'hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 text-lg leading-none';
-    clearBtn.addEventListener('click', () => {
-        input.value = '';
-        input.readOnly = false;
-        clearBtn.classList.add('hidden');
-        input.focus();
-    });
-    wrapper.appendChild(clearBtn);
-
-    async function fetchCategories() {
+    const suggest = async () => {
+        const request = ++newest;
         try {
-            const result = await OperationsAPI.request('/admin/operations/finance/categories');
-            allCategories = Array.isArray(result.data) ? result.data : [];
+            const { data } = await OperationsAPI.request(`/admin/operations/finance/categories?${new URLSearchParams({ search: input.value.trim() })}`);
+            if (request === newest) list.innerHTML = data.map((name) => `<option value="${esc(name)}"></option>`).join('');
         } catch (e) {
-            console.error('Failed to load expense categories', e);
+            console.error('Failed to load expense categories', e); // The name can still be typed.
         }
-    }
-
-    function hideDropdown() {
-        dropdown.classList.add('hidden');
-    }
-
-    function showDropdown(filter = '') {
-        const term = filter.trim().toLowerCase();
-        const matches = term.length === 0
-            ? allCategories
-            : allCategories.filter((category) => category.toLowerCase().includes(term));
-
-        dropdown.innerHTML = '';
-        if (matches.length === 0) {
-            const empty = document.createElement('div');
-            empty.className = 'px-4 py-2 text-xs text-slate-400 italic';
-            empty.textContent = window.__('operations_ui.finance.no_matches');
-            dropdown.appendChild(empty);
-        } else {
-            matches.forEach((category) => {
-                const item = document.createElement('div');
-                item.className = 'px-4 py-2 text-sm cursor-pointer hover:bg-primary-50 dark:hover:bg-primary-900/20 text-slate-700 dark:text-slate-200';
-                item.textContent = category;
-                item.addEventListener('click', () => selectCategory(category));
-                dropdown.appendChild(item);
-            });
-        }
-
-        dropdown.classList.remove('hidden');
-    }
-
-    window.selectCategory = function (categoryName) {
-        input.value = categoryName;
-        input.readOnly = true;
-        clearBtn.classList.remove('hidden');
-        hideDropdown();
     };
-
+    input.addEventListener('focus', suggest, { once: true });
     input.addEventListener('input', () => {
-        if (input.readOnly) return;
-        showDropdown(input.value);
+        clearTimeout(timer);
+        timer = setTimeout(suggest, 300);
     });
-
-    input.addEventListener('focus', () => {
-        if (input.readOnly) return;
-        showDropdown(input.value);
-    });
-
-    let blurTimeout;
-    input.addEventListener('blur', () => {
-        blurTimeout = window.setTimeout(hideDropdown, 150);
-    });
-
-    dropdown.addEventListener('mousedown', (event) => {
-        event.preventDefault();
-    });
-
-    dropdown.addEventListener('mouseup', () => {
-        if (blurTimeout) {
-            window.clearTimeout(blurTimeout);
-        }
-    });
-
-    fetchCategories();
 }
 
 export async function renderBalance(date = '') {
@@ -111,13 +40,8 @@ export async function renderBalance(date = '') {
         console.error('Failed to load balance:', e);
         const container = document.getElementById('balance-container');
         if (container) {
-            container.innerHTML = `
-                <div class="glass-card rounded-2xl p-8 text-center space-y-3">
-                    <p class="text-rose-500 font-bold">${window.__('operations_ui.finance.finance_load_failed')}</p>
-                    <p class="text-sm text-slate-400">${e.message}</p>
-                    <button onclick="window.renderBalance(document.getElementById('balance-date').value)"
-                        class="text-xs text-primary-600 underline">${window.__('operations_ui.approvals.retry')}</button>
-                </div>`;
+            container.innerHTML = failedHtml(e, window.__('operations_ui.finance.finance_load_failed'));
+            container.querySelector('[data-retry]').addEventListener('click', () => renderBalance(document.getElementById('balance-date').value));
         }
         OperationsUI.toast(window.__('operations_ui.finance.balance_load_failed'), 'error');
     }
@@ -166,7 +90,7 @@ export function initFinanceTab() {
     });
 
     renderBalance(dateInput.value);
-    initCategoryDropdown();
+    initCategorySuggestions();
     initExpenseSplit();
     // render expense breakdown for the selected date
     renderExpenseBreakdown(dateInput.value);
@@ -202,13 +126,6 @@ export function initFinanceTab() {
             OperationsUI.toast(window.__('operations_ui.finance.expense_recorded'), 'success');
             e.target.reset();
             if (split) await initExpenseSplit(); // fresh lines + a new idempotency key for the next expense
-            // re-enable category input and hide clear button if present
-            const catInput = document.getElementById('category-input');
-            if (catInput) {
-                catInput.readOnly = false;
-                const clearBtn = catInput.parentNode.querySelector('button');
-                if (clearBtn) clearBtn.classList.add('hidden');
-            }
             renderBalance(dateInput.value);
             renderExpenseBreakdown(dateInput.value);
             if (window.updateGlobalStats) window.updateGlobalStats(dateInput.value);
@@ -228,16 +145,15 @@ export function initFinanceTab() {
 async function renderExpenseBreakdown(date = '') {
     const container = document.getElementById('expense-breakdown');
     if (!container) return;
-    container.innerHTML = '<p class="text-sm text-slate-400">' + window.__('operations_ui.finance.loading_breakdown') + '</p>';
+    container.innerHTML = '<p class="text-sm text-slate-600 dark:text-slate-300">' + window.__('operations_ui.finance.loading_breakdown') + '</p>';
     try {
         const result = await OperationsAPI.request(`/admin/operations/finance/expenses/breakdown?date=${encodeURIComponent(date)}`);
         const expenses = result.data ?? [];
         if (!expenses.length) {
-            container.innerHTML = '<p class="text-sm text-slate-400 italic text-center py-8">' + window.__('operations_ui.finance.no_expenses_date') + '</p>';
+            container.innerHTML = '<p class="text-sm text-slate-600 dark:text-slate-300 italic text-center py-8">' + window.__('operations_ui.finance.no_expenses_date') + '</p>';
             return;
         }
         // Amounts of different currencies are never added together: each category lists one amount per currency.
-        const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const fmt = (amount, code) => {
             try {
                 return new Intl.NumberFormat('en-US', { style: 'currency', currency: code, minimumFractionDigits: 0 }).format(amount);
@@ -252,14 +168,15 @@ async function renderExpenseBreakdown(date = '') {
             html += `
                 <li class="flex items-start justify-between">
                     <p class="text-sm font-medium text-slate-700 dark:text-slate-200">${esc(e.category_name)}</p>
-                    <span class="ml-3 text-sm font-bold text-slate-800 dark:text-white text-end">${amounts}</span>
+                    <span class="ms-3 text-sm font-bold text-slate-800 dark:text-white text-end">${amounts}</span>
                 </li>`;
         });
         html += '</ul>';
         container.innerHTML = html;
     } catch (e) {
         console.error('Failed to load expense breakdown', e);
-        container.innerHTML = `<p class="text-sm text-rose-500">${window.__('operations_ui.finance.breakdown_failed')} <button onclick="renderExpenseBreakdown('${date}')" class="underline">${window.__('operations_ui.approvals.retry')}</button></p>`;
+        container.innerHTML = failedHtml(e, window.__('operations_ui.finance.breakdown_failed'));
+        container.querySelector('[data-retry]').addEventListener('click', () => renderExpenseBreakdown(date));
     }
 }
 

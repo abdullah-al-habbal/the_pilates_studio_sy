@@ -5,6 +5,7 @@
 // immediately (the server computes the total) — same rules as the Store tab's Quick Sale.
 import { showClientDetails } from "./clients.js";
 import { updateGlobalStats } from "./tabs.js";
+import { emptyHtml, esc, failedHtml, pagedList } from "./shared/records.js";
 import { SplitPayment, loadPaymentConfig, paymentErrorMessage, RATE_STALE_CODE } from "./split-payment.js";
 
 const state = {
@@ -12,22 +13,12 @@ const state = {
     userName: "",
     items: [],
     selected: null,
-    query: "",
     submitting: false,
     split: null,
 };
 
 const INPUT_CLS =
     "w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 rounded-xl border-transparent focus:ring-2 focus:ring-primary-500 outline-none";
-
-function esc(value) {
-    return String(value ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;");
-}
 
 const t = (key) => window.__(`operations_ui.store.${key}`);
 
@@ -52,57 +43,13 @@ function header() {
                 ${esc(t("quick_order_for"))} <strong class="text-slate-800 dark:text-slate-100">${esc(state.userName)}</strong>
             </p>
             <button onclick="window.backToClientFromOrder()"
-                    class="text-xs font-bold text-primary-600 hover:underline">${esc(t("back_to_client"))}</button>
+                    class="min-h-9 text-sm font-bold text-primary-600 dark:text-primary-300 hover:underline">${esc(t("back_to_client"))}</button>
         </div>`;
 }
 
-function shimmer() {
-    return `
-        <div class="space-y-4">
-            ${Array(4)
-                .fill("")
-                .map(() => `<div class="shimmer-cell w-full" style="height:56px;border-radius:12px;"></div>`)
-                .join("")}
-        </div>`;
-}
-
-function errorView(message) {
-    return `
-        <div class="flex flex-col items-center py-12 gap-4 text-center">
-            <p class="text-rose-500 font-bold">${esc(t("load_failed"))}</p>
-            <p class="text-sm text-slate-400">${esc(message)}</p>
-            <div class="flex gap-3">
-                <button onclick="window.showClientOrder(${Number(state.userId)}, window.__clientOrderName)"
-                        class="px-4 py-2 bg-primary-600 text-white rounded-xl text-sm font-bold">${esc(window.__("operations_ui.clients.try_again"))}</button>
-                <button onclick="window.backToClientFromOrder()"
-                        class="px-4 py-2 bg-slate-100 dark:bg-slate-800 rounded-xl text-sm font-medium">${esc(t("back_to_client"))}</button>
-            </div>
-        </div>`;
-}
-
-export async function showClientOrder(userId, fullname = "") {
-    Object.assign(state, {
-        userId: Number(userId),
-        userName: fullname,
-        items: [],
-        selected: null,
-        query: "",
-        submitting: false,
-    });
-    window.__clientOrderName = fullname;
-
-    OperationsUI.openModal(modalTitle(), shimmer());
-
-    try {
-        // Always fetch: stock changes with every sale, and the Store tab cache may be empty or stale.
-        const result = await OperationsAPI.getStoreItems();
-        state.items = result?.data ?? [];
-        window.OperationsStoreItems = state.items;
-        renderPicker();
-    } catch (e) {
-        console.error("Quick order: failed to load items", e);
-        OperationsUI.openModal(modalTitle(), errorView(e.message));
-    }
+export function showClientOrder(userId, fullname = "") {
+    Object.assign(state, { userId: Number(userId), userName: fullname, items: [], selected: null, submitting: false });
+    renderPicker();
 }
 
 function renderPicker() {
@@ -111,72 +58,61 @@ function renderPicker() {
         `
         <div class="space-y-5">
             ${header()}
-            <input type="text" id="qo-search" autocomplete="off"
-                   placeholder="${esc(t("search_items_placeholder"))}"
-                   value="${esc(state.query)}" class="${INPUT_CLS}">
-            <div id="qo-items" class="space-y-2 max-h-96 overflow-y-auto"></div>
+            <input type="search" id="qo-search" autocomplete="off" maxlength="100" dir="auto" aria-label="${esc(t("search_items_placeholder"))}"
+                   placeholder="${esc(t("search_items_placeholder"))}" class="${INPUT_CLS}">
+            <div id="qo-items" class="space-y-2 aria-busy:opacity-60"><p class="py-8 text-center">${esc(t("loading"))}</p></div>
+            <nav id="qo-pages" aria-label="${esc(window.__("operations_ui.records.pages"))}" class="flex flex-wrap items-center justify-center gap-3"></nav>
         </div>`,
     );
 
+    const list = document.getElementById("qo-items");
     const search = document.getElementById("qo-search");
-    search?.addEventListener("input", (e) => {
-        state.query = e.target.value;
-        renderItemList();
-    });
-    renderItemList();
-    search?.focus();
+    // Always asked from the server: stock changes with every sale.
+    pagedList({
+        list,
+        search,
+        pager: document.getElementById("qo-pages"),
+        size: 10,
+        sizes: [],
+        load: (params) => OperationsAPI.getStoreItems(params),
+        draw: (items) => {
+            state.items = items;
+            list.innerHTML = items.length ? items.map(itemButton).join("") : emptyHtml(t(search.value.trim() ? "no_items_match" : "no_merchandise"));
+        },
+        failed: (error) => {
+            list.innerHTML = failedHtml(error, t("load_failed"));
+        },
+    })(1);
+    search.focus();
 }
 
-function renderItemList() {
-    const list = document.getElementById("qo-items");
-    if (!list) return;
-
-    const q = state.query.trim().toLowerCase();
-    const items = state.items.filter(
-        (i) =>
-            !q ||
-            String(i.name ?? "").toLowerCase().includes(q) ||
-            String(i.category ?? "").toLowerCase().includes(q),
-    );
-
-    if (items.length === 0) {
-        list.innerHTML = `<p class="py-8 text-center text-slate-400 italic">${esc(
-            state.items.length === 0 ? window.__("operations_ui.store.no_merchandise") : t("no_items_match"),
-        )}</p>`;
-        return;
-    }
-
+function itemButton(item) {
     const currencyId = defaultCurrencyId();
-    list.innerHTML = items
-        .map((item) => {
-            const price = unitPrice(item, currencyId);
-            const outOfStock = Number(item.stock_quantity) <= 0;
-            const unavailable = outOfStock || item.base_price == null;
-            return `
-            <button type="button" ${unavailable ? "disabled" : ""}
-                    onclick="window.selectQuickOrderItem(${Number(item.id)})"
-                    class="w-full flex items-center justify-between gap-4 px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 text-left transition-colors ${
-                        unavailable ? "opacity-50 cursor-not-allowed" : "hover:border-primary-500 hover:bg-primary-50 dark:hover:bg-slate-800"
-                    }">
-                <span class="min-w-0">
-                    <span class="block font-bold truncate">${esc(item.name)}</span>
-                    <span class="block text-xs ${Number(item.stock_quantity) <= 5 ? "text-amber-600" : "text-slate-400"}">
-                        ${esc(item.category || t("product_fallback"))} &bull;
-                        ${outOfStock ? esc(t("out_of_stock")) : `${esc(t("stock_label"))}: ${Number(item.stock_quantity)}`}
-                    </span>
+    const price = unitPrice(item, currencyId);
+    const outOfStock = Number(item.stock_quantity) <= 0;
+    const unavailable = outOfStock || item.base_price == null;
+
+    return `
+        <button type="button" ${unavailable ? "disabled" : ""}
+                onclick="window.selectQuickOrderItem(${Number(item.id)})"
+                class="w-full flex items-center justify-between gap-4 px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 text-start transition-colors ${
+                    unavailable ? "opacity-60 cursor-not-allowed" : "hover:border-primary-500 hover:bg-primary-50 dark:hover:bg-slate-800"
+                }">
+            <span class="min-w-0">
+                <bdi class="block font-bold break-words">${esc(item.name)}</bdi>
+                <span class="block text-sm ${Number(item.stock_quantity) <= 5 ? "text-amber-700 dark:text-amber-300" : "text-slate-600 dark:text-slate-300"}">
+                    <bdi>${esc(item.category || t("product_fallback"))}</bdi> &bull;
+                    ${outOfStock ? esc(t("out_of_stock")) : `${esc(t("stock_label"))}: ${Number(item.stock_quantity)}`}
                 </span>
-                <span class="font-black whitespace-nowrap">${
-                    price === null ? esc(t("no_price")) : esc(OperationsUI.formatCurrency(price, currencyId))
-                }</span>
-            </button>`;
-        })
-        .join("");
+            </span>
+            <bdi class="font-bold whitespace-nowrap">${price === null ? esc(t("no_price")) : esc(OperationsUI.formatCurrency(price, currencyId))}</bdi>
+        </button>`;
 }
 
 export function selectQuickOrderItem(itemId) {
     const item = state.items.find((i) => i.id === Number(itemId));
     if (!item) {
-        OperationsUI.toast(esc(t("item_not_found")), "error");
+        OperationsUI.toast(t("item_not_found"), "error");
         return;
     }
     state.selected = item;
@@ -214,15 +150,15 @@ async function renderOrderForm() {
                 <div class="min-w-0">
                     <p class="text-[10px] font-black uppercase tracking-widest text-primary-500">${esc(t("selected_item"))}</p>
                     <p class="font-bold truncate">${esc(item.name)}</p>
-                    <p class="text-xs text-slate-400">${esc(t("in_stock_prefix"))} ${Number(item.stock_quantity)}</p>
+                    <p class="text-xs text-slate-600 dark:text-slate-300">${esc(t("in_stock_prefix"))} ${Number(item.stock_quantity)}</p>
                 </div>
                 <button onclick="window.changeQuickOrderItem()"
-                        class="text-xs font-bold text-primary-600 hover:underline">${esc(t("change_item"))}</button>
+                        class="min-h-9 text-sm font-bold text-primary-600 dark:text-primary-300 hover:underline">${esc(t("change_item"))}</button>
             </div>
 
             <div class="grid ${state.split ? "grid-cols-1" : "grid-cols-2"} gap-4">
                 <div class="space-y-2 ${state.split ? "hidden" : ""}">
-                    <label class="text-sm font-bold text-slate-600 dark:text-slate-400">${esc(t("currency_label"))}</label>
+                    <label for="qo-currency" class="text-sm font-bold text-slate-600 dark:text-slate-400">${esc(t("currency_label"))}</label>
                     <select id="qo-currency" class="${INPUT_CLS}">
                         ${(window.OperationsCurrencies || [])
                             .map(
@@ -233,7 +169,7 @@ async function renderOrderForm() {
                     </select>
                 </div>
                 <div class="space-y-2">
-                    <label class="text-sm font-bold text-slate-600 dark:text-slate-400">${esc(t("quantity_label"))}</label>
+                    <label for="qo-quantity" class="text-sm font-bold text-slate-600 dark:text-slate-400">${esc(t("quantity_label"))}</label>
                     <input type="number" id="qo-quantity" value="1" min="1" max="${Number(item.stock_quantity)}" step="1" class="${INPUT_CLS}">
                 </div>
             </div>
@@ -241,14 +177,14 @@ async function renderOrderForm() {
             <div class="space-y-2">
                 <label class="text-sm font-bold text-slate-600 dark:text-slate-400" for="qo-ordered-at">${esc(t("purchase_date_label"))}</label>
                 <input type="datetime-local" id="qo-ordered-at" max="${esc(nowLocalValue())}" class="${INPUT_CLS}">
-                <p class="text-xs text-slate-400">${esc(t("purchase_date_hint"))}</p>
+                <p class="text-xs text-slate-600 dark:text-slate-300">${esc(t("purchase_date_hint"))}</p>
             </div>
 
-            <p id="qo-error" class="hidden text-sm font-medium text-rose-600 rounded-xl bg-rose-50 dark:bg-rose-900/20 px-4 py-3"></p>
+            <p id="qo-error" role="alert" class="hidden text-sm font-medium text-rose-600 rounded-xl bg-rose-50 dark:bg-rose-900/20 px-4 py-3"></p>
 
             <div id="qo-preview">${state.split ? state.split.html() : ""}</div>
 
-            <p class="text-xs text-slate-400">${esc(t("pay_note"))}</p>
+            <p class="text-xs text-slate-600 dark:text-slate-300">${esc(t("pay_note"))}</p>
 
             <button id="qo-submit" onclick="window.submitQuickOrder()"
                     class="w-full bg-primary-600 text-white py-4 rounded-xl font-bold text-lg hover:shadow-lg hover:scale-[1.01] transition-all disabled:opacity-60 disabled:cursor-not-allowed">
@@ -396,11 +332,9 @@ export async function submitQuickOrder() {
         split?.destroy();
         state.split = null;
 
-        OperationsUI.toast(esc(t("sale_success")), "success");
+        OperationsUI.toast(t("sale_success"), "success");
         updateGlobalStats();
-        if (typeof window.renderStore === "function" && document.getElementById("store-grid")) {
-            window.renderStore();
-        }
+        window.renderStore?.();
         state.submitting = false;
         await showClientDetails(state.userId);
     } catch (e) {
@@ -411,29 +345,27 @@ export async function submitQuickOrder() {
         }
         const message = state.split ? paymentErrorMessage(e) : describeError(e);
         showError(message);
-        OperationsUI.toast(esc(message), "error");
+        OperationsUI.toast(message, "error");
         if (btn) {
             btn.textContent = label?.trim() ?? "";
             btn.disabled = false;
         }
         // Stock may have changed under us; refresh it so the next attempt validates correctly.
-        if (e?.status === 422) refreshItemsSilently();
+        if (e?.status === 422) refreshStockSilently();
     }
 }
 
-async function refreshItemsSilently() {
+async function refreshStockSilently() {
     try {
-        const result = await OperationsAPI.getStoreItems();
-        state.items = result?.data ?? state.items;
-        window.OperationsStoreItems = state.items;
-        const current = state.selected && state.items.find((i) => i.id === state.selected.id);
-        if (current) {
-            state.selected = current;
-            const qty = document.getElementById("qo-quantity");
-            if (qty) qty.max = String(current.stock_quantity);
-        }
+        const { id, name } = state.selected;
+        const { data } = await OperationsAPI.getStoreItems({ search: String(name).slice(0, 100), per_page: 100 });
+        const current = data.find((item) => item.id === id);
+        if (!current || state.selected?.id !== id) return;
+        state.selected = current;
+        const quantity = document.getElementById("qo-quantity");
+        if (quantity) quantity.max = String(current.stock_quantity);
     } catch {
-        /* keep the stale list; the server re-checks stock on every submit */
+        /* keep the stock that was shown; the server checks it again on every order */
     }
 }
 

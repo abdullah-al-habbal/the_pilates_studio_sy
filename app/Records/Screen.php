@@ -6,6 +6,7 @@ namespace App\Records;
 
 use App\Exceptions\RecordRefusedException;
 use App\Models\User;
+use App\Support\Operations\DatabaseSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -20,6 +21,9 @@ use Illuminate\Support\Facades\Storage;
 abstract class Screen
 {
     public const PER_PAGE = 20;
+
+    /** What staff can choose to see on a page. */
+    public const PAGE_SIZES = [10, 20, 50, 100];
 
     /** The address: /admin/operations#{key} */
     abstract public function key(): string;
@@ -62,7 +66,7 @@ abstract class Screen
         return in_array(SoftDeletes::class, class_uses_recursive($this->model()), true);
     }
 
-    /** @return list<string> columns, or relation.column, the search box looks in */
+    /** @return list<string> columns, or relation.column, the search box looks in (see DatabaseSearch) */
     public function searchable(): array
     {
         return [];
@@ -70,26 +74,19 @@ abstract class Screen
 
     public function search(Builder $query, string $term): void
     {
-        $like = '%' . mb_strtolower(addcslashes($term, '\\%_')) . '%';
-
-        $query->where(function (Builder $any) use ($like): void {
-            foreach ($this->searchable() as $column) {
-                if (str_contains($column, '.')) {
-                    [$relation, $name] = [substr($column, 0, strrpos($column, '.')), substr($column, strrpos($column, '.') + 1)];
-                    $any->orWhereHas($relation, fn (Builder $related) => $this->whereLike($related, $name, $like, 'where'));
-                } else {
-                    $this->whereLike($any, $column, $like, 'orWhere');
-                }
-            }
-        });
+        DatabaseSearch::apply($query, $this->searchable(), $term);
     }
 
-    /** JSON columns compare byte by byte: give them a collation that ignores case and Arabic marks. */
-    private function whereLike(Builder $query, string $column, string $like, string $boolean): void
+    /** Lists too long for a dropdown, by name. A field or a filter of type "lookup" says which one it uses. @return array<string, Lookup> */
+    public function lookups(): array
     {
-        $wrapped = $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($column));
+        return [];
+    }
 
-        $query->{$boolean . 'Raw'}("LOWER(CONVERT({$wrapped} USING utf8mb4)) COLLATE utf8mb4_unicode_ci LIKE ?", [$like]);
+    /** @return array{label: string, type: 'lookup', lookup: string, options: array{}, apply: \Closure} */
+    protected function lookupFilter(string $label, string $lookup, \Closure $apply): array
+    {
+        return ['label' => $label, 'type' => 'lookup', 'lookup' => $lookup, 'options' => [], 'apply' => $apply];
     }
 
     /** @return array<string, array{label: string, options: array<int|string, string>, apply: \Closure, default?: string}> */

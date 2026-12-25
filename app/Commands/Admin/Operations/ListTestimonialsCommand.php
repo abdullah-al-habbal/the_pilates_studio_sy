@@ -15,5 +15,6 @@ final readonly class ListTestimonialsCommand
         public string $status = 'all',
         public int $page = 1,
         public string $sort = 'order',
+        public int $perPage = 20,
     ) {}
 }

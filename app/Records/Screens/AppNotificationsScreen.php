@@ -8,6 +8,7 @@ use App\Enums\UserRoleEnum;
 use App\Models\AppNotification;
 use App\Models\User;
 use App\Records\Field;
+use App\Records\Lookup;
 use App\Records\Screen;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -41,6 +42,15 @@ final class AppNotificationsScreen extends Screen
     public function searchable(): array
     {
         return ['title', 'type', 'user.fullname'];
+    }
+
+    public function lookups(): array
+    {
+        return ['clients' => new Lookup(
+            fn (): Builder => User::query()->where('role', UserRoleEnum::CUSTOMER)->orderBy('fullname'),
+            ['fullname', 'phone_number'],
+            fn (User $user): string => $user->fullname,
+        )];
     }
 
     public function sorts(): array
@@ -98,9 +108,8 @@ final class AppNotificationsScreen extends Screen
         $types = array_combine(self::TYPES, array_map($this->type(...), self::TYPES)) + [$record->type => $this->type($record->type)];
 
         return [
-            Field::make('select', 'user_id', $this->text('person'))->required()->options(
-                User::query()->where('role', UserRoleEnum::CUSTOMER)->orWhere('id', $record->user_id)->orderBy('fullname')->pluck('fullname', 'id'),
-            ),
+            Field::make('lookup', 'user_id', $this->text('person'))->required()
+                ->lookup('clients', $this->lookups()['clients'], $record->user_id === null ? null : ['value' => (string) $record->user_id, 'label' => (string) $record->user?->fullname]),
             Field::make('select', 'type', $this->text('type'))->required()->options($types),
             Field::make('text', 'title', $this->text('title_field'))->localized()->required()->max(255),
             Field::make('textarea', 'message', $this->text('message'))->localized()->required()->max(2000),

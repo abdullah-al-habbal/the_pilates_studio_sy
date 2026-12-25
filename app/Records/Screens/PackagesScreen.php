@@ -12,6 +12,7 @@ use App\Models\Package;
 use App\Models\User;
 use App\Records\Field;
 use App\Records\Screen;
+use App\Support\Operations\ListedPrice;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -74,7 +75,7 @@ final class PackagesScreen extends Screen
 
     private function price(Model $record): string
     {
-        $base = $record->getBasePrice();
+        $base = ListedPrice::of($record);
 
         return $base === null ? '—' : number_format($base) . ' ' . strtoupper((string) config('currency.base_currency'));
     }
@@ -103,7 +104,7 @@ final class PackagesScreen extends Screen
 
     public function fields(?Model $record): array
     {
-        $currencies = Currency::query()->orderBy('code')->get()->mapWithKeys(fn (Currency $currency): array => [$currency->id => $currency->code]);
+        $currencies = fn () => Currency::query()->orderBy('code')->pluck('code', 'id');
 
         return [
             Field::make('text', 'name', $this->text('name'))->localized()->required()->max(255),

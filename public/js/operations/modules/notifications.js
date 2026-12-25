@@ -1,24 +1,15 @@
 // filePath: public/js/operations/modules/notifications.js
+import { esc as _esc } from './shared/records.js';
+import { clientSource, lookupHtml, wireLookup } from './shared/lookup.js';
+
 const OperationsNotifications = (() => {
-    const state = {
-        selectedUsers: new Map(),
-        nextCursor: null,
-        hasMore: true,
-        isLoading: false,
-        searchQuery: '',
-        users: [],
-        dropdownEl: null,
-        isFocused: false,
-        blurTimer: null,
-        searchTimeout: null,
-    };
-    const PER_PAGE = 10;   // matches backend cursor per_page default
+    const state = { selectedUsers: new Map() };
 
     function init() {
+        state.selectedUsers.clear();
         _bindCharCounters();
         _bindTargetToggle();
         _bindUserSearch();
-        _bindDropdownScroll();
     }
 
     function _bindCharCounters() {
@@ -38,187 +29,31 @@ const OperationsNotifications = (() => {
                 if (radio.value !== 'specific') {
                     state.selectedUsers.clear();
                     _renderSelectedUsers();
-                    _clearSearch();
                 }
             });
         });
     }
 
+    /** Clients are chosen one after another; each choice is added below the field. */
     function _bindUserSearch() {
-        const input = document.getElementById('notif-user-search');
-        if (!input) return;
-
-        input.addEventListener('focus', () => {
-            state.isFocused = true;
-            clearTimeout(state.blurTimer);
-            if (state.users.length > 0 || state.isLoading) {
-                _renderDropdown();
-                return;
-            }
-            _resetAndSearch('');
+        const holder = document.getElementById('notif-user-field');
+        if (!holder) return;
+        holder.innerHTML = lookupHtml({ id: 'notif-user-search', placeholder: window.__('operations_ui.notifications.user_search_placeholder') });
+        wireLookup(holder.querySelector('[data-lookup]'), clientSource({ onlyClients: true }), {
+            keep: false,
+            onPick: (item) => {
+                if (!item) return;
+                state.selectedUsers.set(item.value, { id: item.value, fullname: item.label });
+                _renderSelectedUsers();
+            },
         });
-
-        input.addEventListener('blur', () => {
-            state.blurTimer = setTimeout(() => {
-                if (state.isFocused) return;
-                _hideDropdown();
-            }, 200);
+        document.getElementById('notif-selected-users').addEventListener('click', (event) => {
+            const button = event.target.closest('[data-remove-user]');
+            if (!button) return;
+            state.selectedUsers.delete(Number(button.dataset.removeUser));
+            _renderSelectedUsers();
+            document.getElementById('notif-user-search').focus();
         });
-
-        const dropdown = document.getElementById('notif-user-results');
-        if (dropdown) {
-            dropdown.addEventListener('mouseenter', () => {
-                clearTimeout(state.blurTimer);
-                state.isFocused = true;
-            });
-            dropdown.addEventListener('mouseleave', () => {
-                state.isFocused = false;
-                if (document.activeElement !== input) {
-                    state.blurTimer = setTimeout(() => {
-                        if (!state.isFocused) _hideDropdown();
-                    }, 200);
-                }
-            });
-        }
-
-        input.addEventListener('input', (e) => {
-            clearTimeout(state.searchTimeout);
-            state.searchTimeout = setTimeout(() => {
-                const query = e.target.value.trim();
-                if (query === state.searchQuery) return;
-                _resetAndSearch(query);
-            }, 300);
-        });
-    }
-
-    function _hideDropdown() {
-        const dropdown = state.dropdownEl;
-        if (!dropdown) return;
-        dropdown.classList.add('hidden');
-    }
-
-    function _bindDropdownScroll() {
-        const dropdown = document.getElementById('notif-user-results');
-        if (!dropdown) return;
-        state.dropdownEl = dropdown;
-        dropdown.addEventListener('scroll', () => {
-            if (state.isLoading || !state.hasMore) return;
-            const { scrollTop, scrollHeight, clientHeight } = dropdown;
-            if (scrollTop + clientHeight >= scrollHeight - 40) {
-                _loadMore();
-            }
-        });
-    }
-
-    function _resetAndSearch(query) {
-        state.searchQuery = query;
-        state.users = [];
-        state.nextCursor = null;
-        state.hasMore = true;
-        _fetch(null);
-    }
-
-    function _loadMore() {
-        if (state.isLoading || !state.hasMore || !state.nextCursor) return;
-        _fetch(state.nextCursor);
-    }
-
-    async function _fetch(cursor = null) {
-        const dropdown = state.dropdownEl;
-        if (!dropdown || state.isLoading) return;
-        state.isLoading = true;
-        _renderDropdown();
-        try {
-            const params = {
-                search: state.searchQuery,
-                cursor: cursor ?? '',
-                per_page: PER_PAGE,
-                only_clients: 1,
-            };
-            console.log('[Notifications] fetching users', params);
-            const result = await OperationsAPI.getClientsCursor(
-                state.searchQuery,
-                cursor,
-                PER_PAGE,
-                { onlyClients: true },
-            );
-            const users = result.data ?? [];
-            state.users = cursor ? state.users.concat(users) : users;
-            state.nextCursor = result.meta?.next_cursor ?? null;
-            state.hasMore = Boolean(result.meta?.has_more);
-            console.log('[Notifications] response', {
-                returned: users.length,
-                total_loaded: state.users.length,
-                next_cursor: state.nextCursor,
-                has_more: state.hasMore,
-                response_meta: result.meta,
-            });
-        } catch (e) {
-            console.error('[Notifications] user fetch failed', e);
-        } finally {
-            state.isLoading = false;
-            _renderDropdown();
-        }
-    }
-
-    function _renderDropdown() {
-        const dropdown = state.dropdownEl;
-        if (!dropdown) return;
-
-        const shouldShow = (state.isFocused && (state.users.length > 0 || state.isLoading)) ||
-                           (state.searchQuery.length >= 2);
-        if (!shouldShow) {
-            dropdown.classList.add('hidden');
-            return;
-        }
-
-        dropdown.classList.remove('hidden');
-
-        let html = '';
-
-        if (state.users.length > 0) {
-            html += state.users.map((u) => {
-                const checked = state.selectedUsers.has(u.id) ? 'checked' : '';
-                return `
-                <label class="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-primary-50 dark:hover:bg-primary-900/20 
-                              cursor-pointer transition-colors rounded-lg">
-                    <input type="checkbox" 
-                           class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                           ${checked}
-                           onchange="OperationsNotifications.toggleUser(${u.id}, '${_esc(u.fullname)}', '${_esc(u.phone_number)}', this.checked)">
-                    <span class="flex-1 text-sm font-medium text-gray-900 dark:text-white">${_esc(u.fullname)}</span>
-                    <span class="text-xs text-slate-400">${_esc(u.phone_number)}</span>
-                </label>`;
-            }).join('');
-        } else if (!state.isLoading) {
-            html += '<p class="px-4 py-3 text-xs text-slate-400 italic">' + window.__('operations_ui.notifications.no_matching_users') + '</p>';
-        }
-
-        if (state.isLoading) {
-            html += `
-            <div class="flex items-center justify-center px-4 py-3 text-primary-500 text-xs gap-2">
-                <div class="w-4 h-4 border-2 border-primary-500 border-t-transparent rounded-full animate-spin"></div>
-                ${window.__('operations_ui.store.loading')}
-            </div>`;
-        }
-
-        dropdown.innerHTML = html;
-    }
-
-    function toggleUser(id, fullname, phone, checked) {
-        if (checked) {
-            state.selectedUsers.set(id, { id, fullname, phone_number: phone });
-        } else {
-            state.selectedUsers.delete(id);
-        }
-        _renderSelectedUsers();
-        _renderDropdown();
-    }
-
-    function deselectUser(id) {
-        state.selectedUsers.delete(id);
-        _renderSelectedUsers();
-        _renderDropdown();
     }
 
     function _renderSelectedUsers() {
@@ -226,29 +61,16 @@ const OperationsNotifications = (() => {
         if (!container) return;
 
         if (state.selectedUsers.size === 0) {
-            container.innerHTML = '<p class="text-xs text-slate-400 italic">' + window.__('operations_ui.notifications.no_users_selected') + '</p>';
+            container.innerHTML = '<p class="text-sm text-slate-600 dark:text-slate-300">' + window.__('operations_ui.notifications.no_users_selected') + '</p>';
             return;
         }
 
         container.innerHTML = Array.from(state.selectedUsers.values()).map((u) => `
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 bg-primary-100 dark:bg-primary-900/30
-                         text-primary-700 dark:text-primary-300 text-xs font-medium rounded-full">
-                ${_esc(u.fullname)}
-                <button onclick="OperationsNotifications.deselectUser(${u.id})"
-                        class="hover:text-rose-500 transition-colors font-bold">&times;</button>
+            <span class="inline-flex items-center gap-1 rounded-full bg-primary-100 ps-4 text-sm font-medium text-primary-900 dark:bg-primary-900/40 dark:text-primary-100">
+                <bdi>${_esc(u.fullname)}</bdi>
+                <button type="button" data-remove-user="${Number(u.id)}" aria-label="${_esc(`${window.__('operations_ui.records.remove_row')}: ${u.fullname}`)}" class="h-9 w-9 rounded-full text-lg leading-none hover:bg-primary-200 dark:hover:bg-primary-800">&times;</button>
             </span>
         `).join('');
-    }
-
-    function _clearSearch() {
-        const input = document.getElementById('notif-user-search');
-        if (input) input.value = '';
-        state.searchQuery = '';
-        state.users = [];
-        state.nextCursor = null;
-        state.hasMore = true;
-        state.isLoading = false;
-        _renderDropdown();
     }
 
     async function send() {
@@ -302,10 +124,10 @@ const OperationsNotifications = (() => {
 
         if (status === 'error') {
             panel.innerHTML = `
-                <div class="flex flex-col items-center gap-2 text-rose-500">
+                <div class="flex flex-col items-center gap-2 text-rose-600 dark:text-rose-400">
                     <span class="text-3xl">❌</span>
                     <p class="text-sm font-bold">${window.__('operations_ui.notifications.dispatch_failed')}</p>
-                    <p class="text-xs text-slate-400">${_esc(data)}</p>
+                    <p class="text-xs text-slate-600 dark:text-slate-300">${_esc(data)}</p>
                 </div>`;
             return;
         }
@@ -313,7 +135,7 @@ const OperationsNotifications = (() => {
         const metrics = [
             { label: window.__('operations_ui.notifications.dispatched_metric'),  value: data?.dispatched  ?? 0, color: 'text-emerald-600' },
             { label: window.__('operations_ui.notifications.users_found_metric'), value: data?.total_users ?? 0, color: 'text-primary-600' },
-            { label: window.__('operations_ui.notifications.failed_metric'),      value: data?.failed      ?? 0, color: 'text-rose-500' },
+            { label: window.__('operations_ui.notifications.failed_metric'),      value: data?.failed      ?? 0, color: 'text-rose-600 dark:text-rose-400' },
         ];
 
         panel.innerHTML = `
@@ -326,11 +148,11 @@ const OperationsNotifications = (() => {
                     ${metrics.map((m) => `
                         <div class="bg-slate-50 dark:bg-slate-800 rounded-xl p-3 text-center">
                             <p class="text-2xl font-black ${m.color}">${m.value}</p>
-                            <p class="text-xs text-slate-400 font-medium">${m.label}</p>
+                            <p class="text-xs text-slate-600 dark:text-slate-300 font-medium">${m.label}</p>
                         </div>
                     `).join('')}
                 </div>
-                ${data?.reason ? `<p class="text-xs text-amber-600 bg-amber-50 dark:bg-amber-900/20 px-3 py-2 rounded-lg">${_esc(data.reason)}</p>` : ''}
+                ${data?.reason ? `<p class="text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 px-3 py-2 rounded-lg">${_esc(data.reason)}</p>` : ''}
             </div>`;
     }
 
@@ -343,24 +165,16 @@ const OperationsNotifications = (() => {
         entry.innerHTML = `
             <div class="space-y-0.5 min-w-0">
                 <p class="font-bold truncate">${_esc(payload.title)}</p>
-                <p class="text-slate-400 truncate">${_esc(payload.body)}</p>
+                <p class="text-slate-600 dark:text-slate-300 truncate">${_esc(payload.body)}</p>
             </div>
-            <div class="text-right shrink-0 ml-3 space-y-0.5">
+            <div class="text-end shrink-0 ms-3 space-y-0.5">
                 <p class="font-bold text-emerald-600">${result?.dispatched ?? 0} ${window.__('operations_ui.notifications.sent')}</p>
-                <p class="text-slate-400">${new Date().toLocaleTimeString()}</p>
+                <p class="text-slate-600 dark:text-slate-300">${new Date().toLocaleTimeString()}</p>
             </div>`;
         container.prepend(entry);
     }
 
-    function _esc(str) {
-        return String(str ?? '')
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;');
-    }
-
-    return { init, send, toggleUser, deselectUser };
+    return { init, send };
 })();
 
 window.OperationsNotifications = OperationsNotifications;

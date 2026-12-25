@@ -10,7 +10,8 @@ use Illuminate\Validation\Rule;
 /**
  * One control of a records form: how the panel draws it and how the server checks it.
  *
- * Types: text, textarea, number, password, email, color, date, datetime, time, toggle, select, checklist,
+ * Types: text, textarea, number, password, email, color, date, datetime, time, toggle, select, checklist, lookup (a long
+ * list searched on the server),
  * image, gallery (several photos, one of them main), images, richtext, repeater. `localized` gives one control for English and one for Arabic.
  */
 final class Field
@@ -23,8 +24,18 @@ final class Field
 
     public bool $disabled = false;
 
-    /** @var array<string, string> value => label */
-    public array $options = [];
+    /** @var iterable<int|string, string>|\Closure(): iterable<int|string, string> */
+    private iterable|\Closure $options = [];
+
+    /** @var array<string, string>|null */
+    private ?array $choices = null;
+
+    private ?string $lookupName = null;
+
+    private ?Lookup $lookup = null;
+
+    /** @var array{value: string, label: string}|null */
+    private ?array $current = null;
 
     /** @var list<mixed> extra validation rules for the value */
     public array $rules = [];
@@ -70,14 +81,55 @@ final class Field
         return $this;
     }
 
-    /** @param iterable<int|string, string> $options */
-    public function options(iterable $options): self
+    /**
+     * A closure is asked only when the form is shown or saved, not each time a list checks that there is a form.
+     *
+     * @param  iterable<int|string, string>|\Closure(): iterable<int|string, string>  $options
+     */
+    public function options(iterable|\Closure $options): self
     {
-        foreach ($options as $value => $label) {
-            $this->options[(string) $value] = $label;
-        }
+        $this->options = $options;
+        $this->choices = null;
 
         return $this;
+    }
+
+    /** @return array<string, string> value => label */
+    private function choices(): array
+    {
+        if ($this->choices === null) {
+            $this->choices = [];
+
+            foreach ($this->options instanceof \Closure ? ($this->options)() : $this->options as $value => $label) {
+                $this->choices[(string) $value] = $label;
+            }
+        }
+
+        return $this->choices;
+    }
+
+    /**
+     * For type "lookup". The current value stays allowed even when it is no longer offered to others.
+     *
+     * @param  string  $name  key in Screen::lookups()
+     * @param  array{value: string, label: string}|null  $current
+     */
+    public function lookup(string $name, Lookup $lookup, ?array $current = null): self
+    {
+        $this->lookupName = $name;
+        $this->lookup = $lookup;
+        $this->current = $current;
+
+        return $this;
+    }
+
+    private function lookupRule(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail): void {
+            if ((string) $value !== ($this->current['value'] ?? null) && $this->lookup->find($value) === null) {
+                $fail(__('dashboard.operations_ui.records.errors.choose'));
+            }
+        };
     }
 
     /** @param list<mixed> $rules */
@@ -140,7 +192,7 @@ final class Field
         if ($this->type === 'checklist') {
             return [
                 $name => [$this->required ? 'required' : 'sometimes', 'array'],
-                "{$name}.*" => ['distinct', Rule::in(array_keys($this->options))],
+                "{$name}.*" => ['distinct', Rule::in(array_keys($this->choices()))],
             ];
         }
 
@@ -176,7 +228,8 @@ final class Field
             'date' => ['date_format:Y-m-d'],
             'datetime' => ['date_format:Y-m-d\TH:i'],
             'time' => ['date_format:H:i'],
-            'select' => [Rule::in(array_keys($this->options))],
+            'select' => [Rule::in(array_keys($this->choices()))],
+            'lookup' => ['integer', $this->lookupRule()],
             default => ['string'],
         }, ...($this->max === null ? [] : ['max:' . $this->max]), ...$this->rules];
 
@@ -203,9 +256,11 @@ final class Field
             'disabled' => $this->disabled,
             'options' => array_map(
                 fn (string|int $value, string $label): array => ['value' => (string) $value, 'label' => $label],
-                array_keys($this->options),
-                $this->options,
+                array_keys($this->choices()),
+                $this->choices(),
             ),
+            'lookup' => $this->lookupName,
+            'selected' => $this->current,
             'max' => $this->max,
             'hint' => $this->hint,
             'default' => $this->default,

@@ -75,11 +75,11 @@ function entryCard(entry) {
                    class="px-4 py-2 rounded-lg text-xs font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${confirming ? "bg-rose-600 text-white hover:bg-rose-700" : "bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-900/20 dark:text-rose-300"}">
                ${esc(removing ? tr("waitlist_removing") : confirming ? tr("waitlist_remove_confirm") : tr("waitlist_remove"))}
            </button>`
-        : `<span class="text-xs text-slate-400">${esc(tr("waitlist_no_actions"))}</span>`;
+        : `<span class="text-xs text-slate-600 dark:text-slate-300">${esc(tr("waitlist_no_actions"))}</span>`;
 
     const schedulerLink = entry.session_date
         ? `<a href="/admin/scheduler?date=${encodeURIComponent(entry.session_date)}&session=${Number(entry.session_id)}&tab=waitlist" target="_blank" rel="noopener"
-              class="text-xs font-semibold text-primary-600 hover:underline">${esc(tr("waitlist_open_scheduler"))}</a>`
+              class="inline-flex min-h-9 items-center text-sm font-semibold text-primary-600 hover:underline">${esc(tr("waitlist_open_scheduler"))}</a>`
         : "";
 
     return `<li class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 space-y-3">
@@ -97,7 +97,7 @@ function entryCard(entry) {
 
 function section(title, entries, emptyKey) {
     return `<section class="space-y-3">
-        <h4 class="text-xs font-bold uppercase tracking-wide text-slate-400">${esc(title)} <span class="tabular-nums">(${entries.length})</span></h4>
+        <h4 class="text-xs font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300">${esc(title)} <span class="tabular-nums">(${entries.length})</span></h4>
         ${entries.length
             ? `<ul class="space-y-3">${entries.map(entryCard).join("")}</ul>`
             : `<p class="rounded-xl border border-dashed border-slate-300 dark:border-slate-600 p-4 text-sm text-slate-500">${esc(tr(emptyKey))}</p>`}
@@ -106,13 +106,13 @@ function section(title, entries, emptyKey) {
 
 function shell(body) {
     return `<div class="space-y-6">
-        <button type="button" data-waitlist-back class="text-sm font-bold text-primary-600 hover:underline">← ${esc(tr("waitlist_back"))}</button>
+        <button type="button" data-waitlist-back class="min-h-9 text-sm font-bold text-primary-600 hover:underline">← ${esc(tr("waitlist_back"))}</button>
         <div id="client-waitlists-body" class="space-y-6">${body}</div>
     </div>`;
 }
 
 function open(body) {
-    OperationsUI.openModal(`${esc(tr("waitlist_title"))} · ${esc(state.userName)}`, shell(body));
+    OperationsUI.openModal(`${tr("waitlist_title")} · ${state.userName}`, shell(body));
     bind();
 }
 
@@ -147,7 +147,7 @@ async function load({ silent = false } = {}) {
         else { open(""); renderData(); }
     } catch (error) {
         if (version !== state.version) return;
-        if (silent) OperationsUI.toast(esc(error.message || tr("waitlist_failed")), "error");
+        if (silent) OperationsUI.toast(error.message || tr("waitlist_failed"), "error");
         else renderError();
     }
 }
@@ -165,10 +165,10 @@ async function remove(sessionId, entryId) {
     renderData();
     try {
         await OperationsAPI.removeFromWaitlist(sessionId, entryId);
-        OperationsUI.toast(esc(tr("waitlist_removed")), "success");
+        OperationsUI.toast(tr("waitlist_removed"), "success");
     } catch (error) {
         // The entry may already be closed or gone (404/409): show the server's reason, then reload.
-        OperationsUI.toast(esc(error.message || tr("waitlist_failed")), "error");
+        OperationsUI.toast(error.message || tr("waitlist_failed"), "error");
     } finally {
         state.removingId = null;
         await load({ silent: true });

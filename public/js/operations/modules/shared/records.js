@@ -1,7 +1,7 @@
 // public/js/operations/modules/shared/records.js
 //
-// What the record tabs (Testimonials, Instructors) have in common: translated texts, the form dialog with its
-// unsaved-changes guard, bilingual fields, field errors and selecting several rows.
+// What the panel's lists have in common: translated texts, badges, pages, the form dialog with its unsaved-changes
+// guard, bilingual fields, field errors and selecting several rows.
 
 export const INPUT = "w-full rounded-lg border border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2.5 text-base outline-none focus:ring-2 focus:ring-primary-500 aria-invalid:border-rose-500";
 export const LABEL = "block text-sm font-semibold mb-1";
@@ -36,6 +36,156 @@ export function accessProblemHtml(t, error) {
     const link = ` <a href="/admin/login" target="_blank" rel="noopener" class="underline">${esc(t("sign_in"))}</a>`;
 
     return { 401: esc(t("session_expired")) + link, 419: esc(t("page_expired")), 403: esc(t("forbidden")) }[error?.status] ?? null;
+}
+
+/** The same as plain text, for a short message. */
+export const problemText = (t, error, fallback) =>
+    ({ 401: t("session_expired"), 419: t("page_expired"), 403: t("forbidden") })[error?.status] ?? (error?.message || fallback);
+
+// ─── Lists ───────────────────────────────────────────────────────────────
+
+const common = translator("records");
+
+export const TONES = {
+    success: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300",
+    danger: "bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300",
+    warning: "bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200",
+    info: "bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300",
+    muted: "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200",
+};
+
+export const badgeHtml = (text, tone) =>
+    `<span class="inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${TONES[tone] ?? TONES.muted}">${esc(text)}</span>`;
+
+export const emptyHtml = (text) => `<p class="glass-card rounded-2xl p-8 text-center text-slate-600 dark:text-slate-300">${esc(text)}</p>`;
+
+/** The reason and a way to try again. The button carries [data-retry]. */
+export const failedHtml = (error, text = common("load_failed")) => `<div class="glass-card rounded-2xl p-8 text-center">
+    <p role="alert" class="mb-4 text-rose-700 dark:text-rose-400">${accessProblemHtml(common, error) ?? esc(text)}</p>
+    <button type="button" data-retry class="${SECONDARY}">${esc(common("retry"))}</button></div>`;
+
+/**
+ * Previous, next and, with `sizes`, how many rows a page has. Buttons carry [data-page], the choice [data-page-size].
+ * The keyboard stays on the button that was pressed, or on the other one when that has nowhere left to go.
+ */
+export function renderPager(holder, { page, pages, total = null, size = null, sizes = [] }) {
+    if (!holder) return;
+    const pressed = holder.contains(document.activeElement) ? document.activeElement.dataset : null;
+    const button = (label, target, disabled) =>
+        `<button type="button" data-page="${target}" data-way="${label}" class="${SECONDARY}" ${disabled ? "disabled" : ""}>${esc(common(label))}</button>`;
+    const choice = sizes.length && (total === null || total > Math.min(...sizes))
+        ? `<label class="flex items-center gap-2 text-sm">${esc(common("per_page"))}
+            <select data-page-size class="min-h-11 rounded-xl border border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2 text-base">${sizes.map((option) =>
+                `<option ${option === size ? "selected" : ""}>${option}</option>`).join("")}</select></label>` : "";
+
+    holder.innerHTML = (pages > 1 ? button("previous", page - 1, page <= 1)
+        + `<span class="text-sm tabular-nums">${esc(common("page_of", { page, total: pages }))}</span>`
+        + button("next", page + 1, page >= pages) : "") + choice;
+
+    if (!pressed) return;
+    const target = "pageSize" in pressed ? holder.querySelector("[data-page-size]")
+        : holder.querySelector(`[data-way="${pressed.way}"]:not(:disabled)`) ?? holder.querySelector("[data-way]:not(:disabled)");
+    target?.focus({ preventScroll: true });
+}
+
+/** The pager is under the list: after turning the page, the first row is what to look at. */
+export const showListTop = (list) => {
+    if (list && list.getBoundingClientRect().top < 0) list.scrollIntoView({ block: "start" });
+};
+
+export const PAGE_SIZES = [10, 20, 50, 100];
+
+/**
+ * A list that the server searches and pages. Answers show(page): without a page it loads the current one again.
+ *
+ * load({ search, page, per_page }) asks the server; draw(rows, result) shows the answer. Only the newest request may
+ * change the page, and the previous rows stay, dimmed, until its answer arrives.
+ */
+export function pagedList({ list, pager, search = null, summary = null, sizes = PAGE_SIZES, size = 20, load, draw, failed = null }) {
+    const state = { page: 1, size, text: search?.value.trim() ?? "", request: 0, timer: null };
+
+    async function show(page = state.page) {
+        if (!list.isConnected) return;
+        const request = ++state.request;
+        list.setAttribute("aria-busy", "true");
+
+        try {
+            const result = await load({ search: state.text, page, per_page: state.size });
+            if (request !== state.request || !list.isConnected) return;
+            const pages = result.meta.pagination;
+            // The last row of the last page is gone.
+            if (!result.data.length && page > 1) return show(Math.max(1, Math.min(page - 1, pages.total_pages)));
+            state.page = pages.current_page;
+            draw(result.data, result);
+            if (summary) summary.textContent = common("results", { count: pages.total });
+            renderPager(pager, { page: state.page, pages: pages.total_pages, total: pages.total, size: state.size, sizes });
+        } catch (error) {
+            if (request !== state.request || !list.isConnected) return;
+            console.error("List failed:", error);
+            pager.innerHTML = "";
+            if (summary) summary.textContent = "";
+            failed ? failed(error) : (list.innerHTML = failedHtml(error));
+            list.querySelector("[data-retry]")?.addEventListener("click", () => show());
+        } finally {
+            if (request === state.request) list.removeAttribute("aria-busy");
+        }
+    }
+
+    const schedule = () => {
+        clearTimeout(state.timer);
+        state.timer = setTimeout(() => {
+            if (search.value.trim() === state.text) return;
+            state.text = search.value.trim();
+            show(1);
+        }, 300);
+    };
+    // While a keyboard composes a word the text is unfinished: search when the word is committed.
+    search?.addEventListener("compositionstart", () => clearTimeout(state.timer));
+    search?.addEventListener("compositionend", schedule);
+    search?.addEventListener("input", (event) => event.isComposing || schedule());
+
+    pager.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-page]");
+        if (button) show(Number(button.dataset.page)).then(() => showListTop(list));
+    });
+    pager.addEventListener("change", (event) => {
+        if (!event.target.matches("[data-page-size]")) return;
+        state.size = Number(event.target.value);
+        show(1);
+    });
+
+    return show;
+}
+
+/**
+ * Filters that are not needed every time sit in a panel that a button unfolds. The button says how many are on.
+ * Markup: [data-filters-toggle] (aria-controls = the panel's id) and [data-filters-reset], both inside `root`.
+ *
+ * Answers a function to call when the filters changed: (how many of the folded ones are on, is any filter on).
+ */
+export const filterButtonsHtml = (panelId) => `
+    <button type="button" data-filters-toggle aria-expanded="false" aria-controls="${panelId}" class="${SECONDARY}">${esc(common("filters"))}</button>
+    <button type="button" data-filters-reset hidden class="${BUTTON} font-semibold underline">${esc(common("reset"))}</button>`;
+
+export function wireFilters(root, onReset) {
+    const toggle = root.querySelector("[data-filters-toggle]");
+    const reset = root.querySelector("[data-filters-reset]");
+    if (!toggle) return () => {};
+    const panel = document.getElementById(toggle.getAttribute("aria-controls"));
+
+    toggle.addEventListener("click", () => {
+        panel.hidden = !panel.hidden;
+        toggle.setAttribute("aria-expanded", String(!panel.hidden));
+    });
+    reset.addEventListener("click", () => {
+        onReset();
+        toggle.focus();
+    });
+
+    return (folded, any = folded > 0) => {
+        toggle.textContent = folded ? common("filters_on", { count: folded }) : common("filters");
+        reset.hidden = !any;
+    };
 }
 
 // ─── Form fields ─────────────────────────────────────────────────────────

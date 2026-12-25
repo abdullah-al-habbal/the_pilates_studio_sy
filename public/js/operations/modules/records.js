@@ -5,25 +5,19 @@
 
 import {
     DANGER, HINT, IMAGE_TYPES, INPUT, LABEL, PRIMARY, SECONDARY, SUBLABEL,
-    accessProblemHtml, checkboxHtml, clearErrors, errorHtml, esc, handleSelection, recordDialog, renderBulkBar,
-    setAlert, setError, showFormError, submitRowHtml, translator,
+    badgeHtml, checkboxHtml, clearErrors, emptyHtml, errorHtml, esc, failedHtml, filterButtonsHtml, handleSelection,
+    problemText, recordDialog, renderBulkBar, renderPager, setAlert, setError, showFormError, showListTop, submitRowHtml,
+    translator, wireFilters,
 } from "./shared/records.js";
+import { lookupHtml, wireLookup } from "./shared/lookup.js";
 
 const t = translator("records");
-const access = (error) => accessProblemHtml(t, error);
 const DIALOG_ID = "records-dialog";
 const BASE = "/admin/operations/records";
 const CONTROL = "min-h-11 rounded-xl border border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2 text-base";
-const TONES = {
-    success: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300",
-    danger: "bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300",
-    warning: "bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200",
-    info: "bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300",
-    muted: "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200",
-};
 const BUTTONS = { primary: PRIMARY, danger: DANGER, default: SECONDARY };
 
-const state = { key: null, meta: null, rows: [], search: "", filters: {}, sort: "", page: 1, timer: null, request: 0, selected: new Set() };
+const state = { key: null, meta: null, rows: [], search: "", filters: {}, sort: "", page: 1, size: null, timer: null, request: 0, markFilters: () => {}, selected: new Set() };
 /** What the open dialog is about: the record as the server described it, and the action being confirmed. */
 const open = { record: null, fields: [], action: null, ids: null, urls: [] };
 
@@ -58,7 +52,7 @@ async function send(path, body) {
 export async function initRecordsScreen(key, openId = null) {
     if (!root()) return;
     const filters = openId?.includes("=") ? Object.fromEntries(new URLSearchParams(openId)) : {};
-    Object.assign(state, { key, meta: null, rows: [], search: "", filters: { ...filters }, sort: "", page: 1 });
+    Object.assign(state, { key, meta: null, rows: [], search: "", filters: { ...filters }, sort: "", page: 1, size: null });
     state.selected.clear();
     clearTimeout(state.timer);
 
@@ -76,10 +70,6 @@ export async function initRecordsScreen(key, openId = null) {
     if (openId && state.key === key) {
         // The address goes back to the plain screen, so closing the details leaves no trace.
         history.replaceState(history.state, "", `#${key}`);
-        Object.entries(filters).forEach(([name, value]) => {
-            const control = root()?.querySelector(`[data-record-control="filter:${name}"]`);
-            if (control) control.value = value;
-        });
         if (/^\d+$/.test(openId)) openDetail(Number(openId));
     }
 }
@@ -111,38 +101,70 @@ async function load() {
     const params = new URLSearchParams({ page: state.page });
     if (state.search) params.set("search", state.search);
     if (state.sort) params.set("sort", state.sort);
+    if (state.size) params.set("per_page", state.size);
     Object.entries(state.filters).forEach(([name, value]) => params.set(`filters[${name}]`, value));
 
     try {
         const { data, meta } = await OperationsAPI.request(`${BASE}/${key}?${params}`, "GET", null, 20_000);
         if (request !== state.request || !root()) return;
         const first = !state.meta;
-        Object.assign(state, { rows: data, meta, page: meta.current_page });
+        Object.assign(state, { rows: data, meta, page: meta.current_page, size: meta.per_page });
         if (first) renderShell();
         renderList();
     } catch (error) {
         if (request !== state.request || !root()) return;
         const target = root().querySelector("#records-list") ?? root();
-        target.innerHTML = `<div class="glass-card rounded-2xl p-8 text-center">
-            <p role="alert" class="mb-4 text-rose-600 dark:text-rose-400">${access(error) ?? esc(t("load_failed"))}</p>
-            <button type="button" data-record-retry class="${SECONDARY}">${esc(t("retry"))}</button></div>`;
+        target.innerHTML = failedHtml(error);
     } finally {
         if (request === state.request) root()?.querySelector("#records-list")?.removeAttribute("aria-busy");
     }
 }
 
+const lookupSource = (name) => async (search, page) => {
+    const { data, meta } = await OperationsAPI.request(url(`/lookup/${name}?${new URLSearchParams({ search, page })}`));
+
+    return { items: data, more: meta.has_more };
+};
+
+function wireLookups(element, onPick) {
+    element.querySelectorAll("[data-lookup-name]:not([data-wired])").forEach((holder) => {
+        holder.dataset.wired = "";
+        wireLookup(holder.querySelector("[data-lookup]"), lookupSource(holder.dataset.lookupName), { onPick: (item) => onPick?.(holder, item) });
+    });
+}
+
+const chosen = (filter) => state.filters[filter.key] ?? filter.default;
+
+function filterHtml(filter) {
+    const name = `filter:${filter.key}`;
+    const label = (control) => `<label class="grid gap-1 text-sm font-semibold">${esc(filter.label)}${control}</label>`;
+
+    if (filter.lookup) {
+        const id = `records-filter-${filter.key}`;
+        return `<div class="grid gap-1 text-sm font-semibold" data-lookup-name="${esc(filter.lookup)}" data-filter="${esc(filter.key)}"><label for="${id}">${esc(filter.label)}</label>
+            ${lookupHtml({ id, value: filter.selected?.value ?? "", text: filter.selected?.label ?? "", placeholder: t("all"), hiddenAttributes: `data-record-control="${esc(name)}"` })}</div>`;
+    }
+    if (filter.type === "date") return label(`<input type="date" dir="ltr" value="${esc(chosen(filter))}" data-record-control="${esc(name)}" class="${CONTROL} w-full">`);
+
+    return label(selectHtml(name, filter.default === "" ? [{ value: "", label: t("all") }, ...filter.options] : filter.options, chosen(filter)));
+}
+
+const selectHtml = (name, options, value) => `
+    <select data-record-control="${esc(name)}" class="${CONTROL} w-full">${options.map((option) =>
+        `<option value="${esc(option.value)}" ${option.value === value ? "selected" : ""}>${esc(option.label)}</option>`).join("")}</select>`;
+
+/** One or two filters are simply there. Of more, the first stays and the others fold away. */
+const foldedFilters = () => (state.meta.filters.length > 2 ? state.meta.filters.slice(1) : []);
+
+function markFilters() {
+    const on = (filter) => chosen(filter) !== filter.default;
+    state.markFilters(foldedFilters().filter(on).length, state.meta.filters.some(on));
+}
+
 function renderShell() {
     const { meta } = state;
-    const select = (name, label, options, value) => `
-        <label class="flex items-center gap-2 text-sm font-semibold">${esc(label)}
-            <select data-record-control="${esc(name)}" class="${CONTROL} max-w-[14rem]">${options.map((option) =>
-                `<option value="${esc(option.value)}" ${option.value === value ? "selected" : ""}>${esc(option.label)}</option>`).join("")}</select>
-        </label>`;
-
-    const date = (name, label) => `
-        <label class="flex items-center gap-2 text-sm font-semibold">${esc(label)}
-            <input type="date" dir="ltr" data-record-control="${esc(name)}" class="${CONTROL}">
-        </label>`;
+    const folded = foldedFilters();
+    const visible = meta.filters.slice(0, meta.filters.length - folded.length);
 
     root().innerHTML = `
         <div class="flex flex-wrap items-start justify-between gap-4">
@@ -152,19 +174,39 @@ function renderShell() {
             </div>
             ${meta.can_create ? `<button type="button" data-record-add class="w-full @md:w-auto ${PRIMARY}"><span aria-hidden="true">+</span>&nbsp;${esc(meta.add_label)}</button>` : ""}
         </div>
-        <search class="block w-full @xl:max-w-sm">
-            <label for="records-search" class="mb-1 block text-sm font-semibold">${esc(t("search"))}</label>
-            <input id="records-search" type="search" enterkeyhint="search" autocomplete="off" maxlength="100" dir="auto" class="w-full ${CONTROL}">
+        <search data-record-filters class="block space-y-3">
+            <div class="flex flex-wrap items-end gap-3">
+                <div class="min-w-0 flex-1 basis-60 @xl:max-w-sm">
+                    <label for="records-search" class="mb-1 block text-sm font-semibold">${esc(t("search"))}</label>
+                    <input id="records-search" type="search" enterkeyhint="search" autocomplete="off" maxlength="100" dir="auto" class="w-full ${CONTROL}">
+                </div>
+                ${visible.map((filter) => `<div class="w-48 max-w-full max-@sm:w-full">${filterHtml(filter)}</div>`).join("")}
+                ${meta.sorts.length > 1 ? `<label class="grid w-48 max-w-full gap-1 text-sm font-semibold max-@sm:w-full">${esc(t("sort"))}${selectHtml("sort", meta.sorts, state.sort || meta.sorts[0].value)}</label>` : ""}
+                ${folded.length ? filterButtonsHtml("records-filters") : ""}
+            </div>
+            <div id="records-filters" hidden class="glass-card grid gap-4 rounded-2xl p-4 @md:grid-cols-2 @3xl:grid-cols-3">${folded.map(filterHtml).join("")}</div>
         </search>
-        <div class="flex flex-wrap items-center gap-3">
-            ${meta.filters.map((filter) => filter.type === "date" ? date(`filter:${filter.key}`, filter.label) : select(`filter:${filter.key}`, filter.label,
-                filter.default === "" ? [{ value: "", label: t("all") }, ...filter.options] : filter.options, filter.default)).join("")}
-            ${meta.sorts.length > 1 ? select("sort", t("sort"), meta.sorts, meta.sorts[0].value) : ""}
-        </div>
         <p id="records-summary" role="status" class="text-sm text-slate-500 dark:text-slate-400"></p>
         <div id="records-bulk"></div>
         <div id="records-list" class="space-y-3 aria-busy:opacity-60"></div>
-        <nav id="records-pages" aria-label="${esc(t("pages"))}" class="flex items-center justify-center gap-3"></nav>`;
+        <nav id="records-pages" aria-label="${esc(t("pages"))}" class="flex flex-wrap items-center justify-center gap-3"></nav>`;
+
+    const filters = root().querySelector("[data-record-filters]");
+    state.markFilters = wireFilters(filters, () => {
+        state.filters = {};
+        // Drawn again from the defaults; what was typed in the search stays.
+        state.meta.filters.forEach((filter) => { filter.selected = null; });
+        const typed = filters.querySelector("#records-search").value;
+        renderShell();
+        root().querySelector("#records-search").value = typed;
+        root().querySelector("[data-filters-toggle]").click();
+        root().querySelector("[data-filters-toggle]").focus();
+        reload();
+    });
+    wireLookups(filters, (holder, item) => {
+        state.filters[holder.dataset.filter] = item ? String(item.value) : "";
+        reload();
+    });
 }
 
 function renderList() {
@@ -177,19 +219,13 @@ function renderList() {
 
     element.querySelector("#records-list").innerHTML = rows.length
         ? `<ul class="space-y-3">${rows.map(cardHtml).join("")}</ul>`
-        : `<p class="glass-card rounded-2xl p-8 text-center text-slate-500">${esc(t("empty"))}</p>`;
+        : emptyHtml(t("empty"));
 
-    const pageButton = (label, page, disabled) =>
-        `<button type="button" data-record-page="${page}" class="${SECONDARY}" ${disabled ? "disabled" : ""}>${esc(t(label))}</button>`;
-    element.querySelector("#records-pages").innerHTML = meta.total_pages > 1
-        ? pageButton("previous", meta.current_page - 1, meta.current_page <= 1)
-            + `<span class="text-sm">${esc(t("page_of", { page: meta.current_page, total: meta.total_pages }))}</span>`
-            + pageButton("next", meta.current_page + 1, meta.current_page >= meta.total_pages)
-        : "";
+    renderPager(element.querySelector("#records-pages"), { page: meta.current_page, pages: meta.total_pages, total: meta.found, size: meta.per_page, sizes: meta.page_sizes });
+    markFilters();
 }
 
-const badgesHtml = (badges = []) => badges.map(([text, tone]) =>
-    `<span class="rounded-full px-2.5 py-0.5 text-xs font-bold ${TONES[tone] ?? TONES.muted}">${esc(text)}</span>`).join("");
+const badgesHtml = (badges = []) => badges.map(([text, tone]) => badgeHtml(text, tone)).join("");
 
 function cardHtml(row) {
     const button = (kind, label) =>
@@ -222,7 +258,10 @@ const focusRow = ({ id, kind }) =>
 
 function onListChange(event) {
     const control = event.target.closest("[data-record-control]");
-    if (control) {
+    if (event.target.matches("[data-page-size]")) {
+        state.size = Number(event.target.value);
+        reload();
+    } else if (control) {
         const [type, name] = control.dataset.recordControl.split(":");
         type === "sort" ? (state.sort = control.value) : (state.filters[name] = control.value);
         reload();
@@ -239,11 +278,11 @@ function onListClick(event) {
     const data = button.dataset;
 
     if ("recordAdd" in data) openForm(null);
-    else if ("recordRetry" in data) load();
-    else if (data.recordPage) {
-        state.page = Number(data.recordPage);
+    else if ("retry" in data) load();
+    else if (data.page) {
+        state.page = Number(data.page);
         state.selected.clear();
-        load();
+        load().then(() => showListTop(root()?.querySelector("#records-list")));
     } else if (data.recordView) openDetail(Number(data.recordView));
     else if (data.recordEdit) openForm(Number(data.recordEdit));
     else if (data.bulk) {
@@ -260,7 +299,7 @@ async function fetchRecord(id) {
         const { data } = await OperationsAPI.request(url(id === null ? "/new" : `/${id}`), "GET", null, 20_000);
         return data;
     } catch (error) {
-        OperationsUI.toast(access(error) ?? esc(error.message || t("load_failed")), "error");
+        OperationsUI.toast(problemText(t, error, t("load_failed")), "error");
         load();
         return null;
     }
@@ -342,23 +381,9 @@ function renderDetail(record) {
 // ─── Fields ──────────────────────────────────────────────────────────────
 
 const fieldId = (name) => `${DIALOG_ID}-${name}`;
-/** Dropdowns longer than this can be narrowed by typing. */
-const LONG_LIST = 12;
-const longLists = new Map();
 
 const optionsHtml = (options, value) => `<option value="">${esc(t("choose"))}</option>${options.map((option) =>
     `<option value="${esc(option.value)}" ${String(value ?? "") === option.value ? "selected" : ""}>${esc(option.label)}</option>`).join("")}`;
-
-/** Keeps the chosen one listed whatever is typed; a single match is chosen. */
-function narrow(box) {
-    const select = document.getElementById(box.dataset.narrow);
-    const term = box.value.trim().toLocaleLowerCase();
-    const found = longLists.get(box.dataset.narrow).filter((option) => !term || option.value === select.value || option.label.toLocaleLowerCase().includes(term));
-    const matches = found.filter((option) => option.value !== select.value);
-    const value = term && !select.value && matches.length === 1 ? matches[0].value : select.value;
-    select.innerHTML = optionsHtml(found, value);
-    if (value) select.dispatchEvent(new Event("change", { bubbles: true }));
-}
 
 /** name: the form name (`name[en]`), key: the name the server reports errors under (`name.en`). */
 function controlHtml(field, name, key, value, dir = "auto") {
@@ -366,11 +391,13 @@ function controlHtml(field, name, key, value, dir = "auto") {
     const common = `id="${id}" name="${name}" data-name="${key}" aria-describedby="${DIALOG_ID}-error-${key}" ${field.required ? "required" : ""} ${field.disabled ? "disabled" : ""}`;
 
     if (field.type === "select") {
-        const select = `<select ${common} class="${INPUT}">${optionsHtml(field.options, value)}</select>`;
-        if (field.options.length <= LONG_LIST) return select;
-
-        longLists.set(id, field.options);
-        return `<input type="search" data-narrow="${id}" autocomplete="off" dir="auto" aria-label="${esc(`${t("search")}: ${field.label}`)}" placeholder="${esc(t("search"))}" class="${INPUT} mb-2" ${field.disabled ? "disabled" : ""}>${select}`;
+        return `<select ${common} class="${INPUT}">${optionsHtml(field.options, value)}</select>`;
+    }
+    if (field.type === "lookup") {
+        return `<div data-lookup-name="${esc(field.lookup)}">${lookupHtml({
+            id, name, key, value: value ?? "", text: value ? field.selected?.label ?? "" : "", required: field.required, disabled: field.disabled,
+            describedBy: `${DIALOG_ID}-error-${key}`,
+        })}</div>`;
     }
     if (field.type === "textarea") {
         return `<textarea ${common} dir="${dir}" rows="4" ${field.max ? `maxlength="${field.max}"` : ""} class="${INPUT}">\n${esc(value)}</textarea>`;
@@ -489,20 +516,17 @@ function formData(form) {
 }
 
 function wireForm(form) {
+    wireLookups(form);
     // A toolbar press must not take the focus: the selected words would be forgotten.
     form.addEventListener("mousedown", (event) => {
         if (event.target.closest("[data-command]")) event.preventDefault();
     });
     form.addEventListener("input", (event) => {
-        if (event.target.dataset.narrow) return narrow(event.target);
         const rich = event.target.closest("[data-rich]");
         if (rich) {
             const editor = rich.querySelector("[contenteditable]");
             rich.querySelector("textarea").value = editor.textContent.trim() || editor.querySelector("img,li") ? editor.innerHTML : "";
         }
-    });
-    form.addEventListener("keydown", (event) => {
-        if (event.key === "Enter" && event.target.dataset.narrow) event.preventDefault();
     });
     form.addEventListener("change", (event) => {
         const { file, remove } = event.target.dataset;
@@ -558,6 +582,7 @@ function onDialogClick(event) {
         const rows = button.closest("[data-repeater]").querySelector("[data-rows]");
         open.rowIndex += 1;
         rows.insertAdjacentHTML("beforeend", repeaterRowHtml(field, open.rowIndex));
+        wireLookups(rows.lastElementChild);
         rows.lastElementChild.querySelector("input,select,textarea")?.focus();
         form.dispatchEvent(new Event("input"));
     } else if ("rowRemove" in data) {
@@ -598,7 +623,7 @@ function renderForm(record) {
         record.fields.map((field) => fieldHtml(field, values ? values[field.name] : field.default)).join("") + submitRowHtml(DIALOG_ID, t),
         record.fields, saveForm);
     dialog.watch(form);
-    form.querySelector("input:not([type=file]):not(:disabled),select,textarea:not([hidden])")?.focus();
+    form.querySelector("input:not([type=file],[type=hidden]):not(:disabled),select,textarea:not([hidden])")?.focus();
 }
 
 /** Runs a request from inside the dialog; it stays open with the reason when the server says no. */
@@ -616,7 +641,7 @@ async function submit(form, request) {
         await load();
         dialog.editor.saving = false;
         dialog.close();
-        OperationsUI.toast(esc(result.message), "success");
+        OperationsUI.toast(result.message, "success");
     } catch (error) {
         dialog.editor.saving = false;
         button.disabled = false;
@@ -660,5 +685,5 @@ function openAction(action, ids) {
         submit(node, () => send(ids ? `/bulk/${action.key}` : `/${record.id}/${action.key}`, body));
     });
     if (action.fields.length) dialog.watch(form);
-    form.querySelector(action.fields.length ? "input,select,textarea" : "[data-close].min-h-11")?.focus();
+    form.querySelector(action.fields.length ? "input:not([type=hidden]),select,textarea" : "[data-close].min-h-11")?.focus();
 }

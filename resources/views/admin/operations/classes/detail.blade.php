@@ -14,7 +14,7 @@
     <div id="class-detail" data-class-id="{{ $class->id }}" class="mx-auto max-w-7xl space-y-6">
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
-                <a href="{{ route('admin.operations.index') }}#classes" class="text-sm font-semibold text-primary-600 hover:text-primary-700">← {{ __('dashboard.operations_ui.classes.title') }}</a>
+                <a href="{{ route('admin.operations.index') }}#classes" class="inline-flex min-h-9 items-center text-sm font-semibold text-primary-600 hover:text-primary-700">← {{ __('dashboard.operations_ui.classes.title') }}</a>
                 <h2 class="mt-2 text-3xl font-bold tracking-tight">{{ $title }}</h2>
                 <p class="mt-1 text-slate-500">{{ $class->category?->getTranslation('name', $locale, false) ?: $class->category?->getTranslation('name', 'en') }}</p>
             </div>
@@ -43,7 +43,7 @@
             <span>{{ __('dashboard.operations_ui.classes.past_count') }}: <b>{{ max(0, $sessions->total() - $upcoming) }}</b></span>
             @if($upcoming > 0 && ! $class->trashed())
                 <details class="order-last w-full">
-                    <summary class="cursor-pointer font-bold text-primary-600">{{ __('dashboard.operations_ui.classes.apply_capacity') }}</summary>
+                    <summary class="cursor-pointer py-2 font-bold text-primary-600">{{ __('dashboard.operations_ui.classes.apply_capacity') }}</summary>
                     <form id="class-capacity-form" data-class-id="{{ $class->id }}" class="mt-3 grid gap-3 sm:max-w-md">
                         <p class="text-slate-500">{{ __('dashboard.operations_ui.classes.apply_capacity_hint', ['count' => $upcoming]) }}</p>
                         <label class="font-medium">{{ __('dashboard.operations_ui.classes.capacity') }}
@@ -56,7 +56,7 @@
                     </form>
                 </details>
             @endif
-            <a href="{{ route('admin.operations.index') }}#booking-sessions/class={{ $class->id }}" class="ms-auto font-bold text-primary-600">{{ __('dashboard.operations_ui.classes.booked_seats') }} →</a>
+            <a href="{{ route('admin.operations.index') }}#booking-sessions/class={{ $class->id }}" class="ms-auto inline-flex min-h-9 items-center font-bold text-primary-600">{{ __('dashboard.operations_ui.classes.booked_seats') }} →</a>
         </div>
 
         <div class="glass-card rounded-2xl p-6">
@@ -106,12 +106,12 @@
                     <button type="button" data-session-add class="rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-primary-700">{{ $t('add_session') }}</button>
                 @endunless
             </div>
-            <div class="overflow-x-auto">
+            <div class="overflow-x-auto" tabindex="0" role="region" aria-label="{{ $t('sessions_title') }}">
                 <table class="w-full min-w-[620px] text-start text-sm">
                     <thead class="bg-slate-50 text-xs font-bold uppercase tracking-wide text-slate-500 dark:bg-slate-800/50">
                         <tr>
                             @foreach(['date', 'time', 'capacity', 'bookings', 'status', 'table_actions'] as $column)
-                                <th class="px-4 py-4 text-start">{{ $t($column) }}</th>
+                                <th scope="col" class="px-4 py-4 text-start">{{ $t($column) }}</th>
                             @endforeach
                         </tr>
                     </thead>

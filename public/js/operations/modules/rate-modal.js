@@ -140,7 +140,7 @@ function render() {
                            class="flex-1 min-w-0 rounded-lg border ${error ? "border-rose-400" : "border-slate-200 dark:border-slate-700"} bg-transparent px-3 py-2 text-sm text-end tabular-nums">
                     <span class="text-sm font-semibold">${esc(c.code)}</span>
                 </div>
-                <p id="${fieldId}-hint" class="text-xs text-slate-400">
+                <p id="${fieldId}-hint" class="text-xs text-slate-600 dark:text-slate-300">
                     ${t("current")}: <span class="tabular-nums">${esc(groupDigits(current))}</span> · ${esc(t("hint", { decimals }))}
                 </p>
                 ${error ? `<p id="${errorId}" class="text-xs text-rose-600">${esc(error)}</p>` : ""}
@@ -180,7 +180,7 @@ function historyHtml() {
         ? `<nav aria-label="${esc(t("history_nav"))}" class="flex items-center justify-between gap-2 pt-2 text-xs">
                 <button type="button" data-history-page="${page - 1}" aria-describedby="${DIALOG_ID}-history-status" ${page <= 1 ? "disabled" : ""}
                         class="px-3 py-1.5 rounded-lg font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed">${t("history_prev")}</button>
-                <span id="${DIALOG_ID}-history-status" class="text-slate-400 tabular-nums">${esc(t("history_page", { current: page, last: pages }))}</span>
+                <span id="${DIALOG_ID}-history-status" class="text-slate-600 dark:text-slate-300 tabular-nums">${esc(t("history_page", { current: page, last: pages }))}</span>
                 <button type="button" data-history-page="${page + 1}" aria-describedby="${DIALOG_ID}-history-status" ${page >= pages ? "disabled" : ""}
                         class="px-3 py-1.5 rounded-lg font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed">${t("history_next")}</button>
            </nav>`
@@ -189,7 +189,7 @@ function historyHtml() {
     return `
         <section id="${DIALOG_ID}-history-section" aria-labelledby="${DIALOG_ID}-history" ${state.historyLoading ? 'aria-busy="true"' : ""}
                  class="pt-2 border-t border-slate-200 dark:border-slate-800">
-            <h2 id="${DIALOG_ID}-history" class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">${t("history_title")}</h2>
+            <h2 id="${DIALOG_ID}-history" class="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-2">${t("history_title")}</h2>
             ${historyListHtml()}
             ${pager}
         </section>`;
@@ -203,19 +203,19 @@ function historyListHtml() {
     });
 
     return items.length === 0
-        ? `<p class="text-xs text-slate-400">${t("history_empty")}</p>`
+        ? `<p class="text-xs text-slate-600 dark:text-slate-300">${t("history_empty")}</p>`
         : `<ol class="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
             ${items.map((h) => `
                 <li class="py-2 flex flex-wrap items-center justify-between gap-2">
                     <span class="tabular-nums">
                         <span class="font-semibold">${esc(h.currency_code ?? "")}</span>
                         ${h.old_rate === null
-                            ? `<span class="text-slate-400">${t("first_rate")}</span>`
-                            : `<span class="text-slate-400 line-through">${esc(groupDigits(trimRate(h.old_rate)))}</span>`}
+                            ? `<span class="text-slate-600 dark:text-slate-300">${t("first_rate")}</span>`
+                            : `<span class="text-slate-600 dark:text-slate-300 line-through">${esc(groupDigits(trimRate(h.old_rate)))}</span>`}
                         → <span class="font-bold">${esc(groupDigits(trimRate(h.new_rate)))}</span>
                         ${changeBadge(h.old_rate, h.new_rate)}
                     </span>
-                    <span class="text-slate-400">
+                    <span class="text-slate-600 dark:text-slate-300">
                         ${h.changed_at ? `<time datetime="${esc(h.changed_at)}">${esc(formatter.format(new Date(h.changed_at)))}</time>` : ""}
                         ${h.changed_by ? ` · ${t("by")} ${esc(h.changed_by)}` : ""}
                     </span>
@@ -272,7 +272,7 @@ function changeBadge(oldRate, newRate) {
     if (!oldRate || !(before > 0) || !(after > 0)) return "";
 
     const pct = ((after - before) / before) * 100;
-    const tone = pct > 0 ? "text-rose-600" : pct < 0 ? "text-emerald-600" : "text-slate-400";
+    const tone = pct > 0 ? "text-rose-600" : pct < 0 ? "text-emerald-600" : "text-slate-600 dark:text-slate-300";
 
     return `<span class="${tone}">(${pct > 0 ? "+" : ""}${pct.toFixed(2)}%)</span>`;
 }

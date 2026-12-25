@@ -37,21 +37,21 @@ function choices(row) {
 function rowHtml(row) {
     const editable = row.status === 'reserved' && (row.can_cancel || row.can_mark_attended || row.can_mark_missed);
     const badge = row.inside_cancel_window
-        ? `<span class="ml-2 text-[10px] font-bold uppercase text-amber-600">${escapeHtml(L('sessions_inside_window'))}</span>`
+        ? `<span class="ms-2 text-[10px] font-bold uppercase text-amber-700 dark:text-amber-400">${escapeHtml(L('sessions_inside_window'))}</span>`
         : '';
 
     return `
         <tr data-bs-row="${row.id}" class="border-t border-slate-100 dark:border-slate-800">
             <td class="px-3 py-3 text-sm">
                 <div class="font-bold">${escapeHtml(row.class_title ?? '—')}</div>
-                <div class="text-xs text-slate-400">${escapeHtml(row.instructor_name ?? '')}</div>
+                <div class="text-xs text-slate-600 dark:text-slate-300">${escapeHtml(row.instructor_name ?? '')}</div>
                 ${row.category_name ? `<span class="mt-1 inline-block rounded-full bg-primary-50 dark:bg-primary-900/30 px-2 py-0.5 text-[10px] font-bold text-primary-700 dark:text-primary-300">${escapeHtml(row.category_name)}</span>` : ''}
             </td>
             <td class="px-3 py-3 text-sm text-slate-500">${escapeHtml(row.date ?? '')} ${escapeHtml(row.starts_at ?? '')}${badge}</td>
             <td class="px-3 py-3 text-sm font-medium">${escapeHtml(statusLabel(row))}</td>
             <td class="px-3 py-3">
                 ${editable ? `
-                <select data-bs-select="${row.id}" onchange="window.bookingSessionsRowChanged(${row.id})"
+                <select data-bs-select="${row.id}" aria-label="${escapeHtml(`${L('sessions_col_status')}: ${row.class_title ?? ''}, ${row.date ?? ''}`)}" onchange="window.bookingSessionsRowChanged(${row.id})"
                         class="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-sm">
                     ${choices(row)}
                 </select>
@@ -78,18 +78,18 @@ function queuedHtml() {
     return `<ul class="mt-2 space-y-1 text-xs">${current.adds.map((a, i) => `
         <li class="flex items-center justify-between rounded-lg bg-emerald-50 dark:bg-emerald-900/20 px-3 py-1.5">
             <span>${escapeHtml(a.label)} &middot; <strong>${escapeHtml(L('add_as_' + a.status))}</strong></span>
-            <button type="button" onclick="window.bookingSessionsUnqueue(${i})" class="font-bold text-rose-600">&times;</button>
+            <button type="button" onclick="window.bookingSessionsUnqueue(${i})" aria-label="${escapeHtml(`${window.__('operations_ui.records.remove_row')}: ${a.label}`)}" class="h-9 w-9 text-lg font-bold text-rose-600">&times;</button>
         </li>`).join('')}</ul>`;
 }
 
 function foundHtml() {
-    if (current.found.length === 0) return `<p class="py-3 text-center text-xs text-slate-400">${escapeHtml(L('add_none'))}</p>`;
+    if (current.found.length === 0) return `<p class="py-3 text-center text-xs text-slate-600 dark:text-slate-300">${escapeHtml(L('add_none'))}</p>`;
     return current.found.map((c) => `
         <div class="flex items-center justify-between gap-2 px-3 py-2">
             <div class="min-w-0 text-xs"><div class="font-bold truncate">${escapeHtml(c.title)}</div>
-                <div class="text-slate-400">${escapeHtml(c.start_time)} &middot; ${escapeHtml(c.instructor ?? '')}</div></div>
+                <div class="text-slate-600 dark:text-slate-300">${escapeHtml(c.start_time)} &middot; ${escapeHtml(c.instructor ?? '')}</div></div>
             <div class="flex shrink-0 gap-1">
-                <select data-bs-add-status="${c.id}" class="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-1 py-1 text-xs">
+                <select data-bs-add-status="${c.id}" aria-label="${escapeHtml(`${L('sessions_col_status')}: ${c.title}, ${c.start_time}`)}" class="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-1 py-1 text-xs">
                     <option value="reserved">${escapeHtml(L('add_as_reserved'))}</option>
                     <option value="attended">${escapeHtml(L('add_as_attended'))}</option>
                     <option value="missed">${escapeHtml(L('add_as_missed'))}</option>
@@ -104,7 +104,7 @@ function addSectionHtml() {
         <div class="mt-5 rounded-2xl border-2 border-slate-100 dark:border-slate-800 p-3">
             <h5 class="mb-2 text-xs font-bold uppercase text-slate-500">${escapeHtml(L('add_title'))}</h5>
             <div class="flex flex-wrap gap-2">
-                <input type="date" id="bs-add-date" value="${today()}" onchange="window.bookingSessionsSearch()"
+                <input type="date" id="bs-add-date" aria-label="${escapeHtml(L('sessions_col_when'))}" value="${today()}" onchange="window.bookingSessionsSearch()"
                        class="min-w-0 flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs">
                 ${selectHtml('bs-add-instructor', L('add_all_instructors'), current.options?.instructors, 'window.bookingSessionsSearch')}
                 ${selectHtml('bs-add-category', L('add_all_categories'), current.options?.categories, 'window.bookingSessionsSearch')}
@@ -116,10 +116,10 @@ function addSectionHtml() {
 
 function render() {
     const table = current.rows.length === 0
-        ? `<p class="py-6 text-center text-slate-400 italic">${escapeHtml(L('sessions_empty'))}</p>`
+        ? `<p class="py-6 text-center text-slate-600 dark:text-slate-300 italic">${escapeHtml(L('sessions_empty'))}</p>`
         : `<div class="overflow-x-auto">
-            <table class="w-full text-left">
-                <thead><tr class="text-xs uppercase text-slate-400">
+            <table class="w-full text-start">
+                <thead><tr class="text-xs uppercase text-slate-600 dark:text-slate-300">
                     <th class="px-3 py-2">${escapeHtml(L('sessions_col_class'))}</th>
                     <th class="px-3 py-2">${escapeHtml(L('sessions_col_when'))}</th>
                     <th class="px-3 py-2">${escapeHtml(L('sessions_col_status'))}</th>

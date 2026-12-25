@@ -23,12 +23,14 @@ final readonly class ListRecordsAction
     {
         return $this->respond(function () use ($request): JsonResponse {
             $screen = $request->screen();
+            $chosen = array_map(strval(...), $request->validated('filters') ?? []);
             $page = $this->records->list(
                 $screen,
                 (string) $request->validated('search'),
-                array_map(strval(...), $request->validated('filters') ?? []),
+                $chosen,
                 $request->validated('sort'),
                 (int) ($request->validated('page') ?? 1),
+                (int) ($request->validated('per_page') ?? Screen::PER_PAGE),
             );
 
             return $this->success(
@@ -43,11 +45,15 @@ final readonly class ListRecordsAction
                         'label' => $filter['label'],
                         'type' => $filter['type'] ?? 'select',
                         'default' => (string) ($filter['default'] ?? ''),
+                        'lookup' => $filter['lookup'] ?? null,
+                        'selected' => isset($filter['lookup']) ? $screen->lookups()[$filter['lookup']]->find($chosen[$key] ?? null) : null,
                         'options' => collect($filter['options'])->map(fn (string $label, int|string $value): array => ['value' => (string) $value, 'label' => $label])->values(),
                     ])->values(),
                     'sorts' => collect($screen->sorts())->map(fn (array $sort, string $key): array => ['value' => $key, 'label' => $sort[0]])->values(),
                     'bulk' => array_map(fn (Action $action): array => $action->toArray(), $screen->bulkActions()),
                     'current_page' => $page->currentPage(),
+                    'per_page' => $page->perPage(),
+                    'page_sizes' => Screen::PAGE_SIZES,
                     'total_pages' => $page->lastPage(),
                     'found' => $page->total(),
                     'limits' => ['photo_bytes' => UploadLimit::imageBytes(), 'photo_megabytes' => UploadLimit::imageMegabytes()],

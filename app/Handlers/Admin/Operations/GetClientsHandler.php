@@ -6,12 +6,15 @@ namespace App\Handlers\Admin\Operations;
 
 use App\Commands\Admin\Operations\GetClientsCommand;
 use App\Models\User;
+use App\Support\Operations\DatabaseSearch;
 use Illuminate\Contracts\Pagination\CursorPaginator as CursorPaginatorContract;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\Cursor;
 
 final readonly class GetClientsHandler
 {
+    private const SEARCHABLE = ['fullname', 'phone_number', 'email'];
+
     public function handle(GetClientsCommand $command): LengthAwarePaginator|CursorPaginatorContract
     {
         if ($command->pagination === 'cursor') {
@@ -30,12 +33,7 @@ final readonly class GetClientsHandler
             ->when($command->withValidFcm, fn ($q) => $q->whereHas('settings', function ($q) {
                 $q->whereNotNull('fcm_token')->where('fcm_token', '!=', '');
             }))
-            ->when($command->search, function ($q) use ($command) {
-                $q->where(function ($subQ) use ($command) {
-                    $subQ->where('fullname', 'like', "%{$command->search}%")
-                        ->orWhere('phone_number', 'like', "%{$command->search}%");
-                });
-            })
+            ->tap(fn ($q) => DatabaseSearch::apply($q, self::SEARCHABLE, (string) $command->search))
             ->select(['id', 'fullname', 'phone_number'])
             ->orderBy('id')
             ->cursorPaginate(
@@ -48,17 +46,16 @@ final readonly class GetClientsHandler
 
     private function offsetMode(GetClientsCommand $command): LengthAwarePaginator
     {
-        return User::with(['bookings.package', 'activeCreditBooking.package', 'frozenCreditBooking.package', 'bookingSessions'])
+        return User::with(['bookings.package', 'activeCreditBooking.package', 'frozenCreditBooking.package'])
             ->customers()
+            ->withCount([
+                'bookingSessions as sessions_attended_count' => fn ($q) => $q->where('attendance_status', 'attended'),
+                'bookingSessions as sessions_cancelled_count' => fn ($q) => $q->where('booking_sessions.status', 'cancelled'),
+            ])
             ->when($command->withValidFcm, fn ($q) => $q->whereHas('settings', function ($q) {
                 $q->whereNotNull('fcm_token')->where('fcm_token', '!=', '');
             }))
-            ->when($command->search, function ($q) use ($command) {
-                $q->where(function ($subQ) use ($command) {
-                    $subQ->where('fullname', 'like', "%{$command->search}%")
-                        ->orWhere('phone_number', 'like', "%{$command->search}%");
-                });
-            })
+            ->tap(fn ($q) => DatabaseSearch::apply($q, self::SEARCHABLE, (string) $command->search))
             ->when($command->filter === 'most_attended' || $command->filter === 'best_user', function ($q) {
                 $q->withCount(['bookingSessions as attended_count' => function ($query) {
                     $query->where('attendance_status', 'attended');
@@ -77,6 +74,8 @@ final readonly class GetClientsHandler
             ->when(! $command->filter, function ($q) {
                 $q->latest();
             })
+            // Equal values must not move between pages.
+            ->orderByDesc('users.id')
             ->paginate($command->perPage, ['*'], 'page', $command->page);
     }
 }

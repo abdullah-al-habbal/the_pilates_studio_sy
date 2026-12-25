@@ -1,4 +1,6 @@
 import { localDateValue } from './pickers.js';
+import { DANGER, LABEL, PAGE_SIZES, SECONDARY, badgeHtml, checkboxHtml, esc as escapeHtml, failedHtml, handleSelection, renderBulkBar, renderPager, showListTop, wireFilters } from './shared/records.js';
+import { classOptionSource, lookupHtml, wireLookup } from './shared/lookup.js';
 
 const state = {
     options: null,
@@ -11,13 +13,13 @@ const state = {
     scope: 'active',
     sort: 'newest',
     upcoming: '',
+    rows: [],
     selected: new Set(),
+    markFilters: () => {},
     wizard: null,
     listRequestId: 0,
     popstateBound: false,
 };
-
-const perPageOptions = [10, 20, 50];
 
 let searchTimer = null;
 
@@ -25,10 +27,6 @@ const t = (key, fallback) => {
     const value = window.__(`operations_ui.classes.${key}`);
     return value === `operations_ui.classes.${key}` ? fallback : value;
 };
-
-const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-}[char]));
 
 const display = (translated) => translated?.[document.documentElement.lang?.startsWith('ar') ? 'ar' : 'en']
     || translated?.en || translated?.ar || '';
@@ -52,76 +50,110 @@ async function ensureOptions() {
     return state.options;
 }
 
+/** The dropdowns of the list: which part of the state each one sets, and its value when it filters nothing. */
+const CONTROLS = {
+    'classes-status-filter': ['status', ''],
+    'classes-instructor-filter': ['instructorId', ''],
+    'classes-category-filter': ['categoryId', ''],
+    'classes-scope-filter': ['scope', 'active'],
+    'classes-upcoming-filter': ['upcoming', ''],
+    'classes-sort': ['sort', 'newest'],
+};
+const FOLDED = ['instructorId', 'categoryId', 'scope', 'upcoming'];
+
 export async function initClassesTab() {
     const search = document.getElementById('classes-search');
-    const status = document.getElementById('classes-status-filter');
-    const instructor = document.getElementById('classes-instructor-filter');
-    const category = document.getElementById('classes-category-filter');
-    const scope = document.getElementById('classes-scope-filter');
-    const perPage = document.getElementById('classes-per-page');
-    const create = document.getElementById('classes-create-button');
-    if (!search || !status || !instructor || !category || !scope || !perPage || !create) return;
+    if (!search) return;
 
     hydrateListStateFromUrl();
 
     try {
         const options = await ensureOptions();
-        status.innerHTML = `<option value="">${escapeHtml(t('all_statuses', 'All statuses'))}</option>${options.statuses.map((item) => `<option value="${item.value}">${escapeHtml(item.label)}</option>`).join('')}`;
-        instructor.innerHTML = `<option value="">${escapeHtml(t('all_instructors', 'All instructors'))}</option>${(options.instructors ?? []).map((item) => `<option value="${item.id}">${escapeHtml(item.name)}</option>`).join('')}`;
-        category.innerHTML = `<option value="">${escapeHtml(t('all_categories', 'All categories'))}</option>${(options.categories ?? []).map((item) => `<option value="${item.id}">${escapeHtml(item.name)}</option>`).join('')}`;
+        if (!search.isConnected) return; // Another tab may have been opened meanwhile.
+        const fill = (id, all, items) => {
+            document.getElementById(id).innerHTML = `<option value="">${escapeHtml(all)}</option>${items.map(([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`).join('')}`;
+        };
+        fill('classes-status-filter', t('all_statuses', 'All statuses'), options.statuses.map((item) => [item.value, item.label]));
+        fill('classes-instructor-filter', t('all_instructors', 'All instructors'), (options.instructors ?? []).map((item) => [item.id, item.name]));
+        fill('classes-category-filter', t('all_categories', 'All categories'), (options.categories ?? []).map((item) => [item.id, item.name]));
     } catch (error) {
-        OperationsUI.toast(error.message, 'error');
+        const body = document.getElementById('classes-table-body');
+        if (!body) return;
+        body.innerHTML = `<tr><td colspan="5">${failedHtml(error)}</td></tr>`;
+        body.querySelector('[data-retry]').addEventListener('click', () => initClassesTab());
         return;
     }
-
-    // Another tab may have been opened while the options were loading.
-    if (!search.isConnected) return;
 
     normalizeListState();
     syncListControls();
     syncListUrl({ replace: true });
     bindPopstateListener();
+    state.selected.clear();
 
-    search.addEventListener('input', () => {
-        clearTimeout(searchTimer);
-        state.search = search.value;
-        state.page = 1;
-        syncListUrl({ replace: true });
-        searchTimer = setTimeout(loadClasses, 250);
-    });
-    status.addEventListener('change', () => { state.status = status.value; state.page = 1; syncListUrl(); loadClasses(); });
-    instructor.addEventListener('change', () => { state.instructorId = instructor.value; state.page = 1; syncListUrl(); loadClasses(); });
-    category.addEventListener('change', () => { state.categoryId = category.value; state.page = 1; syncListUrl(); loadClasses(); });
-    scope.addEventListener('change', () => { state.scope = scope.value; state.page = 1; syncListUrl(); loadClasses(); });
-    perPage.addEventListener('change', () => {
-        state.perPage = Number(perPage.value);
+    const changed = () => {
         state.page = 1;
         syncListUrl();
         loadClasses();
-    });
-    const sort = document.getElementById('classes-sort');
-    const upcoming = document.getElementById('classes-upcoming-filter');
-    state.selected.clear();
-    sort.value = state.sort;
-    upcoming.value = state.upcoming;
-    sort.addEventListener('change', () => { state.sort = sort.value; state.page = 1; loadClasses(); });
-    upcoming.addEventListener('change', () => { state.upcoming = upcoming.value; state.page = 1; loadClasses(); });
-    document.getElementById('classes-select-all').addEventListener('change', (event) => {
-        document.querySelectorAll('[data-class-select]').forEach((box) => {
-            box.checked = event.currentTarget.checked;
-            box.checked ? state.selected.add(box.dataset.classSelect) : state.selected.delete(box.dataset.classSelect);
-        });
-        renderBulk();
-    });
-    document.querySelectorAll('[data-classes-bulk]').forEach((button) => button.addEventListener('click', () => {
-        const action = button.dataset.classesBulk;
-        const message = `${button.textContent.trim()} (${state.selected.size})?`;
-        confirmMutation(message, async () => {
-            await OperationsAPI.request(`/admin/operations/classes/bulk/${action}`, 'POST', { ids: [...state.selected].map(Number) });
-            state.selected.clear();
-        });
+    };
+    const scheduleSearch = () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => {
+            if (search.value.trim() === state.search) return;
+            state.search = search.value.trim();
+            state.page = 1;
+            syncListUrl({ replace: true });
+            loadClasses();
+        }, 300);
+    };
+    search.addEventListener('input', (event) => event.isComposing || scheduleSearch());
+    search.addEventListener('compositionend', scheduleSearch);
+    Object.entries(CONTROLS).forEach(([id, [key]]) => document.getElementById(id).addEventListener('change', (event) => {
+        state[key] = event.target.value;
+        changed();
     }));
-    create.addEventListener('click', () => openWizard());
+    state.markFilters = wireFilters(document.getElementById('classes-filter-bar'), () => {
+        Object.values(CONTROLS).forEach(([key, fallback]) => { if (key !== 'sort') state[key] = fallback; });
+        syncListControls();
+        changed();
+    });
+
+    const pager = document.getElementById('classes-pagination');
+    pager.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-page]');
+        if (!button) return;
+        state.page = Number(button.dataset.page);
+        syncListUrl();
+        loadClasses().then(() => showListTop(document.getElementById('classes-list')));
+    });
+    pager.addEventListener('change', (event) => {
+        if (!event.target.matches('[data-page-size]')) return;
+        state.perPage = Number(event.target.value);
+        changed();
+    });
+
+    const list = document.getElementById('classes-list');
+    list.addEventListener('change', (event) => {
+        if (!handleSelection(event, state.rows, state.selected)) return;
+        const all = 'selectAll' in event.target.dataset;
+        if (all) list.querySelectorAll('[data-select]').forEach((box) => { box.checked = event.target.checked; });
+        renderBulk();
+        if (all) list.querySelector('[data-select-all]')?.focus();
+    });
+    list.addEventListener('click', onListClick);
+    list.addEventListener('keydown', (event) => {
+        const menu = event.target.closest('details[open]');
+        if (event.key !== 'Escape' || !menu) return;
+        menu.open = false;
+        menu.querySelector('summary').focus();
+    });
+    // One row's menu at a time; pressing elsewhere closes it.
+    if (!state.menusBound) {
+        state.menusBound = true;
+        document.addEventListener('click', (event) => document.querySelectorAll('#classes-list details[open]').forEach((menu) => {
+            if (!menu.contains(event.target)) menu.open = false;
+        }));
+    }
+    document.getElementById('classes-create-button').addEventListener('click', () => openWizard());
     loadClasses();
 }
 
@@ -135,8 +167,10 @@ function hydrateListStateFromUrl() {
     state.instructorId = params.get('instructor_id') ?? '';
     state.categoryId = params.get('category_id') ?? '';
     state.scope = params.get('scope') ?? 'active';
+    state.upcoming = params.get('upcoming') ?? '';
+    state.sort = params.get('sort') ?? 'newest';
     state.page = Number.isInteger(page) && page > 0 ? page : 1;
-    state.perPage = perPageOptions.includes(perPage) ? perPage : 20;
+    state.perPage = PAGE_SIZES.includes(perPage) ? perPage : 20;
 }
 
 function normalizeListState() {
@@ -146,22 +180,18 @@ function normalizeListState() {
     if (!knownIds(state.options?.instructors).includes(state.instructorId)) state.instructorId = '';
     if (!knownIds(state.options?.categories).includes(state.categoryId)) state.categoryId = '';
     if (!['active', 'all', 'trashed'].includes(state.scope)) state.scope = 'active';
+    if (!['yes', 'no'].includes(state.upcoming)) state.upcoming = '';
+    const sorts = [...(document.getElementById('classes-sort')?.options ?? [])].map((option) => option.value);
+    if (!sorts.includes(state.sort)) state.sort = 'newest';
 }
 
 function syncListControls() {
     const search = document.getElementById('classes-search');
-    const status = document.getElementById('classes-status-filter');
-    const instructor = document.getElementById('classes-instructor-filter');
-    const category = document.getElementById('classes-category-filter');
-    const scope = document.getElementById('classes-scope-filter');
-    const perPage = document.getElementById('classes-per-page');
-
     if (search) search.value = state.search;
-    if (status) status.value = state.status;
-    if (instructor) instructor.value = state.instructorId;
-    if (category) category.value = state.categoryId;
-    if (scope) scope.value = state.scope;
-    if (perPage) perPage.value = String(state.perPage);
+    Object.entries(CONTROLS).forEach(([id, [key]]) => {
+        const control = document.getElementById(id);
+        if (control) control.value = state[key];
+    });
 }
 
 function syncListUrl({ replace = false } = {}) {
@@ -175,6 +205,8 @@ function syncListUrl({ replace = false } = {}) {
         ['instructor_id', state.instructorId, ''],
         ['category_id', state.categoryId, ''],
         ['scope', state.scope, 'active'],
+        ['upcoming', state.upcoming, ''],
+        ['sort', state.sort, 'newest'],
         ['per_page', String(state.perPage), '20'],
         ['page', String(state.page), '1'],
     ];
@@ -210,8 +242,11 @@ async function loadClasses() {
     if (!body) return;
     const requestId = ++state.listRequestId;
     state.selected.clear();
-    renderBulk();
-    body.innerHTML = `<tr><td colspan="6" class="px-5 py-10 text-center text-slate-400">${escapeHtml(t('loading', 'Loading classes…'))}</td></tr>`;
+    body.setAttribute('aria-busy', 'true');
+    const isOn = ([key, fallback]) => key !== 'sort' && state[key] !== fallback;
+    const on = Object.values(CONTROLS).filter(isOn).map(([key]) => key);
+    state.markFilters(on.filter((key) => FOLDED.includes(key)).length, on.length > 0);
+
     try {
         const response = await OperationsAPI.getClasses({
             page: state.page,
@@ -224,93 +259,103 @@ async function loadClasses() {
             sort: state.sort,
             upcoming: state.upcoming,
         });
-        if (requestId !== state.listRequestId) return;
-        renderList(response.data ?? [], response.meta ?? {});
+        if (requestId !== state.listRequestId || !body.isConnected) return;
+        const { data = [], meta } = response;
+        if (!data.length && meta.last_page > 0 && meta.current_page > meta.last_page) {
+            state.page = meta.last_page;
+            syncListUrl({ replace: true });
+            return loadClasses();
+        }
+        renderList(data, meta);
     } catch (error) {
-        if (requestId !== state.listRequestId) return;
-        body.innerHTML = `<tr><td colspan="6" class="px-5 py-10 text-center text-rose-500">${escapeHtml(error.message)}</td></tr>`;
+        if (requestId !== state.listRequestId || !body.isConnected) return;
+        state.rows = [];
+        renderBulk();
+        document.getElementById('classes-pagination').innerHTML = '';
+        body.innerHTML = `<tr><td colspan="5">${failedHtml(error)}</td></tr>`;
+        body.querySelector('[data-retry]').addEventListener('click', loadClasses);
+    } finally {
+        if (requestId === state.listRequestId) body.removeAttribute('aria-busy');
     }
 }
 
 function renderList(classes, meta) {
-    const body = document.getElementById('classes-table-body');
-    const pagination = document.getElementById('classes-pagination');
-    if (!body || !pagination) return;
-    if (!classes.length) {
-        if (meta.last_page > 0 && meta.current_page > meta.last_page) {
-            state.page = meta.last_page;
-            syncListUrl({ replace: true });
-            loadClasses();
-            return;
-        }
-        body.innerHTML = `<tr><td colspan="6" class="px-5 py-10 text-center text-slate-400">${escapeHtml(t('empty', 'No classes found.'))}</td></tr>`;
-        pagination.innerHTML = paginationSummary(meta);
-        return;
-    }
-    body.innerHTML = classes.map((item) => {
-        const schedule = item.schedule;
-        return `<tr class="border-b border-slate-100 dark:border-slate-800 last:border-0 hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
-            <td class="ps-5 py-4"><input type="checkbox" data-class-select="${item.id}" aria-label="${escapeHtml(item.display_title)}" class="h-5 w-5 accent-primary-600"></td>
-            <td class="px-5 py-4"><div class="font-bold">${escapeHtml(item.display_title)}</div>${item.booking_sessions_count ? `<span class="inline-block rounded-full bg-sky-100 px-2 text-xs font-bold text-sky-800 dark:bg-sky-900/40 dark:text-sky-300">${escapeHtml(t('has_bookings', 'Has bookings'))}</span>` : ''}<div class="text-xs text-slate-500">${escapeHtml(item.instructor?.display_name || t('no_instructor', 'No instructor'))}</div></td>
-            <td class="px-5 py-4 text-sm"><div>${escapeHtml(schedule.start_date)} – ${escapeHtml(schedule.end_date)}</div><div class="text-xs text-slate-500">${escapeHtml(formatTime(schedule.start_time))} – ${escapeHtml(formatTime(schedule.end_time))}</div></td>
-            <td class="px-5 py-4 text-sm">${item.total_spots} <span class="text-slate-400">· ${item.upcoming_sessions_count} ${escapeHtml(t('sessions', 'sessions'))}</span></td>
-            <td class="px-5 py-4"><span class="px-2 py-1 rounded-full text-xs font-bold ${item.trashed ? 'bg-rose-100 text-rose-700' : item.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${escapeHtml(item.trashed ? t('deleted', 'Deleted') : item.status)}</span></td>
-            <td class="px-5 py-4 text-right"><details class="relative inline-block text-left"><summary class="cursor-pointer list-none rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800" aria-label="${escapeHtml(t('actions', 'Actions'))}">•••</summary><div class="absolute right-0 z-10 mt-2 w-44 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 text-sm shadow-lg dark:border-slate-700 dark:bg-slate-900"><a href="${classPageUrl(item.id, 'view')}" class="block px-4 py-2 font-medium hover:bg-slate-50 dark:hover:bg-slate-800">${escapeHtml(t('view', 'View'))}</a>${item.trashed ? `<button data-class-restore="${item.id}" class="block w-full px-4 py-2 text-left font-medium text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/30">${escapeHtml(t('restore', 'Restore'))}</button><button data-class-force="${item.id}" class="block w-full px-4 py-2 text-left font-medium text-rose-700 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/30">${escapeHtml(t('force_delete', 'Delete permanently'))}</button>` : `<a href="${classPageUrl(item.id, 'edit')}" class="block px-4 py-2 font-medium hover:bg-slate-50 dark:hover:bg-slate-800">${escapeHtml(t('edit', 'Edit'))}</a><button data-class-status="${item.id}" data-status="${item.status === 'active' ? 'inactive' : 'active'}" class="block w-full px-4 py-2 text-left font-medium text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950/30">${escapeHtml(item.status === 'active' ? t('deactivate', 'Mark inactive') : t('activate', 'Reactivate'))}</button><button data-class-delete="${item.id}" class="block w-full px-4 py-2 text-left font-medium text-rose-700 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/30">${escapeHtml(t('delete', 'Delete'))}</button>`}</div></details></td>
-        </tr>`;
-    }).join('');
-    bindListActions(body);
-    body.querySelectorAll('[data-class-select]').forEach((box) => box.addEventListener('change', () => {
-        box.checked ? state.selected.add(box.dataset.classSelect) : state.selected.delete(box.dataset.classSelect);
-        renderBulk();
-    }));
-    pagination.innerHTML = `${paginationSummary(meta)}<div class="flex gap-2"><button ${meta.current_page <= 1 ? 'disabled' : ''} id="classes-prev" class="px-3 py-1 rounded-lg border disabled:opacity-40">${escapeHtml(t('previous', 'Previous'))}</button><button ${meta.current_page >= meta.last_page ? 'disabled' : ''} id="classes-next" class="px-3 py-1 rounded-lg border disabled:opacity-40">${escapeHtml(t('next', 'Next'))}</button></div>`;
-    document.getElementById('classes-prev')?.addEventListener('click', () => { state.page = meta.current_page - 1; syncListUrl(); loadClasses(); });
-    document.getElementById('classes-next')?.addEventListener('click', () => { state.page = meta.current_page + 1; syncListUrl(); loadClasses(); });
+    state.rows = classes;
+    renderBulk();
+    document.getElementById('classes-summary').textContent = t('pagination_summary', 'Showing :from to :to of :total entries.')
+        .replace(':from', meta.from ?? 0).replace(':to', meta.to ?? 0).replace(':total', meta.total ?? 0);
+    document.getElementById('classes-table-body').innerHTML = classes.length
+        ? classes.map(classRow).join('')
+        : `<tr><td colspan="5" class="!py-12 text-slate-600 dark:text-slate-300">${escapeHtml(t('empty', 'No classes found.'))}</td></tr>`;
+    renderPager(document.getElementById('classes-pagination'), { page: meta.current_page, pages: meta.last_page, total: meta.total, size: state.perPage, sizes: PAGE_SIZES });
+}
+
+function classRow(item) {
+    const { schedule } = item;
+    const title = item.display_title;
+    const small = 'text-sm text-slate-600 dark:text-slate-300';
+    const entry = 'flex min-h-11 w-full items-center px-4 text-start font-medium hover:bg-slate-100 dark:hover:bg-slate-800';
+    const act = (action, label, extra = '') => `<button type="button" data-class-action="${action}" data-id="${item.id}" ${extra} class="${entry} ${['delete', 'force'].includes(action) ? 'text-rose-700 dark:text-rose-400' : ''}">${escapeHtml(label)}</button>`;
+    const status = item.trashed ? badgeHtml(t('deleted', 'Deleted'), 'danger') : badgeHtml(t(`statuses.${item.status}`, item.status), item.status === 'active' ? 'success' : 'warning');
+
+    return `<tr>
+        <td class="ops-name"><div class="flex items-start gap-3">${checkboxHtml(item.id, title, state.selected.has(item.id))}
+            <div class="min-w-0"><bdi class="block font-bold break-words">${escapeHtml(title)}</bdi>
+                <bdi class="block ${small}">${escapeHtml(item.instructor?.display_name || t('no_instructor', 'No instructor'))}</bdi>
+                ${item.booking_sessions_count ? badgeHtml(t('has_bookings', 'Has bookings'), 'info') : ''}</div></div></td>
+        <td data-label="${escapeHtml(t('table_schedule', 'Schedule'))}"><span class="tabular-nums"><bdi dir="ltr" class="block">${escapeHtml(schedule.start_date)} – ${escapeHtml(schedule.end_date)}</bdi><bdi dir="ltr" class="block ${small}">${escapeHtml(formatTime(schedule.start_time))} – ${escapeHtml(formatTime(schedule.end_time))}</bdi></span></td>
+        <td data-label="${escapeHtml(t('table_capacity', 'Capacity'))}"><span>${Number(item.total_spots)} <span class="${small}">· ${Number(item.upcoming_sessions_count)} ${escapeHtml(t('sessions', 'sessions'))}</span></span></td>
+        <td data-label="${escapeHtml(t('table_status', 'Status'))}">${status}</td>
+        <td class="ops-end"><details class="relative inline-block text-start"><summary class="${SECONDARY} cursor-pointer list-none [&::-webkit-details-marker]:hidden" aria-label="${escapeHtml(`${t('table_actions', 'Actions')}: ${title}`)}">${escapeHtml(t('table_actions', 'Actions'))}</summary>
+            <div class="absolute end-0 z-10 mt-1 w-52 overflow-hidden rounded-xl border border-slate-300 bg-white py-1 text-sm shadow-lg dark:border-slate-700 dark:bg-slate-900">
+                <a href="${classPageUrl(item.id, 'view')}" class="${entry}">${escapeHtml(t('view', 'View'))}</a>
+                ${item.trashed ? act('restore', t('restore', 'Restore')) + act('force', t('force_delete', 'Delete permanently'))
+                    : `<a href="${classPageUrl(item.id, 'edit')}" class="${entry}">${escapeHtml(t('edit', 'Edit'))}</a>`
+                        + act('status', item.status === 'active' ? t('deactivate', 'Mark inactive') : t('activate', 'Reactivate'), `data-status="${item.status === 'active' ? 'inactive' : 'active'}"`)
+                        + act('delete', t('delete', 'Delete'))}
+            </div></details></td>
+    </tr>`;
 }
 
 function renderBulk() {
-    const bar = document.getElementById('classes-bulk');
-    if (!bar) return;
-    bar.hidden = state.selected.size === 0;
-    document.getElementById('classes-bulk-count').textContent = t('selected', ':count selected').replace(':count', state.selected.size);
-    const all = document.getElementById('classes-select-all');
-    const boxes = document.querySelectorAll('[data-class-select]');
-    if (all) all.checked = boxes.length > 0 && state.selected.size === boxes.length;
+    const holder = document.getElementById('classes-bulk');
+    if (!holder) return;
     // Only what makes sense for the list being shown.
-    bar.querySelector('[data-classes-bulk="delete"]').hidden = state.scope === 'trashed';
-    bar.querySelector('[data-classes-bulk="restore"]').hidden = state.scope === 'active';
-    bar.querySelector('[data-classes-bulk="force"]').hidden = state.scope === 'active';
+    const actions = [
+        state.scope !== 'active' && { action: 'restore', label: t('restore', 'Restore'), css: SECONDARY },
+        state.scope !== 'trashed' && { action: 'delete', label: t('delete', 'Delete'), css: DANGER },
+        state.scope !== 'active' && { action: 'force', label: t('force_delete', 'Delete permanently'), css: DANGER },
+    ].filter(Boolean);
+    renderBulkBar(holder, (key, { count } = {}) => t(key, key).replace(':count', count), state.rows, state.selected, actions);
+}
+
+function onListClick(event) {
+    const button = event.target.closest('[data-bulk],[data-class-action]');
+    if (!button) return;
+    const { bulk, classAction, id, status } = button.dataset;
+
+    if (bulk) {
+        confirmMutation(`${button.textContent.trim()} (${state.selected.size})?`, button.textContent.trim(), () =>
+            OperationsAPI.request(`/admin/operations/classes/bulk/${bulk}`, 'POST', { ids: [...state.selected] }), bulk !== 'restore');
+    } else if (classAction === 'status') mutate(() => OperationsAPI.setClassStatus(id, status));
+    else if (classAction === 'restore') mutate(() => OperationsAPI.restoreClass(id));
+    else if (classAction === 'delete') confirmMutation(t('delete_confirm', 'Delete this class?'), t('delete', 'Delete'), () => OperationsAPI.deleteClass(id));
+    else if (classAction === 'force') confirmMutation(t('force_confirm', 'Permanently delete this class and its images?'), t('force_delete', 'Delete permanently'), () => OperationsAPI.forceDeleteClass(id));
 }
 
 const classPageUrl = (classId, page) => `/admin/operations/classes/${classId}/${page}`;
 
-function bindListActions(container) {
-    container.querySelectorAll('[data-class-status]').forEach((button) => button.addEventListener('click', () => mutate(null, () => OperationsAPI.setClassStatus(button.dataset.classStatus, button.dataset.status))));
-    container.querySelectorAll('[data-class-delete]').forEach((button) => button.addEventListener('click', () => confirmMutation(t('delete_confirm', 'Delete this class?'), () => OperationsAPI.deleteClass(button.dataset.classDelete))));
-    container.querySelectorAll('[data-class-restore]').forEach((button) => button.addEventListener('click', () => mutate(null, () => OperationsAPI.restoreClass(button.dataset.classRestore))));
-    container.querySelectorAll('[data-class-force]').forEach((button) => button.addEventListener('click', () => confirmMutation(t('force_confirm', 'Permanently delete this class and its images?'), () => OperationsAPI.forceDeleteClass(button.dataset.classForce))));
+async function mutate(action) {
+    try {
+        await action();
+        OperationsUI.toast(t('saved', 'Saved.'), 'success');
+        await loadClasses();
+        document.getElementById('classes-search')?.focus({ preventScroll: true });
+    } catch (error) { OperationsUI.toast(failure(error), 'error'); }
 }
 
-function paginationSummary(meta) {
-    const from = meta.from ?? 0;
-    const to = meta.to ?? 0;
-    const total = meta.total ?? 0;
-
-    return `<span class="text-sm text-slate-500">${escapeHtml(
-        t('pagination_summary', 'Showing :from to :to of :total entries.')
-            .replace(':from', from)
-            .replace(':to', to)
-            .replace(':total', total),
-    )}</span>`;
-}
-
-async function mutate(id, action) {
-    try { await action(); OperationsUI.closeModal(); OperationsUI.toast(t('saved', 'Saved.'), 'success'); loadClasses(); } catch (error) { OperationsUI.toast(error.message, 'error'); }
-}
-
-async function confirmMutation(message, action) {
-    const result = await Swal.fire({ title: message, icon: 'warning', showCancelButton: true, confirmButtonColor: '#e11d48' });
-    if (result.isConfirmed) mutate(null, action);
+async function confirmMutation(title, action, request, danger = true) {
+    if (await OperationsUI.confirm({ title, action, danger })) mutate(request);
 }
 
 async function openWizard(record = null) {
@@ -322,7 +367,7 @@ async function openWizard(record = null) {
 }
 
 function createWizardState(record, pageMode = false) {
-    return { record, pageMode, step: 1, preview: null, submitting: false, form: record ? {
+    return { record, pageMode, step: 1, preview: null, submitting: false, labels: { instructor_id: record?.instructor?.display_name, class_category_id: record?.category?.display_name }, form: record ? {
         title: record.title || {}, about: record.about || {}, instructor_id: record.instructor?.id || '', class_category_id: record.category?.id || '', status: record.status,
         schedule_mode: record.schedule.mode, weekdays: record.schedule.weekdays || [], recurrence_pattern_id: record.schedule.recurrence_pattern_id || '', start_date: record.schedule.start_date, end_date: record.schedule.end_date, start_time: record.schedule.start_time, end_time: record.schedule.end_time, total_spots: record.total_spots,
     } : defaultForm() };
@@ -434,31 +479,29 @@ async function goToWizardStep(requestedStep) {
 function renderWizard() {
     const wizard = state.wizard; const form = wizard.form; const options = state.options;
     const labels = [t('step_information', 'Information'), t('step_schedule', 'Schedule'), t('step_datetime', 'Date & time'), t('step_capacity', 'Capacity'), t('step_review', 'Review')];
-    const stepper = `<div class="flex gap-2 mb-6 overflow-x-auto">${labels.map((label, index) => `<button data-wizard-step="${index + 1}" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-bold ${wizard.step === index + 1 ? 'bg-primary-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">${index + 1}. ${escapeHtml(label)}</button>`).join('')}</div>`;
+    const stepper = `<div class="flex gap-2 mb-6 overflow-x-auto">${labels.map((label, index) => `<button type="button" data-wizard-step="${index + 1}" ${wizard.step === index + 1 ? 'aria-current="step"' : ''} class="min-h-11 shrink-0 px-4 py-1.5 rounded-full text-xs font-bold ${wizard.step === index + 1 ? 'bg-primary-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'}">${index + 1}. ${escapeHtml(label)}</button>`).join('')}</div>`;
     let content = wizard.step === 1 ? stepInformation(form, options) : wizard.step === 2 ? stepSchedule(form, options) : wizard.step === 3 ? stepDateTime(form) : wizard.step === 4 ? stepCapacity(form) : stepReview(form, wizard.preview, options);
-    const wizardMarkup = `${stepper}<div id="class-wizard-errors" class="hidden mb-4 rounded-xl bg-rose-50 text-rose-700 p-3 text-sm"></div>${content}<div class="flex justify-between gap-3 mt-7"><button id="wizard-back" ${wizard.step === 1 ? 'disabled' : ''} class="px-4 py-2 rounded-xl border disabled:opacity-40">${escapeHtml(t('back', 'Back'))}</button><button id="wizard-next" ${reviewBlocksSave(wizard) ? 'disabled aria-disabled="true"' : ''} class="px-4 py-2 rounded-xl bg-primary-600 text-white font-bold disabled:opacity-40 disabled:cursor-not-allowed">${escapeHtml(wizard.step === 5 ? (wizard.record ? t('save', 'Save changes') : t('create_sessions', 'Create class and sessions')) : t('next', 'Next'))}</button></div>`;
+    const wizardMarkup = `${stepper}<div id="class-wizard-errors" role="alert" class="hidden mb-4 rounded-xl bg-rose-50 text-rose-700 p-3 text-sm"></div>${content}<div class="flex justify-between gap-3 mt-7"><button type="button" id="wizard-back" ${wizard.step === 1 ? 'disabled' : ''} class="px-4 py-2 rounded-xl border disabled:opacity-40">${escapeHtml(t('back', 'Back'))}</button><button type="button" id="wizard-next" ${reviewBlocksSave(wizard) ? 'disabled aria-disabled="true"' : ''} class="px-4 py-2 rounded-xl bg-primary-600 text-white font-bold disabled:opacity-40 disabled:cursor-not-allowed">${escapeHtml(wizard.step === 5 ? (wizard.record ? t('save', 'Save changes') : t('create_sessions', 'Create class and sessions')) : t('next', 'Next'))}</button></div>`;
     const pageContainer = document.getElementById('class-wizard-page');
     if (wizard.pageMode && pageContainer) pageContainer.innerHTML = wizardMarkup;
-    else OperationsUI.openModal(escapeHtml(wizard.record ? t('edit', 'Edit class') : t('create', 'Create class')), wizardMarkup);
+    else OperationsUI.openModal(wizard.record ? t('edit', 'Edit class') : t('create', 'Create class'), wizardMarkup);
     document.querySelectorAll('[data-wizard-step]').forEach((button) => button.addEventListener('click', () => goToWizardStep(Number(button.dataset.wizardStep))));
     document.querySelectorAll('[data-class-field="schedule_mode"]').forEach((input) => input.addEventListener('change', (event) => {
         wizard.form.schedule_mode = event.currentTarget.value;
         renderWizard();
     }));
     bindRichFields();
+    document.querySelectorAll('[data-option-type]').forEach((holder) => wireLookup(holder.querySelector('[data-lookup]'), classOptionSource(holder.dataset.optionType), {
+        onPick: (item) => { wizard.labels[holder.dataset.optionField] = item?.label; },
+    }));
     document.getElementById('wizard-add-instructor')?.addEventListener('click', quickInstructor);
     document.getElementById('wizard-back')?.addEventListener('click', () => { captureWizard(); wizard.step--; renderWizard(); });
     document.getElementById('wizard-next')?.addEventListener('click', () => nextWizard());
 }
 
-function comboField(type, field, label, placeholder, value, initialLabel) {
-    return `<label>${escapeHtml(label)}
-        <div data-combo-select data-combo-type="${type}" class="relative"${initialLabel ? ` data-combo-label="${escapeHtml(initialLabel)}"` : ''}>
-            <input type="hidden" data-class-field="${field}" value="${escapeHtml(String(value ?? ''))}">
-            <input type="text" data-combo-search autocomplete="off" class="field" placeholder="${escapeHtml(placeholder)}">
-            <button type="button" data-combo-clear class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 text-lg leading-none">&times;</button>
-            <div data-combo-results role="listbox" class="hidden absolute z-20 w-full mt-1 max-h-56 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm divide-y divide-slate-100 dark:divide-slate-800"></div>
-        </div></label>`;
+function optionField(type, field, label, placeholder, value) {
+    return `<div data-option-type="${type}" data-option-field="${field}"><label for="wizard-${type}">${escapeHtml(label)}</label>
+        <div class="mt-1.5">${lookupHtml({ id: `wizard-${type}`, value: value ?? '', text: value ? state.wizard.labels[field] ?? '' : '', placeholder, hiddenAttributes: `data-class-field="${field}"` })}</div></div>`;
 }
 
 // Plain text from before formatting keeps its line breaks in the editor.
@@ -487,32 +530,33 @@ function bindRichFields() {
 
 // An instructor who is not listed yet can be added without leaving the class.
 async function quickInstructor() {
-    const result = await Swal.fire({
+    const input = (id, label, dir) => `<div><label for="${id}" class="${LABEL}">${escapeHtml(label)}</label><input id="${id}" dir="${dir}" maxlength="255" autocomplete="off" class="field !mt-0"></div>`;
+    const name = await OperationsUI.confirm({
         title: t('add_instructor', 'Add instructor'),
-        html: `<input id="quick-instructor-en" class="swal2-input" dir="ltr" placeholder="${escapeHtml(t('instructor_name_en', 'Name in English'))}"><input id="quick-instructor-ar" class="swal2-input" dir="rtl" placeholder="${escapeHtml(t('instructor_name_ar', 'Name in Arabic'))}">`,
-        showCancelButton: true,
-        confirmButtonText: t('save', 'Save changes'),
-        preConfirm: () => {
-            const en = document.getElementById('quick-instructor-en').value.trim();
-            const ar = document.getElementById('quick-instructor-ar').value.trim() || en;
-            if (!en) return Swal.showValidationMessage(t('instructor_required', 'A name is required.'));
-            return { en, ar };
+        action: t('save', 'Save changes'),
+        danger: false,
+        fields: input('quick-instructor-en', t('instructor_name_en', 'Name in English'), 'ltr') + input('quick-instructor-ar', t('instructor_name_ar', 'Name in Arabic'), 'rtl'),
+        collect: (form) => {
+            const [en, ar] = [...form.querySelectorAll('input')].map((field) => field.value.trim());
+            if (!en) throw new Error(t('instructor_required', 'A name is required.'));
+
+            return { en, ar: ar || en };
         },
     });
-    if (!result.isConfirmed) return;
+    if (!name) return;
+
     try {
-        const created = await OperationsAPI.request('/admin/operations/records/instructors', 'POST', { name: result.value });
-        state.options.instructors.push({ id: created.data.id, name: display(result.value) });
+        const created = await OperationsAPI.request('/admin/operations/records/instructors', 'POST', { name });
+        state.options.instructors.push({ id: created.data.id, name: display(name) });
         captureWizard();
         state.wizard.form.instructor_id = created.data.id;
-        state.wizard.instructorLabel = display(result.value);
+        state.wizard.labels.instructor_id = display(name);
         renderWizard();
-    } catch (error) { OperationsUI.toast(error.message, 'error'); }
+    } catch (error) { OperationsUI.toast(failure(error), 'error'); }
 }
 
 function stepInformation(form, options) {
-    const record = state.wizard?.record;
-    return `<div class="space-y-4"><div class="grid md:grid-cols-2 gap-4"><label>${escapeHtml(t('title_en', 'English title'))}<input data-class-field="title.en" value="${escapeHtml(form.title.en)}" class="field"></label><label>${escapeHtml(t('title_ar', 'Arabic title'))}<input data-class-field="title.ar" value="${escapeHtml(form.title.ar)}" class="field"></label></div><div class="grid md:grid-cols-2 gap-4">${comboField('instructor', 'instructor_id', t('instructor', 'Instructor'), t('instructor_placeholder', 'Search instructors…'), form.instructor_id, state.wizard?.instructorLabel ?? record?.instructor?.display_name)}${comboField('category', 'class_category_id', t('category', 'Category'), t('category_placeholder', 'Search categories…'), form.class_category_id, record?.category?.display_name)}</div><button type="button" id="wizard-add-instructor" class="text-sm font-bold text-primary-600">+ ${escapeHtml(t('add_instructor', 'Add instructor'))}</button>${richField('about.en', t('description_en', 'English description'), form.about.en, 'ltr')}${richField('about.ar', t('description_ar', 'Arabic description'), form.about.ar, 'rtl')}<label>${escapeHtml(t('status', 'Status'))}<select data-class-field="status" class="field">${options.statuses.map((item) => `<option value="${item.value}" ${form.status === item.value ? 'selected' : ''}>${escapeHtml(item.label)}</option>`).join('')}</select></label></div>`;
+    return `<div class="space-y-4"><div class="grid md:grid-cols-2 gap-4"><label>${escapeHtml(t('title_en', 'English title'))}<input data-class-field="title.en" value="${escapeHtml(form.title.en)}" class="field"></label><label>${escapeHtml(t('title_ar', 'Arabic title'))}<input data-class-field="title.ar" value="${escapeHtml(form.title.ar)}" class="field"></label></div><div class="grid md:grid-cols-2 gap-4">${optionField('instructor', 'instructor_id', t('instructor', 'Instructor'), t('instructor_placeholder', 'Search instructors…'), form.instructor_id)}${optionField('category', 'class_category_id', t('category', 'Category'), t('category_placeholder', 'Search categories…'), form.class_category_id)}</div><button type="button" id="wizard-add-instructor" class="min-h-9 text-sm font-bold text-primary-600">+ ${escapeHtml(t('add_instructor', 'Add instructor'))}</button>${richField('about.en', t('description_en', 'English description'), form.about.en, 'ltr')}${richField('about.ar', t('description_ar', 'Arabic description'), form.about.ar, 'rtl')}<label>${escapeHtml(t('status', 'Status'))}<select data-class-field="status" class="field">${options.statuses.map((item) => `<option value="${item.value}" ${form.status === item.value ? 'selected' : ''}>${escapeHtml(item.label)}</option>`).join('')}</select></label></div>`;
 }
 function stepSchedule(form, options) { const locked = Boolean(state.wizard?.record?.is_schedule_locked); const disabled = locked ? 'disabled' : ''; return `<div class="space-y-5">${locked ? `<p class="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">${escapeHtml(t('schedule_locked', 'This schedule is locked because it has customer bookings.'))}</p>` : ''}<div class="flex gap-3"><label><input type="radio" name="schedule_mode" data-class-field="schedule_mode" value="weekdays" ${form.schedule_mode === 'weekdays' ? 'checked' : ''} ${disabled}> ${escapeHtml(t('specific_days', 'Specific weekdays'))}</label><label><input type="radio" name="schedule_mode" data-class-field="schedule_mode" value="interval" ${form.schedule_mode === 'interval' ? 'checked' : ''} ${disabled}> ${escapeHtml(t('automated', 'Automated recurrence'))}</label></div>${form.schedule_mode === 'weekdays' ? `<div><p class="font-bold mb-2">${escapeHtml(t('choose_days', 'Choose days'))}</p><div class="grid grid-cols-2 md:grid-cols-4 gap-2">${options.weekdays.map((day) => `<label class="rounded-xl border p-3"><input type="checkbox" data-class-field="weekdays" value="${day.value}" ${form.weekdays.includes(day.value) ? 'checked' : ''} ${disabled}> ${escapeHtml(day.label)}</label>`).join('')}</div></div>` : `<label>${escapeHtml(t('recurrence', 'Recurrence'))}<select data-class-field="recurrence_pattern_id" class="field" ${disabled}>${options.recurrence_patterns.map((item) => `<option value="${item.id}" ${Number(form.recurrence_pattern_id) === item.id ? 'selected' : ''}>${escapeHtml(display(item.label))}</option>`).join('')}</select></label>`}</div>`; }
 function stepDateTime(form) { const disabled = state.wizard?.record?.is_schedule_locked ? 'disabled' : ''; return `<div class="grid md:grid-cols-2 gap-4"><label>${escapeHtml(t('start_date', 'Start date'))}<input type="text" data-operations-picker="date" data-class-field="start_date" value="${escapeHtml(form.start_date)}" class="field" ${disabled}></label><label>${escapeHtml(t('end_date', 'End date'))}<input type="text" data-operations-picker="date" data-class-field="end_date" value="${escapeHtml(form.end_date)}" class="field" ${disabled}></label><label>${escapeHtml(t('start_time', 'Start time'))}<input type="text" data-operations-picker="time" data-class-field="start_time" value="${escapeHtml(form.start_time)}" class="field" ${disabled}></label><label>${escapeHtml(t('end_time', 'End time'))}<input type="text" data-operations-picker="time" data-class-field="end_time" value="${escapeHtml(form.end_time)}" class="field" ${disabled}></label></div>`; }
@@ -580,9 +624,8 @@ function stepReview(form, preview, options) {
     const weekdays = form.schedule_mode === 'weekdays'
         ? form.weekdays.map((day) => options.weekdays.find((item) => item.value === day)?.label || day).join(document.documentElement.lang?.startsWith('ar') ? '، ' : ', ')
         : display(options.recurrence_patterns.find((item) => Number(item.id) === Number(form.recurrence_pattern_id))?.label);
-    const record = state.wizard?.record;
-    const instructor = (options.instructors ?? []).find((item) => Number(item.id) === Number(form.instructor_id))?.name || record?.instructor?.display_name || t('no_instructor', 'No instructor');
-    const category = (options.categories ?? []).find((item) => Number(item.id) === Number(form.class_category_id))?.name || record?.category?.display_name || '—';
+    const instructor = (options.instructors ?? []).find((item) => Number(item.id) === Number(form.instructor_id))?.name || state.wizard?.labels.instructor_id || t('no_instructor', 'No instructor');
+    const category = (options.categories ?? []).find((item) => Number(item.id) === Number(form.class_category_id))?.name || state.wizard?.labels.class_category_id || '—';
     const ltr = (value) => `<span dir="ltr" class="tabular-nums">${escapeHtml(value)}</span>`;
 
     return `<div class="space-y-5">
@@ -649,7 +692,7 @@ function bindSessionsAndImages() {
             window.location.reload();
         } catch (error) { OperationsUI.toast(failure(error), 'error'); }
     };
-    const confirmed = async (message) => (await Swal.fire({ titleText: message, icon: 'warning', showCancelButton: true, confirmButtonColor: '#e11d48', confirmButtonText: t('delete', 'Delete'), cancelButtonText: t('back', 'Back') })).isConfirmed;
+    const confirmed = (title) => OperationsUI.confirm({ title, action: t('delete', 'Delete') });
 
     page.addEventListener('click', async (event) => {
         const button = event.target.closest('button');
@@ -671,7 +714,7 @@ function bindSessionsAndImages() {
 
 function openSessionForm(classId, session, run) {
     const template = document.getElementById('class-session-template');
-    OperationsUI.openModal(escapeHtml(session ? t('edit_session', 'Edit session') : t('add_session', 'Add session')), template.innerHTML);
+    OperationsUI.openModal(session ? t('edit_session', 'Edit session') : t('add_session', 'Add session'), template.innerHTML);
     const form = document.querySelector('#modal-container form');
 
     Object.entries(session ?? {}).forEach(([name, value]) => {
@@ -706,8 +749,7 @@ export function initClassDetailPage() {
         const classId = button.dataset.classId;
         try {
             if (button.dataset.detailClassAction === 'delete') {
-                const result = await Swal.fire({ title: t('delete_confirm', 'Delete this class?'), icon: 'warning', showCancelButton: true, confirmButtonColor: '#e11d48' });
-                if (!result.isConfirmed) return;
+                if (!await OperationsUI.confirm({ title: t('delete_confirm', 'Delete this class?'), action: t('delete', 'Delete') })) return;
                 await OperationsAPI.deleteClass(classId);
                 window.location.assign('/admin/operations#classes');
                 return;

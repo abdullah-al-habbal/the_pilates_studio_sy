@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Actions\Web\Admin\Operations;
 
 use App\Handlers\Admin\Operations\GetStoreItemsHandler;
+use App\Http\Requests\Admin\Operations\ListPageRequest;
 use App\Http\Resources\Admin\Operations\MerchandiseResource;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
@@ -18,13 +19,12 @@ final readonly class GetStoreItemsAction
         private GetStoreItemsHandler $handler,
     ) {}
 
-    public function __invoke(): JsonResponse
+    public function __invoke(ListPageRequest $request): JsonResponse
     {
         try {
-            $items = $this->handler->handle();
-
-            return $this->success(
-                data: MerchandiseResource::collection($items),
+            return $this->paginated(
+                $this->handler->handle($request->search(), $request->page(), $request->perPage()),
+                MerchandiseResource::class,
                 message: 'Store items retrieved successfully.',
             );
         } catch (\Throwable $e) {

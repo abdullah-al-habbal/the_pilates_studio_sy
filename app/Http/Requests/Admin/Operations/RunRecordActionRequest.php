@@ -14,7 +14,7 @@ final class RunRecordActionRequest extends RecordsRequest
         $screen = $this->screen();
         $id = $this->recordId();
         $actions = $id === null ? $screen->bulkActions() : $screen->allActions(app(RecordsService::class)->find($screen, $id));
-        $rules = $id === null ? ['ids' => ['required', 'array', 'max:' . $screen::PER_PAGE], 'ids.*' => ['integer', 'distinct']] : [];
+        $rules = $id === null ? ['ids' => ['required', 'array', 'max:' . max($screen::PAGE_SIZES)], 'ids.*' => ['integer', 'distinct']] : [];
 
         foreach ($actions as $action) {
             if ($action->key === $this->route('action')) {

@@ -254,7 +254,7 @@ export class SplitPayment {
 
         root.innerHTML = `
             <div class="flex items-center justify-between">
-                <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">${t("lines_title")}</p>
+                <p class="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">${t("lines_title")}</p>
                 ${this.options.targetLabel ? `<p class="text-xs text-slate-500">${esc(this.options.targetLabel)}</p>` : ""}
             </div>
             <div class="space-y-2" data-rows>
@@ -262,12 +262,12 @@ export class SplitPayment {
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <button type="button" ${canAdd ? "" : "disabled"} onclick="window.SplitPay.add('${this.id}')"
-                        class="text-xs font-bold text-primary-600 hover:underline disabled:opacity-40 disabled:no-underline">
+                        class="min-h-9 text-sm font-bold text-primary-600 dark:text-primary-300 hover:underline disabled:opacity-40 disabled:no-underline">
                     + ${t("add_currency")}
                 </button>
                 ${this.config.can_override_rates ? `
                 <button type="button" aria-haspopup="dialog" onclick="window.SplitPay.updateRates()"
-                        class="text-xs font-bold text-amber-600 hover:underline">
+                        class="min-h-9 text-sm font-bold text-amber-700 dark:text-amber-400 hover:underline">
                     ${t("update_rate")}
                 </button>` : ""}
             </div>
@@ -293,7 +293,7 @@ export class SplitPayment {
             ? t("base_currency")
             : `1 ${esc(base?.code ?? "")} = ${esc(rate)} ${esc(currency?.code ?? "")}`;
         const originalNote = this.options.originalRates?.[line.currencyId] !== undefined
-            ? ` <span class="text-slate-400">(${t("original_rate")})</span>` : "";
+            ? ` <span class="text-slate-600 dark:text-slate-300">(${t("original_rate")})</span>` : "";
 
         return `
             <div class="rounded-xl border border-slate-200 dark:border-slate-700 p-3 space-y-2" data-row="${index}">
@@ -394,7 +394,7 @@ export class SplitPayment {
                 <div class="rounded-xl border-2 border-rose-300 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
                     <div class="min-w-0">
                         <p class="text-sm font-semibold text-rose-600">${t("check_failed")}</p>
-                        ${this.previewError ? `<p class="text-xs text-rose-500 mt-0.5">${esc(this.previewError)}</p>` : ""}
+                        ${this.previewError ? `<p class="text-xs text-rose-600 dark:text-rose-400 mt-0.5">${esc(this.previewError)}</p>` : ""}
                     </div>
                     <button type="button" onclick="window.SplitPay.retry('${this.id}')"
                             class="shrink-0 px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-900/20 text-rose-700 dark:text-rose-300 text-xs font-bold hover:bg-rose-100">
@@ -441,7 +441,7 @@ export class SplitPayment {
         let messageTone;
         if (busy) {
             message = t("checking");
-            messageTone = "text-slate-400";
+            messageTone = "text-slate-600 dark:text-slate-300";
         } else if (success) {
             message = `<span aria-hidden="true">✓</span> ${t("exact_match")}`;
             messageTone = "text-emerald-600";
@@ -469,11 +469,11 @@ export class SplitPayment {
         return `
             <div class="value-skeleton rounded-xl border-2 ${tone} px-4 py-3 transition-colors" ${busyAttrs}>
                 <div class="grid grid-cols-3 gap-2 text-center">
-                    <div><p class="text-[10px] uppercase text-slate-400 font-bold">${esc(this.options.targetName || t("required"))}</p>
+                    <div><p class="text-[10px] uppercase text-slate-600 dark:text-slate-300 font-bold">${esc(this.options.targetName || t("required"))}</p>
                          <p class="text-sm font-bold tabular-nums">${value(p?.target_display ?? p?.target)}</p></div>
-                    <div><p class="text-[10px] uppercase text-slate-400 font-bold">${t("entered")}</p>
+                    <div><p class="text-[10px] uppercase text-slate-600 dark:text-slate-300 font-bold">${t("entered")}</p>
                          <p class="text-sm font-bold tabular-nums">${value(p?.total_display ?? p?.total)}</p></div>
-                    <div><p class="text-[10px] uppercase text-slate-400 font-bold">${t("difference")}</p>
+                    <div><p class="text-[10px] uppercase text-slate-600 dark:text-slate-300 font-bold">${t("difference")}</p>
                          <p class="text-sm font-bold tabular-nums ${diffTone}">${value(diffZero ? "0" : rawDifference)}</p></div>
                 </div>
                 <p class="mt-2 text-xs font-semibold ${messageTone}">${message}</p>

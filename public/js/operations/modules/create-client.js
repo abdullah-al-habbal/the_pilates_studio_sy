@@ -10,13 +10,13 @@ const t = (key) => window.__(`operations_ui.clients.${key}`);
 function field({ id, label, type = "text", required = false, hint = "", attrs = "" }) {
     return `
         <div>
-            <label for="${id}" class="block text-xs font-bold text-slate-400 uppercase mb-2">
-                ${label}${required ? ' <span class="text-rose-500">*</span>' : ""}
+            <label for="${id}" class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase mb-2">
+                ${label}${required ? ' <span class="text-rose-600 dark:text-rose-400">*</span>' : ""}
             </label>
             <input type="${type}" id="${id}" ${attrs}
                    class="w-full rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-transparent px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none transition-all">
-            ${hint ? `<p class="text-xs text-slate-400 mt-1">${hint}</p>` : ""}
-            <p class="hidden text-xs text-rose-500 mt-1" data-error-for="${id}"></p>
+            ${hint ? `<p class="text-xs text-slate-600 dark:text-slate-300 mt-1">${hint}</p>` : ""}
+            <p class="hidden text-xs text-rose-600 dark:text-rose-400 mt-1" data-error-for="${id}"></p>
         </div>`;
 }
 
@@ -121,9 +121,7 @@ window.submitCreateClient = async () => {
         OperationsUI.closeModal();
 
         // Re-run the current search so the new client shows without a page reload.
-        if (typeof window.renderClients === "function") {
-            window.renderClients(document.getElementById("client-search")?.value ?? "");
-        }
+        window.renderClients?.(1);
     } catch (e) {
         // Prefer the per-field bag so a duplicate phone lands under the phone input rather than
         // in a generic banner; fall back to the sentence when the server sent no field errors.

@@ -38,5 +38,5 @@
     <div id="testimonials-list" class="space-y-3 aria-busy:opacity-60">
         <p class="glass-card rounded-2xl p-8 text-center text-slate-500">{{ $t('loading') }}</p>
     </div>
-    <nav id="testimonials-pages" aria-label="{{ $t('pages') }}" class="flex items-center justify-center gap-3"></nav>
+    <nav id="testimonials-pages" aria-label="{{ $t('pages') }}" class="flex flex-wrap items-center justify-center gap-3"></nav>
 </div>

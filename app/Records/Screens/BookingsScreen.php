@@ -16,11 +16,13 @@ use App\Models\Package;
 use App\Models\PaymentEntry;
 use App\Models\User;
 use App\Records\Field;
+use App\Records\Lookup;
 use App\Records\Screen;
 use App\Services\Booking\BookingEditService;
 use App\Services\Booking\BookingService;
 use App\Services\Currency\PricingService;
 use App\Services\Finance\Payments\PurchasePaymentService;
+use App\Support\Operations\ListedPrice;
 use App\Support\Time\StudioTime;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -67,6 +69,26 @@ final class BookingsScreen extends Screen
                 'apply' => fn (Builder $query, string $value) => $query->where('status', $value),
             ],
             'deleted' => $this->deletedFilter(),
+        ];
+    }
+
+    public function lookups(): array
+    {
+        return [
+            // Only those who can buy now: one running package at a time.
+            'clients' => new Lookup(
+                fn (): Builder => User::customers()->whereDoesntHave('bookings', fn (Builder $booking) => $booking->blockingNewPurchase())->orderBy('fullname'),
+                ['fullname', 'phone_number'],
+                fn (User $user): string => $user->fullname,
+            ),
+            'packages' => new Lookup(
+                fn (): Builder => Package::query()->with('prices')->where('is_active', true),
+                ['name'],
+                fn (Package $package): string => $this->translated($package, 'name') . ' — ' . $this->text('package_option', [
+                    'credits' => $package->total_credits,
+                    'price' => ListedPrice::of($package) === null ? '—' : number_format(ListedPrice::of($package)) . ' ' . strtoupper((string) config('currency.base_currency')),
+                ]),
+            ),
         ];
     }
 
@@ -126,26 +148,19 @@ final class BookingsScreen extends Screen
             ];
         }
 
-        $pricing = app(PricingService::class);
-        $code = strtoupper((string) config('currency.base_currency'));
-        $packages = Package::query()->with('prices')->where('is_active', true)->orderBy('id')->get()
-            ->mapWithKeys(fn (Package $package): array => [$package->id => $this->translated($package, 'name') . ' — ' . $this->text('package_option', [
-                'credits' => $package->total_credits,
-                'price' => $pricing->getBasePrice($package) === null ? '—' : number_format($pricing->getBasePrice($package)) . " {$code}",
-            ])]);
+        $lookups = $this->lookups();
 
         return [
-            Field::make('select', 'user_id', $this->text('person'))
-                ->options(User::customers()->whereDoesntHave('bookings', fn (Builder $booking) => $booking->blockingNewPurchase())->orderBy('fullname')->pluck('fullname', 'id'))
+            Field::make('lookup', 'user_id', $this->text('person'))->lookup('clients', $lookups['clients'])
                 ->rules(['required_without:new_fullname'])->hint($this->text('person_hint')),
             Field::make('text', 'new_fullname', $this->text('new_fullname'))->max(255)->rules(['required_with:new_phone']),
             Field::make('text', 'new_phone', $this->text('new_phone'))->max(20)->rules(['required_with:new_fullname', Rule::unique('users', 'phone_number')->whereNull('deleted_at')]),
             Field::make('email', 'new_email', $this->text('new_email'))->max(255)->rules([Rule::unique('users', 'email')->whereNull('deleted_at')]),
             Field::make('password', 'new_password', $this->text('new_password'))->max(255)->rules(['min:6'])->hint($this->text('password_hint')),
-            Field::make('select', 'package_id', $this->text('package'))->required()->options($packages),
+            Field::make('lookup', 'package_id', $this->text('package'))->required()->lookup('packages', $lookups['packages']),
             Field::make('repeater', 'payments', $this->text('payments'))->hint($this->text('payments_hint'))->fields([
                 Field::make('select', 'currency_id', $this->text('currency'))->required()->rules(['distinct'])
-                    ->options(Currency::query()->where('is_active', true)->orderBy('code')->get()->mapWithKeys(fn (Currency $currency): array => [$currency->id => $currency->code])),
+                    ->options(fn () => Currency::query()->where('is_active', true)->orderBy('code')->pluck('code', 'id')),
                 Field::make('number', 'amount', $this->text('amount'))->required()->rules(['integer', 'min:1']),
             ]),
         ];

@@ -696,7 +696,7 @@ async function onSubmit(event) {
 
     if (!isDirty()) {
         dialog().close();
-        OperationsUI.toast(esc(t("no_changes")), "info");
+        OperationsUI.toast(t("no_changes"), "info");
         return;
     }
 
@@ -726,7 +726,7 @@ async function onSubmit(event) {
         editor.trigger = { id: result.data.id, edit: true };
         const trigger = editor.trigger;
         dialog().close();
-        OperationsUI.toast(esc(t("saved")), "success");
+        OperationsUI.toast(t("saved"), "success");
         // A changed help text can change what the current search matches: the server decides again.
         if (state.search) load().then(() => document.activeElement === document.body && restoreFocus(trigger));
     } catch (error) {

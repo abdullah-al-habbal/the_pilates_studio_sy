@@ -39,9 +39,7 @@ const OperationsAPI = {
         } catch (error) {
             clearTimeout(timer);
             if (error.name === "AbortError") {
-                throw new Error(
-                    "Request timed out. The server took too long to respond.",
-                );
+                throw new Error(window.__("operations_ui.common.timeout"));
             }
             console.error("API Error:", error);
             throw error;
@@ -79,8 +77,9 @@ const OperationsAPI = {
         return this.request(`/admin/scheduler/sessions/${sessionId}/waitlist/${entryId}`, 'DELETE');
     },
 
-    getPackages() {
-        return this.request("/admin/operations/packages");
+    // { search, page, per_page } → data and meta.pagination { total, per_page, current_page, total_pages }.
+    getPackages(params = {}) {
+        return this.request(`/admin/operations/packages?${new URLSearchParams(params).toString()}`);
     },
 
     getPaymentRates() {
@@ -132,8 +131,8 @@ const OperationsAPI = {
         );
     },
 
-    getStoreItems() {
-        return this.request("/admin/operations/store/items");
+    getStoreItems(params = {}) {
+        return this.request(`/admin/operations/store/items?${new URLSearchParams(params).toString()}`);
     },
 
     placeOrder(customerId, merchandiseId, quantity, currencyId, orderedAt = null, payment = null) {
@@ -381,8 +380,8 @@ const OperationsAPI = {
         return this.request(`/admin/operations/testimonials/${id}`, "DELETE");
     },
 
-    getPendingExpenses() {
-        return this.request("/admin/operations/approvals/pending");
+    getPendingExpenses(params = {}) {
+        return this.request(`/admin/operations/approvals/pending?${new URLSearchParams(params).toString()}`);
     },
 
     getAlerts() { return this.request("/admin/operations/alerts"); },

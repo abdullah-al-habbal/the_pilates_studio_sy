@@ -9,6 +9,7 @@ import { initSettingsTab, leaveSettingsTab } from './settings.js';
 import { initTestimonialsTab, leaveTestimonialsTab } from './testimonials.js';
 import { initOverviewTab, initReportsTab } from './insights.js';
 import { initRecordsScreen, leaveRecordsScreen } from './records.js';
+import { markCurrent } from './sidebar.js';
 
 /** Records screens share one template; their sidebar buttons say which they are. */
 const isRecordsScreen = (tab) => Boolean(document.querySelector(`[data-tab="${CSS.escape(tab)}"][data-records]`));
@@ -62,20 +63,7 @@ export function initTabs() {
 
         loadTab(tab, open);
 
-        buttons.forEach(b => {
-            const isActive = b.dataset.tab === tab;
-            b.classList.toggle('bg-primary-600', isActive);
-            b.classList.toggle('text-white', isActive);
-            b.classList.toggle('shadow-lg', isActive);
-            b.classList.toggle('shadow-primary-500/20', isActive);
-            b.classList.toggle('active-tab', isActive);
-            b.classList.toggle('hover:bg-slate-100', !isActive);
-            b.classList.toggle('dark:hover:bg-slate-800', !isActive);
-            if (isActive) {
-                const name = document.getElementById('nav-current');
-                if (name) name.textContent = b.querySelector('span')?.textContent.trim() ?? '';
-            }
-        });
+        markCurrent(tab);
         setMenu(false);
     };
 
@@ -123,14 +111,14 @@ export async function updateGlobalStats(date = '') {
     const container = document.getElementById('quick-stats-currency-list');
     if (!container) return;
 
-    container.innerHTML = '<p class="text-sm text-slate-400">' + window.__('operations_ui.common.initializing') + '</p>';
+    container.innerHTML = '<p class="text-sm text-slate-600 dark:text-slate-300">' + window.__('operations_ui.common.initializing') + '</p>';
 
     try {
         const result = await OperationsAPI.getDailyBalance(date, []);
         OperationsUI.renderDailySnapshot(result.data);
     } catch (e) {
         console.error('Failed to load global stats:', e);
-        container.innerHTML = `<p class="text-rose-500 text-sm">${window.__('operations_ui.finance.load_failed')} <button onclick="window.updateGlobalStats()" class="underline">${window.__('operations_ui.approvals.retry')}</button></p>`;
+        container.innerHTML = `<p class="text-rose-600 dark:text-rose-400 text-sm">${window.__('operations_ui.finance.load_failed')} <button onclick="window.updateGlobalStats()" class="underline">${window.__('operations_ui.approvals.retry')}</button></p>`;
     }
 }
 

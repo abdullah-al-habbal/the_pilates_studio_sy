@@ -77,6 +77,7 @@ function pickerOptions(type) {
             if (!display) return;
 
             const describedBy = original.getAttribute('aria-describedby');
+            if (original.hasAttribute('aria-label')) display.setAttribute('aria-label', original.getAttribute('aria-label'));
             const label = original.id
                 ? document.querySelector(`label[for="${original.id}"]`)
                 : null;
@@ -160,6 +161,8 @@ export function initializeOperationsPicker(input) {
 
     if (minDate) options.minDate = minDate;
     if (maxDate) options.maxDate = maxDate;
+    // Outside an open dialog nothing can be pressed: there the calendar stays next to its field.
+    options.static = input.closest('dialog') !== null;
 
     return window.flatpickr(input, options);
 }
