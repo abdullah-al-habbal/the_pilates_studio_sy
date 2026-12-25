@@ -57,6 +57,7 @@ check((await photos.count()) === 1, "a photo can be deleted");
 // ─── Phones, Arabic ───────────────────────────────────────────────────
 await page.setViewportSize({ width: 390, height: 844 });
 await page.goto(`${BASE}/locale/ar`);
+await page.waitForURL(/#folds=/); // The unfolded photos, written into the address once they are shown.
 await page.goBack();
 await page.reload();
 await page.waitForSelector("#class-detail");

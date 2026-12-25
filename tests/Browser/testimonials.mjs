@@ -61,6 +61,7 @@ await closed();
 check((await nour.innerText()).includes("Member since 2026"), "an edit is saved");
 
 await nour.locator("[data-do=delete]").click();
+await page.waitForSelector("#confirm");
 check(await page.evaluate(() => document.activeElement.hasAttribute("data-close")), "delete starts on Cancel");
 await page.click("#confirm [type=submit]");
 await page.waitForFunction(() => document.querySelectorAll("#testimonials-list li").length === 3);

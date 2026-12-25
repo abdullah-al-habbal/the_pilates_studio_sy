@@ -82,6 +82,7 @@ check(isInside, "Tab never leaves the open dialog for the page behind it");
 
 // ─── A dialog over a dialog ───────────────────────────────────────────
 await page.keyboard.press("Escape");
+await page.waitForURL(/#clients$/);
 await open("store");
 await page.locator("#store-list [data-do=sell]:not(:disabled)").first().click();
 await page.waitForSelector("#modal [data-do=rates]");
