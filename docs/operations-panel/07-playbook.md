@@ -14,7 +14,7 @@ Copy the checklists from [09-checklists.md](09-checklists.md) into the task.
 
 1. **Fields:** every column, its type, nullability, translation, stored format, and real values seen in the data.
 2. **Readers:** every place that reads or writes the model (see [05-data-safety.md](05-data-safety.md)): website, mobile
-   API, scheduler, finance, jobs.
+   API, schedule, finance, jobs.
 3. **Rules:** validation today, business rules, states and allowed transitions, money and currency rules.
 4. **UX problems today:** technical words, wrong controls, missing safety, hard-to-find actions.
 5. **Panel overlap:** what the Operation Panel already does for this data, and what is missing.

@@ -272,7 +272,7 @@ async function schedulePlaces() {
     await open("schedule");
     await step("schedule: a day", choose(3));
     await step("schedule: page 2", "#schedule-pages [data-way=next]");
-    await step("schedule: instructor", async () => page.selectOption("#schedule-instructor_id", { index: 1 }));
+    await step("schedule: instructor", async () => page.selectOption("#schedule-instructor_id", { label: locale === "ar" ? "دانا" : "Dana" }));
     await open("schedule");
     await step("schedule: class", "#schedule-list [data-do=open]");
     await step("schedule: waitlist", `${M} [data-tab-key=waitlist]`);

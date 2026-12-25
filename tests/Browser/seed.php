@@ -132,8 +132,10 @@ $person = function (string $name, int $credits = 4) use ($package): User {
 
     return $user;
 };
-$lesson = function (string $en, string $ar, CarbonImmutable $day, string $start, string $end, int $spots, array $seats = []) use ($person): ClassSession {
-    $class = Classes::withoutEvents(fn () => Classes::factory()->create(['instructor_id' => Instructor::query()->value('id'), 'class_category_id' => ClassCategory::query()->value('id'), 'title' => ['en' => $en, 'ar' => $ar], 'total_spots' => $spots]));
+// Of her own: the other scripts add classes at any time to the first one.
+$coach = Instructor::query()->create(['name' => ['en' => 'Dana', 'ar' => 'دانا'], 'title' => ['en' => 'Coach', 'ar' => 'مدربة']]);
+$lesson = function (string $en, string $ar, CarbonImmutable $day, string $start, string $end, int $spots, array $seats = []) use ($person, $coach): ClassSession {
+    $class = Classes::withoutEvents(fn () => Classes::factory()->create(['instructor_id' => $coach->id, 'class_category_id' => ClassCategory::query()->value('id'), 'title' => ['en' => $en, 'ar' => $ar], 'total_spots' => $spots]));
     $session = ClassSession::factory()->create(['class_id' => $class->id, 'date' => $day->toDateString(), 'start_time' => $start, 'end_time' => $end, 'total_spots' => $spots]);
     foreach ($seats as $name) {
         BookingSession::factory()->create(['booking_id' => $person($name)->bookings()->value('id'), 'class_session_id' => $session->id, 'status' => 'reserved']);

@@ -45,8 +45,9 @@
   stores a session value that token requests never read.
 - `lang/` is ignored: `resources/lang` exists, so Laravel loads only that (`Application.php` langPath). Files in
   `lang/{en,ar}` (`notifications.php`, `landing.php`) are dead until merged into `resources/lang`.
-- Scheduler → walk-in → new member shows every refusal that belongs to no field (inactive class, unusable walk-in price) only
-  as "check the form", and stays blocked until the window is reopened (`public/js/scheduler/walkin.js`, `submitNew`).
 - What the mobile app does with `maintenance_mode`, and which app settings it reads at all, is not known from this repository
   ([features/app-settings.md](../features/app-settings.md)).
 - `landing/static-page.blade.php` prints static page content unescaped. Operations → Website pages cleans it on save; content stored before that is still printed as it is until it is saved again.
+- The time at which attendance can be recorded differs by screen, as it always did: Schedule takes "attended" from one hour
+  before the start and "missed" from the start; a client's package and Booking sessions take "attended" from the start and
+  "missed" from the end. The owner decides which is right.

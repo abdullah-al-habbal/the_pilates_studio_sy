@@ -1,19 +1,19 @@
 # Scheduler: from its own panel into Operations
 
-The Scheduler panel (`/admin/scheduler`) becomes the **Schedule** screen of the Operation Panel (`#schedule`), approved by
-the owner on 2026-12-25. This table lists everything the old panel does, where it is now, and what proves it. The old panel
-is deleted when every row is `moved`.
+The Scheduler panel (`/admin/scheduler`) became the **Schedule** screen of the Operation Panel (`#schedule`), approved by
+the owner on 2026-12-25. This table lists everything the old panel did, where it is now, and what proves it. The old panel is
+deleted; its addresses lead to the same place in the new one (`OpenOldSchedulerAddressAction`).
 
 Address: `/admin/operations#schedule/date=2026-12-25&instructor_id=3&page=2/12/tab=waitlist`. `12` is the class session.
 Its steps: `12/capacity`, `12/walkin`, `12/walkin/new`, `12/join`, `12/assign:ID`, `12/assign-next`, `12/remove:ID`. Without a
 date it is today, on the studio clock, and the address then says which day that is.
 
-Proofs: `browser` is `tests/Browser/schedule.mjs` and `schedule-desk.mjs` (English and Arabic), `links` is `tests/Browser/links.mjs` (every step
-refreshed, copied, left and returned to), `PHP` is `tests/Feature/Schedule/*` and `tests/Feature/Waitlist/*`, `compared` is one
+Proofs: `browser` is `tests/Browser/schedule.mjs` and `schedule-desk.mjs` (English and Arabic), `links` is
+`tests/Browser/links.mjs` (every step refreshed, copied, left and returned to), `PHP` is `tests/Feature/Schedule/*` and `tests/Feature/Waitlist/*`, `compared` is one
 scenario of 24 actions, run on 2026-12-25 in the old and in the new code: the same 2514 rows in 39 tables after each step
 (the script is not kept, because the old code is gone).
 
-Status: `open`, `moved` (built and proven), `merged` (the function was already in Operations; one path is left),
+Status: `moved` (built and proven), `merged` (the function was already in Operations; one path is left),
 `dropped` (with the reason).
 
 ## Functions
@@ -87,7 +87,7 @@ them; there is no gate inside.
 
 ```csv
 Old (/admin/scheduler),New (/admin/operations),Status,Proof
-GET /,GET / (#schedule),moved,PHP and browser
+GET /,GET / (#schedule); the old address redirects,moved,PHP and browser
 GET /instructors,GET /classes/options,merged,PHP and browser
 GET /categories,GET /classes/options,merged,PHP and browser
 GET /sessions,GET /schedule,moved,PHP and browser

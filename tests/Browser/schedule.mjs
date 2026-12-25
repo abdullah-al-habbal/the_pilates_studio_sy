@@ -81,7 +81,7 @@ await page.waitForFunction((hash) => location.hash === hash, `#schedule/date=${t
 await ready();
 check((await text("#schedule-list")).includes(title.now), `${locale}: Today leads back`);
 
-await page.selectOption("#schedule-instructor_id", { index: 2 });
+await page.selectOption("#schedule-instructor_id", { label: locale === "ar" ? "سارة" : "Sarah" });
 await page.waitForSelector("#schedule-list .empty");
 check(page.url().includes("instructor_id=") && page.url().includes(today), `${locale}: filtered by instructor, on the same day`);
 await page.click("[data-filters-reset]");

@@ -18,7 +18,7 @@ const strangers = () => page.evaluate(() => {
     const lost = [];
     const expect = (css, is, what) => all(css).forEach((el) => is(el) || lost.push(`${what}: ${name(el)}`));
 
-    expect("button, summary", (el) => el.matches(".btn, .link, .nav-item, .nav-heading, .menu-item, .disclosure, #nav-toggle, [role=option], [contenteditable] *"), "button");
+    expect("button, summary", (el) => el.matches(".btn, .link, .nav-item, .nav-heading, .menu-item, .disclosure, #nav-toggle, [role=option], [contenteditable] *, .tab"), "button");
     expect("a[href]", (el) => el.matches(".btn, .link, .nav-item, .menu-item, .brand") || el.closest(".prose, header, .notice"), "link");
     expect("input:not([type=hidden], [type=checkbox], [type=radio], .sr-only), select, textarea", (el) => el.matches(".input"), "field");
     expect("input:is([type=checkbox], [type=radio]):not(.sr-only)", (el) => el.matches(".check, .switch"), "check");

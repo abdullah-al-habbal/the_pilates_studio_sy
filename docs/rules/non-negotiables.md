@@ -11,7 +11,7 @@
 - Multi-step writes run inside a DB transaction.
 - Actions catch `\Throwable`, log with context, return the standard JSON error.
 - Never commit `public/storage` (gitignored symlink) or `.env` secrets.
-- The Operation Panel (`/admin/operations`) and the Scheduler Panel are the only admin interfaces. Build new admin work
+- The Operation Panel (`/admin/operations`) is the only admin interface. Build new admin work
   there ([playbook](../operations-panel/07-playbook.md)); do not add an admin-panel package.
 - When something is replaced, delete the old version completely (code, translations, tests, docs) once the new one does
   everything it did.

@@ -6,7 +6,7 @@ Copy these into the task for each screen and tick them as you go.
 
 - [ ] Scope written: screens, actions, out-of-scope modules.
 - [ ] Every field: type, nullable, translated, stored format, real values.
-- [ ] Every reader and writer found (website, mobile API, scheduler, finance, jobs).
+- [ ] Every reader and writer found (website, mobile API, schedule, finance, jobs).
 - [ ] Current validation and business rules listed.
 - [ ] UX problems listed in staff terms.
 - [ ] What the Operation Panel already covers, and the gaps.

@@ -36,6 +36,9 @@ Surfaces,"`.card`, `.well` inside a card, `border-line`",
 Page title,`<x-operations.page-header>`: the same words as in the menu,
 Figures,`<x-operations.tiles>` or `tiles()`,
 Names and values,`facts()`,
+How much is taken,"`meter(percent, text)`: a bar, and the words that say the same",
+"Parts of one place, one at a time","`tablistHtml()` and `wireTablist()` (`shared/tablist.js`): arrow keys, and the open one in the address",Buttons that look pressed
+Days with something on them,`markDays()` of `pickers.js`; every day can still be chosen,
 Money,"`money()` and `MoneyText`: 1,234.00 USD (the currency's `decimal_places` and code)",`number_format` and a symbol
 "Date, time","`dateText()`, `dateTimeText()`, `timeText()` and `StudioTime`: 25 Dec 2026, 9:05 AM. Latin digits in both languages",`toLocaleString`
 ```
@@ -65,6 +68,9 @@ onPress(list.root, { open: ({ dataset }) => place.go(dataset.id) });
 list.load();
 place.opens({ id: (at, id) => openThing(at, id, () => list.load()) });
 ```
+
+`fixed: ["date"]` names what is always chosen, like the day of the Schedule: it is not counted as a filter and "Reset" keeps
+it. When the server chose it (`meta.chosen`), the address says it from then on.
 
 `List` does the rest: waiting while someone types, dropping late answers, paging, page size, Back and refresh, selecting
 several, the empty, loading and failed states, and keeping the keyboard where it was.

@@ -9,7 +9,7 @@ Level,App Settings example,What it covers
 Feature: panel,`tests/Feature/OperationsAppSettingsTest.php`,"Access (guest, non-admin, inactive admin), list, group filter, search in both languages, show, update per kind, validation messages, 409 conflict, history"
 Feature: changes,`tests/Feature/AppSettingChangesTest.php`,"Only changed fields saved, audit rows, files stored and removed, side effects after commit"
 Feature: exposure,`tests/Feature/AppSettingExposureTest.php`,"Public API allowlist, unknown keys hidden, website output escaped"
-Feature: readers,"`AppSettingTypedValuesTest`, `AppSettingTranslationTest`, `SchedulerWalkInTest`","Typed reads, defaults on bad data, every reader that depends on the data"
+Feature: readers,"`AppSettingTypedValuesTest`, `AppSettingTranslationTest`, `ScheduleWalkInTest`","Typed reads, defaults on bad data, every reader that depends on the data"
 Unit,"`tests/Unit/OpeningHoursTest.php`, `tests/Unit/UploadLimitTest.php`",Parsers and small rules
 Design,`tests/Unit/OperationsDesignSystemTest.php`,"No colours, corners, tables, dialogs, formats or handlers of a page's own"
 Browser,"`tests/Browser/run.sh [name…]`, `seed.php`, `harness.mjs`, `settings.mjs`","Real Chrome on a temporary database and storage: search, groups, dialog, every editor, unsaved guard, Back and Forward, conflict, focus return, Arabic layout"

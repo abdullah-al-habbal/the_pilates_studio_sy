@@ -11,7 +11,7 @@
   for history.
 - Roles: `main_admin`, `admin`, `customer`. Rate updates (app-wide, no per-line override): admin + main_admin. Refunds: main_admin.
 - Modules: Operations POS (clients, packages, store, daily balance, approvals,
-  notifications), Scheduler (daily sessions, attendance, walk-ins), Operations
+  notifications, schedule with attendance and walk-ins), Operations
   reports, Mobile API v1 (Sanctum), public landing site.
 - Auth: Sanctum for mobile, session for admin web (guests go to `/admin/login`).
 - Waitlist: per-session queue of clients for a full class; rules and states in [waitlist](../features/waitlist.md).

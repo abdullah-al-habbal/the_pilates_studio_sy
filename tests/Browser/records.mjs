@@ -19,7 +19,7 @@ const open = async (locale, screen) => {
 
 // ─── Instructors, end to end ──────────────────────────────────────────
 await open("en", "instructors");
-check((await cards.count()) === 2, "both seeded instructors are listed");
+check((await cards.count()) === 3, "the seeded instructors are listed");
 await page.click("[data-do=add]");
 await page.waitForSelector(`${D} form`);
 await page.click(`${D} [type=submit]`);
@@ -46,7 +46,7 @@ await page.click(`${D} [data-record-action=delete]`);
 await page.click(`${D} [type=submit]`);
 await closed();
 await idle();
-check((await cards.count()) === 2, "deleted ones leave the list");
+check((await cards.count()) === 3, "deleted ones leave the list");
 await page.selectOption('[data-control=deleted]', "deleted");
 await page.waitForFunction(() => document.querySelectorAll("#records-list li").length === 1);
 await page.locator("[data-select-all]").check();
@@ -126,8 +126,8 @@ await Promise.all([page.waitForEvent("load"), page.click("#modal [type=submit]")
 await page.click("[data-do=capacity]");
 check((await page.locator("#modal [name=capacity]").inputValue()) === "7", "the new capacity is applied");
 
-// ─── The account page and the scheduler still open ────────────────────
-for (const url of ["/admin", "/admin/profile", "/admin/scheduler"]) {
+// ─── The account page still opens ────────────────────
+for (const url of ["/admin", "/admin/profile"]) {
     const response = await page.goto(`${BASE}${url}`);
     check(response.status() === 200, `${url} opens`);
     await page.waitForLoadState("networkidle");

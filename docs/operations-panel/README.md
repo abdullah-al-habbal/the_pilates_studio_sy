@@ -1,7 +1,7 @@
 # Operation Panel
 
 The Operation Panel (`/admin/operations`) is where staff do their daily admin work, in their own language, without
-technical words. The Scheduler Panel (`/admin/scheduler`) is one link away. Sign-in, account and alerts:
+technical words. The scheduler, once a panel of its own, is its [Schedule](scheduler-parity.md) screen. Sign-in, account and alerts:
 [sign-in](../features/sign-in.md).
 
 App Settings (commit `04a13b0`, December 2026) is the worked example. These files turn it into a method for new screens.

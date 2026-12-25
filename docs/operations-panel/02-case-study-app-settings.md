@@ -43,7 +43,7 @@ Concurrency,Last save wins,"Each field (value, value_en, value_ar, description_e
 History,None,"`app_setting_audits` (append-only, migration `2026_12_18_000200`): old and new text, admin, IP, time"
 Public API,All rows returned,"Only definitions with `public => true`; unknown keys never returned"
 Errors,Some HTTP errors became 500,"405, 413, 419, 429, 503 keep their status in JSON responses"
-Access,Admin role only,"Admin role and active account (`settings.manage`); deactivated admins refused on Operations and Scheduler routes"
+Access,Admin role only,"Admin role and active account (`settings.manage`); deactivated admins refused on every admin route"
 Website,Raw values printed,"Escaped and validated output (JSON-LD, colors, links, app prefix); opening hours localized"
 ```
 

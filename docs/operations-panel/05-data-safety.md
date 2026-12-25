@@ -35,7 +35,7 @@ Before changing a resource, list every reader and keep each one working:
 Reader,Where to look
 Website,"`resources/views/landing/**`, `app/ValueObjects/Landing/*`"
 Mobile API,"`routes/api/**`, `app/Http/Controllers/Api/V1/*`, `app/Http/Resources/Api/V1/*`, `docs/api/*`"
-Bookings and scheduler,"`app/Services/BookingSession/*`, `app/Services/Waitlist/*`, the Scheduler panel"
+Bookings and schedule,"`app/Services/BookingSession/*`, `app/Services/Waitlist/*`, `app/Handlers/Admin/Operations/Schedule/*`"
 Finance,"`app/Services/Finance/*`, payment ledger (`docs/finance/payment-ledger.md`)"
 Jobs and commands,"`app/Console/*`, `app/Jobs/*`, `routes/console.php`"
 ```

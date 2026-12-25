@@ -1,6 +1,6 @@
 # Current project state
 
-Snapshot: **2026-12-12 (waitlist offer engine, notifications, mobile API and dashboard)**, branch `dev`, pushed to `origin/dev` for QA. Update this file when state changes.
+Snapshot: **2026-12-25**, branch `dev`; the last two sections before "Results" are local and not pushed. Update this file when state changes.
 
 ## Stack (installed)
 PHP 8.5.4 locally (`composer.json` requires `^8.4`), Laravel 13.29, MySQL, Sanctum, Spatie Translatable (en/ar),
@@ -49,7 +49,7 @@ Audit 04 (2026-12-12, live code): the per-session cap (`WAITLIST_FULL`, live ent
 refusal (`WAITLIST_TIME_CONFLICT` 409 with `conflict` metadata), atomic switch (`replace_entry_id`, client row then
 sessions in ascending id) and `WaitlistQaSeeder` were missing and are now built and pushed to `origin/dev`. The per-client
 limit race is closed by the client row lock. Docs: [features/waitlist.md](features/waitlist.md), [api/mobile-waitlist.md](api/mobile-waitlist.md).
-No migration. `composer run test`: 644 passed (2519 assertions); pint passes; `node --check public/js/scheduler/*.js` OK.
+No migration. `composer run test`: 644 passed (2519 assertions); pint passes.
 
 Audit 05 (2026-12-12, operations + scheduler requests): numeric route-id patterns (malformed id is 404, not 500), capacity
 bounds 1..500 on request, Blade input and JS with the save button disabled until valid, push recipients unique and capped,
@@ -64,7 +64,7 @@ be refused. An instructor change on an active class is now conflict-checked on s
 On `dev`: Operations → Settings is the only editor
 ([features/app-settings.md](features/app-settings.md)). Review findings A1–E3 are fixed there. Also changed for every JSON
 route: HTTP errors keep their own status (405, 413, 419, 429, 503 instead of 500), and deactivated admins get 403 on all
-Operations and Scheduler routes. Migrations `2026_12_18_000100` and `000200` have run on no shared database; on Production
+admin routes. Migrations `2026_12_18_000100` and `000200` have run on no shared database; on Production
 they must follow `2026_12_11_000200` and `000300`. Full suite: 836 passed. `tests/Browser/run.sh`: 74 passed.
 
 ## Testimonials in the Operations panel (2026-12-24)
@@ -75,7 +75,7 @@ testimonial had no role or photo.
 ## All admin screens in the Operations panel (2026-12-24)
 Pushed to `origin/dev` and deployed to the dev server on 2026-12-24; not on `main` or `production`. Every kind of record,
 the reports and the key figures live in the Operations panel ([screens](operations-panel/08-screens.md)). No migration.
-The scheduler was not touched. Decisions to review:
+Decisions to review:
 [operations-panel/10-design-decisions.md](operations-panel/10-design-decisions.md).
 
 ## Panel audit (2026-12-25)
@@ -84,8 +84,7 @@ period, stored script in toasts is closed. Findings and open items:
 [operations-panel/11-panel-audit.md](operations-panel/11-panel-audit.md).
 
 ## Sign-in, account and alerts in the Operations panel (2026-12-25)
-On `dev`. `/admin` leads to the Operations panel, which has its own sign-in page, account page, bell and a link to
-the Scheduler ([features/sign-in.md](features/sign-in.md)). Migration `2026_12_25_000100` rewrites stored alerts for the new
+On `dev`. `/admin` leads to the Operations panel, which has its own sign-in page, account page, bell ([features/sign-in.md](features/sign-in.md)). Migration `2026_12_25_000100` rewrites stored alerts for the new
 bell and cannot be undone; the deploy runs it, not run on Production. `symfony/html-sanitizer` is now a direct
 dependency. Full suite: 882 passed; `tests/Browser/run.sh`: all passed.
 
@@ -95,6 +94,13 @@ its step; what is typed stays in the tab until signing out
 ([design system](operations-panel/13-design-system.md#every-place-has-an-address)). The font and the calendar are in the
 project: waiting for other servers was why three browser scripts timed out. No migration. All 21 browser scripts pass on
 the same code; full suite: 961 passed.
+
+## The scheduler is a screen of the Operations panel (2026-12-25)
+On `dev`, not pushed: `/admin/operations#schedule` does everything the scheduler panel did; the old panel is deleted and its
+addresses lead to the same place. What moved, the 18 bugs fixed on the way and what proves each row:
+[operations-panel/scheduler-parity.md](operations-panel/scheduler-parity.md). No migration. The same 24 actions leave the
+same 2514 database rows in the old and the new code. Open: which time rule for attendance is right (known-gaps).
+Full suite: 984 passed (5734 assertions); all 25 scripts of `tests/Browser/run.sh` pass on the same code.
 
 ## Results (this snapshot)
 ```csv

@@ -39,4 +39,4 @@ Proven before release,"Automated PHP and browser tests, a migration rehearsal, t
 ## Out of scope when building a screen
 
 - Changing business rules on the way. A rule found to be wrong is reported and fixed separately, with approval.
-- Touching other panels (for example the Scheduler Panel) or other modules (product search, finance search) unless asked.
+- Touching other modules (product search, finance search) unless asked.

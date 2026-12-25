@@ -1,4 +1,4 @@
-// Started by run.sh. Signing in and out, the way to the scheduler, the bell and the account page, on a phone and a desktop.
+// Started by run.sh. Signing in and out, the way to the schedule, the bell and the account page, on a phone and a desktop.
 import { BASE, start } from "./harness.mjs";
 
 const { page, check, shot, finish } = await start("auth", { height: 900 });
@@ -50,7 +50,7 @@ await signIn("password");
 await panel();
 check(new URL(page.url()).pathname === "/admin/operations", "signing in opens the page asked for");
 
-// ─── Header, scheduler link and bell ──────────────────────────────────
+// ─── Header, schedule link and bell ───────────────────────────────────
 await page.waitForFunction(() => !document.querySelector("#alerts-count").hidden);
 check((await page.innerText("#alerts-count")) === "2", "the bell counts the unread alerts");
 await page.click("#alerts-menu summary");
@@ -120,6 +120,6 @@ await Promise.all([page.waitForEvent("load"), page.click("#profile-form [type=su
 await page.locator("header details[data-menu] summary").last().click();
 await Promise.all([page.waitForEvent("load"), page.click("form[action$='/admin/logout'] button")]);
 check(page.url().endsWith("/admin/login"), "signing out leads to the sign-in page");
-await page.goto(`${BASE}/admin/scheduler`);
-check(page.url().endsWith("/admin/login"), "and closes both panels");
+await page.goto(`${BASE}/admin/operations#schedule`);
+check(new URL(page.url()).pathname === "/admin/login", "and closes the panel");
 await finish();

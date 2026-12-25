@@ -28,7 +28,7 @@ export async function start(name, { width = 1440, height = 1000, timeout = 20_00
     // fonts and scripts would only make these scripts as slow as those servers.
     const outside = new Set();
     await context.route((url) => !url.href.startsWith(BASE) && /^https?:$/.test(url.protocol), (route) => {
-        if (route.request().frame().url().match(/\/admin(?!\/scheduler)/)) outside.add(new URL(route.request().url()).host);
+        if (route.request().frame().url().includes("/admin")) outside.add(new URL(route.request().url()).host);
         return route.abort();
     });
 

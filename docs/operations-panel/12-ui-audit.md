@@ -1,7 +1,7 @@
 # Interface audit
 
 2026-12-25, branch `dev`, starting from `5bb17b7`. Every screen and dialog of the panel, opened in Chrome before and after.
-The Scheduler and the statistics calculations were not changed.
+The statistics calculations were not changed. The scheduler has since become the [Schedule](scheduler-parity.md) screen.
 
 ## Coverage
 
@@ -67,7 +67,6 @@ List,Rows,Why
 Class filters: instructors and categories,tens,Reference lists kept as dropdowns
 Settings,41,Fixed catalogue
 Currencies and languages in forms,a few,Reference lists
-Scheduler walk-in and waiting-list client picker (`scheduler/users`),every client,The Scheduler is out of scope; open item 2
 ```
 
 ## Speed
@@ -80,7 +79,5 @@ Search looks inside words, which an ordinary index cannot speed up.
 
 ```csv
 Id,Where,Problem,Impact,Next step
-2,Scheduler,`scheduler/users` sends every client (1508 rows),Slower with each new client,Use the clients cursor list; needs approval to touch the Scheduler
 3,Clients,"""Best user"" and ""Most attended"" are the same ranking",One button is useless,Owner decides what best user means
-5,Panel,flatpickr and the font come from outside servers,No date picker when they are blocked,Host them with the project
 ```

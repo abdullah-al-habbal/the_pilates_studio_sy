@@ -7,8 +7,8 @@ new clients is its *state* (below).
 ## Session states
 
 `WaitlistService::sessionState()` (`WaitlistSessionStateEnum`), checked in this order; the first that applies
-wins. Only `open` accepts a join or an admin add. The same text (`waitlist.states.*`, en/ar) is the scheduler
-tab's notice and the API refusal message.
+wins. Only `open` accepts a join or an admin add. The same text (`waitlist.states.*`, en/ar) is the notice of the class's
+waitlist in Schedule and the API refusal message.
 
 ```csv
 State,When,Message (en)
@@ -21,11 +21,11 @@ State,When,Message (en)
 `open`,full and none of the above,This class is full. Clients can join its waitlist.
 ```
 
-## Admin: scheduler waitlist tab
+## Admin: the waitlist of a class in Schedule
 
-`/admin/scheduler` → open a session → **Waitlist** tab. It shows the state notice (polite live region), the
-urgent banner, the queue with eligibility and credits, and the "Add client" form **only when the state is
-`open`**. A refused add or remove reloads the tab and shows the reason in the staff voice
+`/admin/operations#schedule` → open a class → **Waitlist** tab. It shows the state notice, the
+urgent notice, the queue with eligibility and credits, and "Add client" **only when the state is
+`open`**. Assigning and removing ask first. A refused assign or remove reads the queue again and shows the reason in the staff voice
 (`waitlist.admin.errors.*`): client already booked, already waiting, no credits (Q3), frozen, deactivated,
 staff account, waitlist limit (Q6), entry already closed. Unknown session → 404 `NOT_FOUND`.
 
@@ -50,13 +50,13 @@ Entry statuses: `waiting`, `offered` (live) and `booked`, `booked_by_admin`, `bo
 - Seats freed by: cancel (`cancelLocked`, covers swap and batch), `deleteReservation`, capacity raise
   (`UpdateSessionCapacityHandler`, `ApplyCapacityToFutureSessionsHandler`). Capacity lowered → newest open
   vacancies withdrawn (urgent first).
-- Seat taken outside the waitlist (`reserve()`, scheduler batch add, walk-in `oneTimeAttend`) →
+- Seat taken outside the waitlist (`reserve()`, walk-in `oneTimeAttend`) →
   `WaitlistService::onSeatTaken`: the booker's own live entry ends as `booked_directly`, and open vacancies above
   the seats still free are marked `filled` (oldest first) with `filled_via` = `public_booking` (client) or
   `admin_assign` (panel reserve, batch add, walk-in).
 - Session cancelled or deleted → `ClassSessionObserver` closes the waitlist at once. Bulk deletes and class
   deactivation are closed by `waitlist:process`.
-- The scheduler daily list and month dots exclude sessions whose class is inactive or deleted, matching the
+- The daily list of Schedule and the marked days exclude sessions whose class is inactive or deleted, matching the
   public API. Both walk-in paths (new and existing member) refuse those sessions plus cancelled sessions, with
   the same readable reason instead of a misleading "0 spots left".
 - Lock order: `class_sessions` row → waitlist rows → `bookings` (same as `BookingSessionService::reserve`).
@@ -77,7 +77,7 @@ Entry statuses: `waiting`, `offered` (live) and `booked`, `booked_by_admin`, `bo
 
 - **Cap:** live entries (`waiting` + `offered`) of a session never exceed its `total_spots` (8 spots: at most 8
   waiting). `WaitlistService::join()` refuses the next one with `WAITLIST_FULL` (client and staff voice, en/ar);
-  session cards say `join_blocker = waitlist_full` with `count` / `max_entries`; the scheduler tab hides the add form
+  session cards say `join_blocker = waitlist_full` with `count` / `max_entries`; Schedule hides "Add client"
   and shows the full notice. Lowering capacity below the live count removes nobody, it only stops new joins. A
   client who already waits or has booked hears that first.
 - **Overlap:** one client cannot have two live entries on sessions that overlap (same date, half-open times).
@@ -118,9 +118,10 @@ GET,`/api/v1/waitlists?type=active|history|both`,client (profile section)
 POST,`/api/v1/waitlists` {class_session_id, replace_entry_id?},client
 GET,`/api/v1/waitlists/{id}`,client
 DELETE,`/api/v1/waitlists/{id}`,client (leave)
-GET,`/admin/scheduler/sessions/{id}/waitlist`,admin (modal tab)
-POST,`/admin/scheduler/sessions/{id}/waitlist` {user_id, replace_entry_id?},admin
-DELETE,`/admin/scheduler/sessions/{id}/waitlist/{entryId}`,admin
+GET,`/admin/operations/schedule/{id}/waitlist`,admin
+POST,`/admin/operations/schedule/{id}/waitlist` {user_id, replace_entry_id?},admin
+POST,`/admin/operations/schedule/{id}/waitlist/assign` {entry_id?},admin
+DELETE,`/admin/operations/schedule/{id}/waitlist/{entryId}`,admin
 ```
 
 `ClassSessionResource` also carries `waitlist: {available, count, my_entry}`. The session list preloads it for
@@ -137,10 +138,10 @@ Decisions (set by the product owner on 2026-12-12, no open QA questions left):
 ```csv
 Item,Decision
 Q1 decline / expiry,"The entry ends (`declined` / `offer_expired`); the next client is offered at once. The client may rejoin at the end."
-Q2 seat hold,"A pending offer holds its seat against client bookings (`available_spots` = total − reserved − held). Staff (Operation Panel, scheduler batch, walk-in, Assign seat) can still take it: the offer is withdrawn and the client goes back to `waiting` in the same place."
+Q2 seat hold,"A pending offer holds its seat against client bookings (`available_spots` = total − reserved − held). Staff (Operation Panel, walk-in, Assign seat) can still take it: the offer is withdrawn and the client goes back to `waiting` in the same place."
 No credits at offer time,"Skipped this round; stays `waiting` and keeps their place."
 Offer holder books normally,"Counts as accepting (`booked`)."
-Q4 urgent,"No client offer. Admins get the bell alert once and use Assign seat (next eligible or a chosen client) in the scheduler tab or Operations → Waiting list."
+Q4 urgent,"No client offer. Admins get the bell alert once and use Assign seat (next eligible or a chosen client) in Schedule or Operations → Waiting list."
 Auto → urgent,"The minute sweep switches an open automatic vacancy without a pending offer to urgent once time left ≤ required, and alerts once. A pending offer runs to its deadline (already capped by the travel buffer)."
 Q5 email,None: bell + push only.
 Q8 push,"FCM + in-app list (`app_notifications`, en/ar) for offer, expired, withdrawn, booked, removed, closed. Queued."

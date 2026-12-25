@@ -1,6 +1,6 @@
 # Staff sign-in, account and alerts
 
-Staff use one session (guard `web`) for the Operation Panel and the Scheduler Panel. Customers use the mobile API with
+Staff use one session (guard `web`) for the Operation Panel. Customers use the mobile API with
 tokens (`AuthController`, `AuthService`), which is separate. Tables: `users`, `sessions`, `notifications`; none of its own.
 
 ## Rules
