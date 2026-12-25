@@ -96,6 +96,12 @@ class ClassSession extends Model
         return $this->studioInstant($this->end_time);
     }
 
+    /** Arrivals can be recorded from one hour before the class starts. */
+    public function isCheckInOpen(): bool
+    {
+        return ($startsAt = $this->startsAt()) !== null && $startsAt->subHour()->lessThanOrEqualTo(StudioTime::now());
+    }
+
     private function studioInstant(?string $time): ?CarbonImmutable
     {
         if ($this->date === null || $time === null || $time === '') {

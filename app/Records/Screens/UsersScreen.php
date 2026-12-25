@@ -12,6 +12,7 @@ use App\Models\Booking;
 use App\Models\BookingSession;
 use App\Models\ClubExpense;
 use App\Models\MerchandiseOrder;
+use App\Models\PaymentEntry;
 use App\Models\Refund;
 use App\Models\User;
 use App\Models\WaitlistEntry;
@@ -213,6 +214,25 @@ final class UsersScreen extends Screen
         return ['title' => $title, 'columns' => $columns, 'rows' => $rows, 'more' => max(0, $total - count($rows))];
     }
 
+    /** A seat holds "missed" from the start: it means something once the class is over and somebody recorded it. */
+    private function attendance(BookingSession $seat): string
+    {
+        return match (true) {
+            ! $seat->isReserved() => '—',
+            $seat->hasRecordedAttendance() => $this->text("attendance_values.{$seat->attendance_status->value}"),
+            $seat->classSession?->is_past === true => $this->text('attendance_values.unmarked'),
+            default => '—',
+        };
+    }
+
+    /** What was given back, in the currencies it was given back in. */
+    private function refunded(Refund $refund): string
+    {
+        $lines = $refund->paymentEntries->map(fn (PaymentEntry $line): string => number_format($line->amount, $line->decimal_places) . ' ' . $line->currency_code);
+
+        return $lines->isEmpty() ? number_format((float) $refund->amount) . ' ' . $refund->currency?->code : $lines->implode(' + ');
+    }
+
     private function tables(User $user): array
     {
         $limit = 20;
@@ -225,7 +245,6 @@ final class UsersScreen extends Screen
             ], $user->expenses()->count())];
         }
 
-        $base = strtoupper((string) config('currency.base_currency'));
         $locale = app()->getLocale();
 
         return [
@@ -244,7 +263,7 @@ final class UsersScreen extends Screen
                 [$this->text('class'), $this->text('status'), $this->text('attendance')],
                 $user->bookingSessions()->with('classSession.class')->latest('booking_sessions.id')->limit($limit)->get(),
                 fn (BookingSession $seat): array => [
-                    'cells' => [BookingSessionsScreen::sessionLabel($seat->classSession), (string) $seat->status->getLabel(), $seat->attendance_status?->value === null ? '—' : $this->text("attendance_values.{$seat->attendance_status->value}")],
+                    'cells' => [BookingSessionsScreen::sessionLabel($seat->classSession), (string) $seat->status->getLabel(), $this->attendance($seat)],
                     'url' => "/admin/operations#booking-sessions/{$seat->id}",
                 ],
                 $user->bookingSessions()->count(),
@@ -262,9 +281,9 @@ final class UsersScreen extends Screen
             $this->table(
                 $this->text('refunds'),
                 [$this->text('item'), $this->text('amount'), $this->text('notes'), $this->text('refunded_by'), $this->text('date')],
-                $user->refunds()->with('refundedBy')->latest('id')->limit($limit)->get(),
+                $user->refunds()->with(['refundedBy', 'paymentEntries'])->latest('id')->limit($limit)->get(),
                 fn (Refund $refund): array => [
-                    'cells' => [$refund->refundable_title, number_format((float) $refund->amount) . ' ' . $base, (string) $refund->reason, (string) $refund->refundedBy?->fullname, $this->date($refund->refunded_at, true)],
+                    'cells' => [$refund->refundable_title, $this->refunded($refund), (string) $refund->reason, (string) $refund->refundedBy?->fullname, $this->date($refund->refunded_at, true)],
                 ],
                 $user->refunds()->count(),
             ),
@@ -316,8 +335,9 @@ final class UsersScreen extends Screen
                     [$this->text('orders'), (string) $record->merchandiseOrders()->count()],
                     [$this->text('refunds'), (string) $record->refunds()->count()],
                     [$this->text('seats'), (string) $seats()->count()],
-                    [$this->text('attended'), (string) $seats()->where('attendance_status', 'attended')->count()],
-                    [$this->text('missed'), (string) $seats()->whereIn('attendance_status', ['missed', 'absent'])->count()],
+                    [$this->text('attended'), (string) $seats()->attended()->count()],
+                    [$this->text('missed'), (string) $seats()->markedMissed()->count()],
+                    [$this->text('unmarked'), (string) $seats()->unmarked()->count()],
                     [$this->text('expenses'), (string) $record->expenses()->count()],
                     [$this->text('has_active_booking'), $yes($record->has_active_booking)],
                     [$this->text('can_buy'), $yes($record->can_book_new_package)],

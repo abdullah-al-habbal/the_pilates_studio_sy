@@ -6,8 +6,6 @@ declare(strict_types=1);
 
 namespace App\Repositories\Eloquent\Classes;
 
-use App\Enums\AttendanceStatusEnum;
-use App\Enums\BookingSessionStatusEnum;
 use App\Enums\ClassSessionStatusEnum;
 use App\Enums\ClassStatusEnum;
 use App\Models\Classes;
@@ -64,9 +62,7 @@ class ClassesEloquentRepository
                     ->where('status', '!=', ClassSessionStatusEnum::CANCELLED)
                     ->when($startDate, fn ($q) => $q->where('date', '>=', $startDate))
                     ->when($endDate, fn ($q) => $q->where('date', '<=', $endDate))
-                    ->withCount(['bookingSessions as attended_count' => fn ($seats) => $seats
-                        ->where('status', BookingSessionStatusEnum::RESERVED)
-                        ->where('attendance_status', AttendanceStatusEnum::ATTENDED)]),
+                    ->withCount(['bookingSessions as attended_count' => fn ($seats) => $seats->attended()]),
             ])
             ->get()
             ->map(function ($class) {
@@ -76,6 +72,7 @@ class ClassesEloquentRepository
                 return (object) [
                     'id' => $class->id,
                     'title' => $class->title,
+                    'start_time' => $class->start_time,
                     'sessions_count' => $totalSessions,
                     'total_attendance' => $totalAttendance,
                     'avg_attendance' => $totalSessions > 0 ? round($totalAttendance / $totalSessions, 1) : 0,

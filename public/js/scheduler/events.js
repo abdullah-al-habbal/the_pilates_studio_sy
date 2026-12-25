@@ -440,9 +440,6 @@
                     // Patch the one row in place instead of refetching and rebuilding everything.
                     booking.attendance = status;
                     booking._pending   = false;
-                    if (status === 'missed') {
-                        state.modal.bookings = state.modal.bookings.filter(b => b.id !== bookingId);
-                    }
                     render.attendeesTab();
                     restore();
 

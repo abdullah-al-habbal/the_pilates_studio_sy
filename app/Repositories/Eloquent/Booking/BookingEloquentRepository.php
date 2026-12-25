@@ -6,7 +6,6 @@ namespace App\Repositories\Eloquent\Booking;
 
 use App\Enums\BookingStatusEnum;
 use App\Models\Booking;
-use App\Models\Package;
 use App\Models\PaymentEntry;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
@@ -69,6 +68,7 @@ class BookingEloquentRepository
     {
         return (int) Booking::query()
             ->purchases()
+            ->paid()
             ->when($creatorId, fn ($q) => $q->where('created_by', $creatorId))
             ->when($startDate, fn ($q) => $q->where('purchased_at', '>=', Carbon::instance($startDate)->utc()))
             ->when($endDate, fn ($q) => $q->where('purchased_at', '<=', Carbon::instance($endDate)->utc()))
@@ -85,39 +85,17 @@ class BookingEloquentRepository
 
     public function countActive(): int
     {
-        return Booking::query()->effectiveStatus(BookingStatusEnum::ACTIVE)->count();
+        return Booking::query()->paid()->effectiveStatus(BookingStatusEnum::ACTIVE)->count();
     }
 
     public function sumTotalCredits(): int
     {
-        return (int) Booking::sum(DB::raw('total_credits - released_credits'));
+        return (int) Booking::query()->paid()->sum(DB::raw('total_credits - released_credits'));
     }
 
     public function sumUsedCredits(): int
     {
-        return (int) Booking::sum(DB::raw('GREATEST(0, total_credits - remaining_credits - released_credits)'));
-    }
-
-    public function getRevenueByPackage(): Collection
-    {
-        return PaymentEntry::query()
-            ->join('bookings as b', 'b.id', '=', 'payment_entries.payable_id')
-            ->where('payment_entries.payable_type', PaymentEntry::TYPE_BOOKING)
-            ->where('payment_entries.direction', 'in')
-            ->whereNull('b.deleted_at')
-            ->selectRaw('b.package_id as package_id, payment_entries.currency_id as currency_id, COUNT(DISTINCT b.id) as bookings_count, SUM(payment_entries.amount) as total_revenue')
-            ->groupBy('b.package_id', 'payment_entries.currency_id')
-            ->get()
-            ->map(function ($item) {
-                $package = Package::withTrashed()->find($item->package_id);
-
-                return (object) [
-                    'package_name' => $package?->getTranslation('name', app()->getLocale()) ?? 'Deleted Package',
-                    'currency_id' => (int) $item->currency_id,
-                    'revenue' => (int) ($item->total_revenue ?? 0),
-                    'bookings_count' => (int) $item->bookings_count,
-                ];
-            });
+        return (int) Booking::query()->paid()->sum(DB::raw('GREATEST(0, total_credits - remaining_credits - released_credits)'));
     }
 
     public function find(int $id, bool $lockForUpdate = false, array $relations = []): ?Booking

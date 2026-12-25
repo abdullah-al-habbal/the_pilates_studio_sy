@@ -8,7 +8,9 @@ use App\Enums\AttendanceStatusEnum;
 use App\Enums\BookingSessionStatusEnum;
 use App\Policies\BookingSessionPolicy;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -32,6 +34,9 @@ class BookingSession extends Model
 {
     use HasFactory;
 
+    /** `cancellation_type` of a seat that stays reserved because the client cancelled too late: the credit is spent. */
+    public const LATE_CANCELLATION = 3;
+
     protected function casts(): array
     {
         return [
@@ -40,6 +45,48 @@ class BookingSession extends Model
             'status' => BookingSessionStatusEnum::class,
             'attendance_status' => AttendanceStatusEnum::class,
         ];
+    }
+
+    /** Reserved seats of classes that have ended on the studio clock: the only ones that can be attended or missed. */
+    #[Scope]
+    protected function inEndedClass(Builder $query): void
+    {
+        $query->where($query->qualifyColumn('status'), BookingSessionStatusEnum::RESERVED)
+            ->whereHas('classSession', fn (Builder $session) => $session->ended());
+    }
+
+    /** People who came. */
+    #[Scope]
+    protected function attended(Builder $query): void
+    {
+        $query->inEndedClass()->where($query->qualifyColumn('attendance_status'), AttendanceStatusEnum::ATTENDED);
+    }
+
+    /** People somebody marked as absent. Late cancellations are not among them. */
+    #[Scope]
+    protected function markedMissed(Builder $query): void
+    {
+        $query->inEndedClass()
+            ->where($query->qualifyColumn('attendance_status'), AttendanceStatusEnum::MISSED)
+            ->whereNotNull($query->qualifyColumn('attendance_updated_by'))
+            ->where(fn (Builder $query) => $query
+                ->whereNull($query->qualifyColumn('cancellation_type'))
+                ->orWhere($query->qualifyColumn('cancellation_type'), '!=', self::LATE_CANCELLATION));
+    }
+
+    /** Seats nobody has recorded anything for: `missed` is also the column default. */
+    #[Scope]
+    protected function unmarked(Builder $query): void
+    {
+        $query->inEndedClass()
+            ->where($query->qualifyColumn('attendance_status'), AttendanceStatusEnum::MISSED)
+            ->whereNull($query->qualifyColumn('attendance_updated_by'));
+    }
+
+    /** Whether somebody recorded the attendance, rather than the row still holding its default. */
+    public function hasRecordedAttendance(): bool
+    {
+        return $this->isAttended() || $this->attendance_updated_by !== null;
     }
 
     public function isCancelled(): bool

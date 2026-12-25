@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Actions\Web\Admin\Operations;
 
 use App\Actions\ApplyCapacityToFutureSessionsAction;
+use App\Enums\BookingSessionStatusEnum;
 use App\Enums\ClassSessionStatusEnum;
 use App\Enums\ClassStatusEnum;
 use App\Enums\WeekdayEnum;
@@ -205,11 +206,11 @@ final readonly class ClassesManagementAction
                 'recurrencePattern:id,name,label,interval_days,frequency_unit,frequency_interval',
                 'images',
             ])
-            ->withCount('bookingSessions')
+            ->withCount(['bookingSessions', 'bookingSessions as reserved_seats_count' => fn ($seats) => $seats->where('booking_sessions.status', BookingSessionStatusEnum::RESERVED)])
             ->findOrFail($classId);
 
         $sessions = $class->sessions()
-            ->withCount('bookingSessions')
+            ->withCount(['bookingSessions', 'bookingSessions as reserved_seats_count' => fn ($seats) => $seats->where('booking_sessions.status', BookingSessionStatusEnum::RESERVED)])
             ->paginate(10)
             ->withQueryString();
 

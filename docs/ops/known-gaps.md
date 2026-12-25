@@ -33,6 +33,10 @@
 - **Expenses and reports:** an expense can be approved or rejected once (pending only, row locked, audit log line, opposite actor fields cleared). The reject request now reads the id from the URL. Non-main-admin daily balance scopes refunds to the admin who issued them (previously every admin's refunds were subtracted from a scoped admin's revenue). Reports currency filter uses `currencyChecks`; the yearly report renders.
 - **Frontend:** the Operations layout uses the Vite build (`resources/css/operations.css`, Tailwind v4, `.dark` class variant); it still loads Outfit (Google Fonts), and flatpickr from CDNs. `layouts/pilates.blade.php` and `layouts/landing.blade.php` still load `cdn.tailwindcss.com`.
 - **Idempotency and expenses:** a reused `Idempotency-Key` replays only the same request (same admin/client/item/refund target); otherwise 422. Walk-in orders replay before creating a user. The expense breakdown lists approved expenses only, one amount per currency. Refund endpoints return generic errors (details in the log) and log before/after state. Expense date and daily balance default to the studio day.
+- **Statistics, not covered:** a seat keeps only its last state, so a cancellation is forgotten when the seat is booked
+  again; cancelling a class has no flow that returns the credits; revenue is dated by purchase, not by when the money came
+  in; a closed month can still change when an old booking is edited; expiries saved before 2026-12-25 as 23:59:59 UTC show
+  as the next studio day; attendance recorded before staff names were kept counts as not marked if it was "missed".
 - Daily balance and every Reports figure use studio-day edges (Asia/Damascus) since 2026-12-12.
 - **Open audit items (not fixed):** the `Idempotency-Key` header is optional on refund/expense/order POSTs; revenue and refund dates can differ for back-dated purchases.
 - Installed framework is Laravel 13 (`composer.json` `^13.0`); older docs said 12.

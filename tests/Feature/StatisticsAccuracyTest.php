@@ -142,13 +142,13 @@ final class StatisticsAccuracyTest extends TestCase
         $this->seat($this->classOn('2026-03-20'));
 
         $this->assertSame(
-            ['attended' => 3, 'reserved' => 4],
+            ['attended' => 3, 'missed' => 0, 'unmarked' => 1],
             app(BookingSessionEloquentRepository::class)->recentAttendance(30),
         );
 
         $tile = app(OverviewService::class)->build()['headline'][4];
-        $this->assertSame('75%', $tile[1]);
-        $this->assertStringContainsString('3 of 4', $tile[2]);
+        $this->assertSame('100%', $tile[1], 'A seat nobody marked is not an absence.');
+        $this->assertStringContainsString('1 seats not marked', $tile[2]);
     }
 
     #[Test]
@@ -168,26 +168,32 @@ final class StatisticsAccuracyTest extends TestCase
         $this->seat($this->classOn('2026-03-20'));
 
         $this->assertSame(1, app(StatsService::class)->getOverviewStats()['missed']);
-        $this->assertSame(1, $this->tile('bookings', 'missed'));
+        $this->assertSame(1, $this->tile('bookings', 'unmarked'));
+        $this->assertSame(0, $this->tile('bookings', 'no_show'));
     }
 
-    /** @return array<string, array{string, string, list<string>, int}> */
+    /** @return array<string, array{0: string, 1: string, 2: list<string>, 3: int, 4?: string}> */
     public static function months(): array
     {
         return [
             'January looks back to December of the year before' => ['2027-01-20 12:00:00', '2026-12-05', ['2027-01-05', '2027-01-06', '2027-01-07'], 200],
             'the 31st looks back to a shorter month' => ['2026-12-31 12:00:00', '2026-11-05', ['2026-12-05', '2026-12-06'], 100],
-            'the month starts on the studio clock' => ['2026-04-30 22:00:00', '2026-04-05', ['2026-05-01', '2026-05-01'], 100],
+            'only the same days of last month count' => ['2026-04-10 12:00:00', '2026-03-10', ['2026-04-02'], 0, '2026-03-11'],
+            'the month starts on the studio clock' => ['2026-04-30 22:00:00', '2026-04-01', ['2026-05-01', '2026-05-01'], 100],
         ];
     }
 
     /** @param list<string> $thisMonth */
     #[Test]
     #[DataProvider('months')]
-    public function the_missed_trend_compares_with_the_month_before(string $now, string $lastMonth, array $thisMonth, int $trend): void
+    public function the_missed_trend_compares_with_the_month_before(string $now, string $lastMonth, array $thisMonth, int $trend, ?string $tooLate = null): void
     {
         $this->travelTo($now);
         $this->seat($this->classOn($lastMonth));
+
+        if ($tooLate !== null) {
+            $this->seat($this->classOn($tooLate));
+        }
 
         foreach ($thisMonth as $date) {
             $this->seat($this->classOn($date, '00:10:00', '00:40:00'));
@@ -259,8 +265,9 @@ final class StatisticsAccuracyTest extends TestCase
         $this->booking(['status' => BookingStatusEnum::CANCELLED]); // bought, then refunded
 
         $this->assertSame(6, Booking::count());
-        $this->assertSame(3, $this->report()['bookings']);
-        $this->assertSame(3, $this->tile('bookings', 'total'));
+        $this->assertSame(2, $this->report()['bookings']);
+        $this->assertSame(2, $this->tile('bookings', 'total'));
+        $this->assertSame(1, $this->tile('bookings', 'free'));
     }
 
     // ---------------------------------------------------------------- upcoming
@@ -385,6 +392,63 @@ final class StatisticsAccuracyTest extends TestCase
         $this->assertStringContainsString(' + 1,500', $sold[0]['revenue'], 'Money without a known rate is still shown.');
     }
 
+    #[Test]
+    public function a_seat_marked_in_a_class_still_ahead_is_not_attended(): void
+    {
+        $this->seat($this->classOn('2026-03-20'), AttendanceStatusEnum::ATTENDED);
+        $this->seat($this->classOn('2026-03-10'), AttendanceStatusEnum::ATTENDED, BookingSessionStatusEnum::CANCELLED);
+        $this->seat($this->classOn('2026-03-10'), AttendanceStatusEnum::ATTENDED);
+
+        $this->assertSame(1, $this->tile('bookings', 'attended'));
+        $this->assertStringContainsString('(1 attended)', $this->tile('top_performers', 'top_attendance'));
+    }
+
+    #[Test]
+    public function the_states_of_the_packages_add_up_to_the_packages_sold(): void
+    {
+        $resumed = $this->booking();
+        app(BookingFreezeService::class)->freeze($resumed);
+        app(BookingFreezeService::class)->unfreeze($resumed->fresh());
+        app(BookingFreezeService::class)->freeze($this->booking());
+        $this->booking(['remaining_credits' => 0]);
+        $this->booking(['expires_at' => now()->subDay()]);
+        $this->booking(['status' => BookingStatusEnum::CANCELLED]);
+        $this->booking(['status' => BookingStatusEnum::CANCELLED, 'paid_amount' => null])->forceFill(['payment_origin' => PaymentOriginEnum::PENDING->value])->save();
+        $this->booking(['paid_amount' => null, 'currency_id' => null]); // a gift from before gifts were marked
+
+        $states = array_map(fn (string $state): int => $this->tile('bookings', $state), ['active', 'exhausted', 'expired', 'frozen', 'cancelled']);
+
+        $this->assertSame([1, 1, 1, 1, 1], $states);
+        $this->assertSame(array_sum($states), $this->tile('bookings', 'total'));
+        $this->assertSame(1, $this->tile('bookings', 'free'));
+    }
+
+    #[Test]
+    public function money_in_a_currency_that_was_switched_off_stays_in_the_report(): void
+    {
+        $this->booking(['currency_id' => $this->syp->id, 'paid_amount' => 5000, 'purchased_at' => self::NOW]);
+        $this->syp->update(['is_active' => false]);
+
+        $row = $this->report()['summary']->firstWhere('currencyCode', 'SYP');
+
+        $this->assertSame(5000, $row?->totalRevenue);
+        $this->assertNull($this->report('2026-03-14')['summary']->firstWhere('currencyCode', 'SYP'), 'Not listed where it has nothing to show.');
+    }
+
+    #[Test]
+    public function todays_revenue_in_the_sidebar_adds_all_currencies(): void
+    {
+        $this->booking(['currency_id' => $this->usd->id, 'paid_amount' => 40, 'purchased_at' => self::NOW]);
+        $sale = $this->booking(['purchased_at' => self::NOW, 'paid_amount' => null, 'currency_id' => null]);
+        PaymentEntry::create([
+            'direction' => 'in', 'payable_type' => PaymentEntry::TYPE_BOOKING, 'payable_id' => $sale->id,
+            'currency_id' => $this->syp->id, 'currency_code' => 'SYP', 'decimal_places' => 0, 'amount' => 6000,
+            'rate_applied' => '100', 'rate_source' => 'system', 'occurred_at' => self::NOW,
+        ]);
+
+        $this->assertStringStartsWith('100.00', app(BusinessReportService::class)->todayBadge());
+    }
+
     // ------------------------------------------------------------------- pages
 
     #[Test]
@@ -397,8 +461,8 @@ final class StatisticsAccuracyTest extends TestCase
             app()->setLocale($locale);
             $this->get('/admin/operations/insights/overview')->assertOk()
                 ->assertSee(__('widgets.bookings.missed'))
-                ->assertSee(__('widgets.bookings.missed_desc'))
-                ->assertSee(__('widgets.headline.attendance_rate_desc', ['attended' => 0, 'reserved' => 1]))
+                ->assertSee(__('widgets.bookings.unmarked_desc'))
+                ->assertSee(__('widgets.headline.attendance_rate_desc', ['attended' => 0, 'missed' => 0, 'unmarked' => 1]))
                 ->assertDontSee('widgets.');
         }
 

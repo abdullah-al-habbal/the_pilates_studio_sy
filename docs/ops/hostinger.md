@@ -96,7 +96,8 @@ PHP binary: `/usr/bin/php` (8.4.28, Verified). `disable_functions` blocks `exec`
 ```
 
 Risks:
-- Neither reminder task has `withoutOverlapping()`/`onOneServer()`. Safe with one cron per app; a slow run
+- Neither reminder task has `withoutOverlapping()`/`onOneServer()`. Each client gets one reminder per class and kind:
+  `SessionReminderService` claims it in the cache first, so the cache store must be shared and lasting. A slow run
   could overlap the next minute's tick. Do not create duplicate cron entries.
 - Dev scheduler: dev reminders go to dev data, but if Dev uses the same Firebase credentials as Production,
   dev pushes could reach real devices. **Unverified**; check before enabling Dev. Enabling Production first is the safer order.

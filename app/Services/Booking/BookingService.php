@@ -15,7 +15,6 @@ use App\Repositories\Eloquent\Booking\BookingEloquentRepository;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -222,10 +221,5 @@ class BookingService
     public function sumUsedCredits(): int
     {
         return $this->repository->sumUsedCredits();
-    }
-
-    public function getRevenueByPackage(): Collection
-    {
-        return $this->repository->getRevenueByPackage();
     }
 }

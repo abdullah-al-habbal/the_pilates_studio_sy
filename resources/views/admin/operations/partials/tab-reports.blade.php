@@ -38,7 +38,7 @@
         <fieldset>
             <legend class="text-sm font-medium">{{ __('dashboard.pages.reports.filter_by_currency') }}</legend>
             <div class="mt-2 flex flex-wrap gap-x-5 gap-y-2">
-                @foreach (\App\Models\Currency::where('is_active', true)->get() as $currency)
+                @foreach (app(\App\Services\Currency\CurrencyService::class)->getReportCurrencies() as $currency)
                     <label class="flex items-center gap-2 py-1 text-sm">
                         <input type="checkbox" name="currencies[]" value="{{ $currency->code }}" class="size-5" checked>
                         {{ $currency->code }} {{ $currency->symbol }}

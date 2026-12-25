@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Repositories\Eloquent\ClassCategory;
 
-use App\Enums\AttendanceStatusEnum;
-use App\Enums\BookingSessionStatusEnum;
 use App\Models\ClassCategory;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -17,9 +15,7 @@ class ClassCategoryEloquentRepository
         return ClassCategory::with([
             'classes' => function ($query) {
                 $query->withCount([
-                    'bookingSessions as attended_seats_count' => fn ($seats) => $seats
-                        ->where('booking_sessions.status', BookingSessionStatusEnum::RESERVED)
-                        ->where('booking_sessions.attendance_status', AttendanceStatusEnum::ATTENDED),
+                    'bookingSessions as attended_seats_count' => fn ($seats) => $seats->attended(),
                 ]);
             },
         ])

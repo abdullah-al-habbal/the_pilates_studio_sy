@@ -14,13 +14,13 @@
             <h2 class="text-2xl font-bold tracking-tight">{{ __('dashboard.operations_ui.finance.title') }}</h2>
             <p class="text-slate-600 dark:text-slate-300">{{ __('dashboard.operations_ui.finance.description') }}</p>
         </div>
-        <input type="text" data-operations-picker="date" id="balance-date" aria-label="{{ __('dashboard.operations_ui.classes.date') }}" value="{{ date('Y-m-d') }}"
+        <input type="text" data-operations-picker="date" id="balance-date" aria-label="{{ __('dashboard.operations_ui.classes.date') }}" value="{{ \App\Support\Time\StudioTime::now()->toDateString() }}"
                class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl focus:ring-2 focus:ring-primary-500 outline-none">
     </div>
 
     <div class="flex flex-wrap gap-2 items-center" id="currency-filters">
         <span class="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider me-1">{{ __('dashboard.operations_ui.finance.show_label') }}</span>
-        @foreach($activeCurrencies as $currency)
+        @foreach($currencyService->getReportCurrencies() as $currency)
             <label class="flex items-center gap-1.5 min-h-9 px-4 rounded-full text-sm font-bold cursor-pointer
                           bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 has-focus-visible:ring-2 has-focus-visible:ring-primary-500
                           has-[:checked]:bg-primary-600 has-[:checked]:text-white transition-all select-none">
@@ -76,7 +76,7 @@
                 </div>
                 <div class="space-y-1">
                     <label for="expense-date" class="text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase">{{ __('dashboard.operations_ui.finance.expense_date_label') }}</label>
-                    <input type="text" data-operations-picker="date" id="expense-date" name="date" value="{{ date('Y-m-d') }}"
+                    <input type="text" data-operations-picker="date" id="expense-date" name="date" value="{{ \App\Support\Time\StudioTime::now()->toDateString() }}"
                            class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-800 rounded-lg border-transparent focus:ring-2 focus:ring-primary-500 outline-none">
                 </div>
                 <div class="space-y-1">

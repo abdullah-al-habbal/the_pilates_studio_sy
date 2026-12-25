@@ -14,14 +14,14 @@ Artisan commands:
 
 ```csv
 Command,Purpose,Schedule
-`sessions:send-reminders`,1-hour session reminders,every 5 min
-`sessions:remind-24h`,24-hour reminders,daily 08:00
+`sessions:send-reminders`,"1-hour session reminders, once per client and class",every 5 min
+`sessions:remind-24h`,"reminders for the whole next studio day, once per client and class",daily 08:00
 `php artisan db:seed --class=WaitlistQaSeeder`,"waitlist QA accounts and every scenario (idempotent, refuses production, not in DatabaseSeeder); password `password`",manual (local/Dev)
 `waitlist:process`,"close waitlist entries of started / cancelled sessions and closed accounts",every minute
 `finance:backfill-exchange-snapshots`,backfill missing snapshots,manual
 `finance:verify-daily-balance`,verify daily totals,manual
 `config:validate-financial`,validate financial config,manual
-`finance:verify-payments [--legacy]`,read-only ledger integrity report,manual
+`finance:verify-payments [--legacy]`,"read-only ledger integrity report; also lists purchases with a paid amount and no ledger line",manual
 `logs:cleanup`,prune logs (`CleanupLogsCommand`),"not scheduled, see known-gaps"
 ```
 

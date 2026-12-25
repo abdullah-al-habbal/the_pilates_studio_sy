@@ -17,6 +17,9 @@ use Illuminate\Validation\ValidationException;
 /**
  * Direct edit of an assigned package. Only the dates are editable: money, the exchange-rate
  * snapshot, the credit total and the package itself stay as they were recorded.
+ *
+ * The two dates are studio calendar days. A day that was not changed keeps its stored instant, so
+ * editing the expiry never moves the sale to another day or month.
  */
 final readonly class BookingEditService
 {
@@ -38,16 +41,22 @@ final readonly class BookingEditService
             $this->assertEditable($booking);
             $this->assertDatesAreSane($purchasedAt, $expiresAt);
 
+            $day = fn (?CarbonInterface $instant): ?string => $instant === null ? null : StudioTime::local($instant)->toDateString();
             $before = [
-                'purchased_at' => $booking->purchased_at?->toDateString(),
-                'expires_at' => $booking->expires_at?->toDateString(),
+                'purchased_at' => $day($booking->purchased_at),
+                'expires_at' => $day($booking->expires_at),
                 'status' => $booking->status->value,
             ];
 
-            $booking->forceFill([
-                'purchased_at' => $purchasedAt->startOfDay(),
-                'expires_at' => $expiresAt?->endOfDay(),
-            ])->save();
+            if ($before['purchased_at'] !== $purchasedAt->toDateString()) {
+                $booking->purchased_at = StudioTime::parse($purchasedAt->toDateString() . ' 00:00:00');
+            }
+
+            if ($before['expires_at'] !== $expiresAt?->toDateString()) {
+                $booking->expires_at = $expiresAt === null ? null : StudioTime::parse($expiresAt->toDateString() . ' 23:59:59');
+            }
+
+            $booking->save();
 
             $this->reconcileStatus($booking);
 
@@ -56,8 +65,8 @@ final readonly class BookingEditService
                 'admin_id' => $adminId,
                 'before' => $before,
                 'after' => [
-                    'purchased_at' => $booking->purchased_at?->toDateString(),
-                    'expires_at' => $booking->expires_at?->toDateString(),
+                    'purchased_at' => $day($booking->purchased_at),
+                    'expires_at' => $day($booking->expires_at),
                     'status' => $booking->status->value,
                 ],
             ]);
@@ -78,13 +87,13 @@ final readonly class BookingEditService
 
     private function assertDatesAreSane(CarbonInterface $purchasedAt, ?CarbonInterface $expiresAt): void
     {
-        if ($purchasedAt->startOfDay()->gt(StudioTime::now()->endOfDay())) {
+        if ($purchasedAt->toDateString() > StudioTime::now()->toDateString()) {
             throw ValidationException::withMessages([
                 'purchased_at' => 'The purchase date cannot be in the future.',
             ]);
         }
 
-        if ($expiresAt !== null && $expiresAt->startOfDay()->lt($purchasedAt->startOfDay())) {
+        if ($expiresAt !== null && $expiresAt->toDateString() < $purchasedAt->toDateString()) {
             throw ValidationException::withMessages([
                 'expires_at' => 'The expiry date cannot be before the purchase date.',
             ]);

@@ -33,6 +33,8 @@ final class VerifyPaymentsCommand extends Command
         // Freeze-chain links (any with a parent) carry a copy of the root's payment summary; the ledger lines live on the root.
         $this->verifyPurchases(Booking::query()->whereNull('parent_booking_id'), PaymentEntry::TYPE_BOOKING, 'booking');
         $this->verifyPurchases(MerchandiseOrder::query(), PaymentEntry::TYPE_MERCHANDISE_ORDER, 'merchandise order');
+        $this->verifyUnrecordedPurchases(Booking::query()->whereNull('parent_booking_id'), PaymentEntry::TYPE_BOOKING, 'booking');
+        $this->verifyUnrecordedPurchases(MerchandiseOrder::query(), PaymentEntry::TYPE_MERCHANDISE_ORDER, 'merchandise order');
         $this->verifyRefundCaps(Booking::query(), 'booking');
         $this->verifyRefundCaps(MerchandiseOrder::query(), 'merchandise order');
         $this->verifyPendingPurchases();
@@ -102,6 +104,24 @@ final class VerifyPaymentsCommand extends Command
                             $row->price_base_amount,
                         );
                     }
+                }
+            });
+    }
+
+    /**
+     * A row that says an amount was paid, but was never stamped by the payment service and has no line:
+     * the client counts as a buyer while the money is in no report.
+     *
+     * @param  Builder<Model>  $query
+     */
+    private function verifyUnrecordedPurchases($query, string $type, string $label): void
+    {
+        $query->whereNull('payment_origin')
+            ->where('paid_amount', '>', 0)
+            ->whereNotIn('id', PaymentEntry::query()->select('payable_id')->where('payable_type', $type)->where('direction', 'in'))
+            ->chunkById(200, function ($rows) use ($label): void {
+                foreach ($rows as $row) {
+                    $this->violations[] = "{$label} #{$row->id} says {$row->paid_amount} was paid but has no payment lines";
                 }
             });
     }

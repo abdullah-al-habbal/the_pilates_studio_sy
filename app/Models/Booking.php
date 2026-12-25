@@ -157,6 +157,39 @@ class Booking extends Model
     }
 
     /**
+     * Packages money was received for. A package given away, the sign-up gift included, is not one, whether it
+     * says so (`free`) or was created before gifts were marked and has neither an origin nor an amount.
+     */
+    #[Scope]
+    protected function paid(Builder $query): void
+    {
+        $query->where(fn (Builder $query) => $query
+            ->whereIn('payment_origin', [PaymentOriginEnum::PAID, PaymentOriginEnum::LEGACY])
+            ->orWhere('paid_amount', '>', 0));
+    }
+
+    /** The opposite of paid(). Written out because NOT (...) is unknown, never true, where a column is null. */
+    #[Scope]
+    protected function unpaid(Builder $query): void
+    {
+        $query
+            ->where(fn (Builder $query) => $query
+                ->whereNull('payment_origin')
+                ->orWhereNotIn('payment_origin', [PaymentOriginEnum::PAID, PaymentOriginEnum::LEGACY]))
+            ->where(fn (Builder $query) => $query->whereNull('paid_amount')->orWhere('paid_amount', '<=', 0));
+    }
+
+    /** The package every new account of the mobile app is given: nobody sold it and nobody paid for it. */
+    #[Scope]
+    protected function signupGift(Builder $query): void
+    {
+        $query->purchases()
+            ->where('source_type', BookingSourceTypeEnum::STANDARD)
+            ->whereNull('created_by')
+            ->unpaid();
+    }
+
+    /**
      * The status a booking has in fact. Nothing expires bookings on a schedule and a used walk-in keeps
      * saying ACTIVE, so stored ACTIVE rows are read by the same rule BookingEditService applies:
      * no credits left is EXHAUSTED, past expiry is EXPIRED, anything else is ACTIVE.

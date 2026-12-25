@@ -6,6 +6,7 @@ namespace App\Services\Currency;
 
 use App\Exceptions\CurrencyNotFoundException;
 use App\Models\Currency;
+use App\Models\PaymentEntry;
 use Illuminate\Support\Collection;
 
 class CurrencyService
@@ -92,5 +93,15 @@ class CurrencyService
     public function getAllActiveCurrencies(): Collection
     {
         return Currency::where('is_active', true)->get();
+    }
+
+    /** Currencies that are in use, and those switched off that money was once recorded in. */
+    public function getReportCurrencies(): Collection
+    {
+        return Currency::query()
+            ->where('is_active', true)
+            ->orWhereIn('id', PaymentEntry::query()->select('currency_id'))
+            ->orderBy('id')
+            ->get();
     }
 }

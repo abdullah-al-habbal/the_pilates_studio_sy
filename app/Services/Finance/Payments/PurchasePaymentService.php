@@ -186,7 +186,8 @@ final class PurchasePaymentService
         );
     }
 
-    private function markFree(Model $payable, ?string $idempotencyKey): void
+    /** Given away: no ledger line, and never counted as a sale. */
+    public function markFree(Model $payable, ?string $idempotencyKey = null): void
     {
         $payable->forceFill([
             'price_base_amount' => 0,

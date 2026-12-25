@@ -30,6 +30,7 @@ return [
         'seats' => 'Booked seats',
         'attended' => 'Attended',
         'missed' => 'Missed',
+        'unmarked' => 'Not marked',
         'expenses' => 'Expenses recorded',
         'has_active_booking' => 'Has a running package',
         'can_buy' => 'Can buy a new package',
@@ -78,8 +79,7 @@ return [
         'attendance_values' => [
             'attended' => 'Attended',
             'missed' => 'Missed',
-            'absent' => 'Absent',
-            'pending' => 'Not yet',
+            'unmarked' => 'Not marked',
         ],
     ],
 ];

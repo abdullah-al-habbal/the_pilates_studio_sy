@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Handlers\Admin\Scheduler;
 
-use App\Enums\AttendanceStatusEnum;
 use App\Models\BookingSession;
 use App\Queries\Admin\Scheduler\GetSessionDetailsQuery;
 use App\Repositories\Eloquent\ClassSession\ClassSessionEloquentRepository;
@@ -52,11 +51,11 @@ final readonly class GetSessionDetailsHandler
             : 0;
 
         $bookings = $activeSessions
-            ->filter(fn (BookingSession $bs) => $bs->attendance_status !== AttendanceStatusEnum::MISSED)
             ->map(fn (BookingSession $bs) => [
                 'id' => $bs->id,
                 'status' => $bs->status?->value ?? '[MISSING:booking_session.status]',
-                'attendance' => $bs->attendance_status?->value ?? null,
+                // Null until somebody records it: the stored default would read as an absence.
+                'attendance' => $bs->hasRecordedAttendance() ? $bs->attendance_status?->value : null,
                 'user' => $bs->booking?->user
                     ? [
                         'id' => $bs->booking->user->id,

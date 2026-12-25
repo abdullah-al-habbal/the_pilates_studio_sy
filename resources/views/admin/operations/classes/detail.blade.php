@@ -33,11 +33,11 @@
             <div class="glass-card rounded-2xl p-5"><p class="text-xs font-bold uppercase tracking-wide text-slate-500">{{ __('dashboard.operations_ui.classes.category') }}</p><p class="mt-2 font-bold">{{ $class->category?->getTranslation('name', $locale, false) ?: $class->category?->getTranslation('name', 'en') ?: '—' }}</p></div>
             <div class="glass-card rounded-2xl p-5"><p class="text-xs font-bold uppercase tracking-wide text-slate-500">{{ __('dashboard.operations_ui.classes.instructor') }}</p><p class="mt-2 font-bold">{{ $class->instructor?->getTranslation('name', $locale, false) ?: $class->instructor?->getTranslation('name', 'en') ?: __('dashboard.operations_ui.classes.no_instructor') }}</p></div>
             <div class="glass-card rounded-2xl p-5"><p class="text-xs font-bold uppercase tracking-wide text-slate-500">{{ __('dashboard.operations_ui.classes.capacity') }}</p><p class="mt-2 font-bold">{{ $class->total_spots }} {{ __('dashboard.operations_ui.classes.spots') }}</p></div>
-            <div class="glass-card rounded-2xl p-5"><p class="text-xs font-bold uppercase tracking-wide text-slate-500">{{ __('dashboard.operations_ui.classes.bookings') }}</p><p class="mt-2 font-bold">{{ $class->booking_sessions_count }}</p></div>
+            <div class="glass-card rounded-2xl p-5"><p class="text-xs font-bold uppercase tracking-wide text-slate-500">{{ __('dashboard.operations_ui.classes.bookings') }}</p><p class="mt-2 font-bold">{{ $class->reserved_seats_count }}</p></div>
         </div>
 
         <div class="glass-card flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl p-6 text-sm">
-            @php($upcoming = $class->sessions()->whereDate('date', '>=', now()->toDateString())->where('status', \App\Enums\ClassSessionStatusEnum::SCHEDULED->value)->count())
+            @php($upcoming = $class->sessions()->whereDate('date', '>=', \App\Support\Time\StudioTime::now()->toDateString())->where('status', \App\Enums\ClassSessionStatusEnum::SCHEDULED->value)->count())
             <span>{{ __('dashboard.operations_ui.classes.duration') }}: <b>{{ (int) $class->duration_minutes }}</b></span>
             <span>{{ __('dashboard.operations_ui.classes.upcoming_count') }}: <b>{{ $upcoming }}</b></span>
             <span>{{ __('dashboard.operations_ui.classes.past_count') }}: <b>{{ max(0, $sessions->total() - $upcoming) }}</b></span>
@@ -121,7 +121,7 @@
                                 <td class="px-4 py-3 font-semibold whitespace-nowrap">{{ $session->date->toDateString() }}</td>
                                 <td class="px-4 py-3 whitespace-nowrap" dir="ltr">{{ \Carbon\Carbon::parse($session->start_time)->format('g:i A') }} – {{ \Carbon\Carbon::parse($session->end_time)->format('g:i A') }}</td>
                                 <td class="px-4 py-3">{{ $session->total_spots }}</td>
-                                <td class="px-4 py-3">{{ $session->booking_sessions_count }}</td>
+                                <td class="px-4 py-3">{{ $session->reserved_seats_count }}</td>
                                 <td class="px-4 py-3"><span class="rounded-full bg-slate-100 px-2 py-1 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{{ $session->status->getLabel() }}</span></td>
                                 <td class="px-4 py-3">
                                     @if($class->trashed())

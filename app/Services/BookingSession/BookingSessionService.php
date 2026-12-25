@@ -196,7 +196,7 @@ class BookingSessionService
                             (bool) ($item['override'] ?? false),
                             $item['reason'] ?? null,
                         ),
-                        'late_cancelled' => $this->lateCancelLocked($bookingSession, $classSession),
+                        'late_cancelled' => $this->lateCancelLocked($bookingSession, $classSession, $admin),
                         'swap' => $this->swapLocked(
                             $bookingSession,
                             $classSession,
@@ -320,10 +320,10 @@ class BookingSessionService
     }
 
     /**
-     * A cancellation inside the 24h window (or a no-show): the reservation stays, is recorded as
-     * Missed and the credit remains spent.
+     * A cancellation inside the 24h window: the reservation stays, is recorded as a late cancellation
+     * (BookingSession::LATE_CANCELLATION, never a no-show) and the credit remains spent.
      */
-    private function lateCancelLocked(BookingSession $bookingSession, ClassSession $classSession): void
+    private function lateCancelLocked(BookingSession $bookingSession, ClassSession $classSession, User $admin): void
     {
         if (! $bookingSession->isReserved()) {
             throw ValidationException::withMessages(['status' => 'Only a reserved session can be marked as a late cancellation.']);
@@ -337,7 +337,7 @@ class BookingSessionService
             throw ValidationException::withMessages(['status' => 'This class is still outside the 24h window. Cancel it normally to restore the credit.']);
         }
 
-        $this->repository->markMissed($bookingSession->id, null);
+        $this->repository->markLateCancelled($bookingSession->id, $admin->id);
     }
 
     private function applyAttendanceLocked(BookingSession $bookingSession, AttendanceStatusEnum $status, User $admin): void
@@ -348,7 +348,7 @@ class BookingSessionService
             throw ValidationException::withMessages(['status' => 'Attendance cannot be set on a cancelled session.']);
         }
 
-        if ($bookingSession->attendance_status === $status) {
+        if ($bookingSession->attendance_status === $status && $bookingSession->hasRecordedAttendance()) {
             return;
         }
 
@@ -538,13 +538,17 @@ class BookingSessionService
 
             $this->bookingService->decrementCredits($booking);
 
-            $row = $this->repository->create([
-                'booking_id' => $booking->id,
-                'class_session_id' => $classSessionId,
-                'status' => 'reserved',
-                'attendance_status' => AttendanceStatusEnum::ATTENDED,
-                'attendance_updated_by' => $createdBy,
-            ]);
+            $row = $this->repository->reviveCancelled((int) $booking->id, $classSessionId)
+                ?? $this->repository->create([
+                    'booking_id' => $booking->id,
+                    'class_session_id' => $classSessionId,
+                    'status' => BookingSessionStatusEnum::RESERVED,
+                ]);
+
+            // Added ahead of time, the client has only reserved a seat: nobody has come yet.
+            if ($classSession->isCheckInOpen()) {
+                $this->repository->markAttended((int) $row->id, $createdBy);
+            }
 
             $this->waitlist->onSeatTaken(
                 $classSession,
@@ -631,25 +635,20 @@ class BookingSessionService
         });
     }
 
-    /** @return array{attended: int, reserved: int} */
+    public function countReservedAhead(): int
+    {
+        return $this->repository->countReservedAhead();
+    }
+
+    /** @return array{attended: int, missed: int, unmarked: int} */
     public function recentAttendance(int $days): array
     {
         return $this->repository->recentAttendance($days);
     }
 
-    public function countMissed(): int
+    public function countMissedForMonth(int $month, int $year, int $untilDay = 31): int
     {
-        return $this->repository->countMissed();
-    }
-
-    public function countMissedForMonth(int $month, int $year): int
-    {
-        return $this->repository->countMissedForMonth($month, $year);
-    }
-
-    public function countCancelled(): int
-    {
-        return $this->repository->countCancelled();
+        return $this->repository->countMissedForMonth($month, $year, $untilDay);
     }
 
     public function getAttendanceTrend(int $days = 30): Collection
@@ -663,11 +662,6 @@ class BookingSessionService
         }
 
         return $dates;
-    }
-
-    public function totalSessionsCount(): int
-    {
-        return $this->repository->totalSessionsCount();
     }
 
     private function assertNoDuplicateSessionForUser(int $userId, int $classSessionId): void

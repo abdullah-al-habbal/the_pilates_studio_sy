@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Handlers\Admin\Operations;
 
 use App\Commands\Admin\Operations\GetClientsCommand;
+use App\Enums\BookingStatusEnum;
 use App\Models\User;
 use App\Support\Operations\DatabaseSearch;
 use Illuminate\Contracts\Pagination\CursorPaginator as CursorPaginatorContract;
@@ -49,7 +50,7 @@ final readonly class GetClientsHandler
         return User::with(['bookings.package', 'activeCreditBooking.package', 'frozenCreditBooking.package'])
             ->customers()
             ->withCount([
-                'bookingSessions as sessions_attended_count' => fn ($q) => $q->where('attendance_status', 'attended'),
+                'bookingSessions as sessions_attended_count' => fn ($q) => $q->attended(),
                 'bookingSessions as sessions_cancelled_count' => fn ($q) => $q->where('booking_sessions.status', 'cancelled'),
             ])
             ->when($command->withValidFcm, fn ($q) => $q->whereHas('settings', function ($q) {
@@ -57,9 +58,7 @@ final readonly class GetClientsHandler
             }))
             ->tap(fn ($q) => DatabaseSearch::apply($q, self::SEARCHABLE, (string) $command->search))
             ->when($command->filter === 'most_attended' || $command->filter === 'best_user', function ($q) {
-                $q->withCount(['bookingSessions as attended_count' => function ($query) {
-                    $query->where('attendance_status', 'attended');
-                }])->orderByDesc('attended_count');
+                $q->orderByDesc('sessions_attended_count');
             })
             ->when($command->filter === 'best_seller', function ($q) {
                 $q->withCount('merchandiseOrders')
@@ -67,7 +66,7 @@ final readonly class GetClientsHandler
             })
             ->when($command->filter === 'most_active_booking', function ($q) {
                 $q->withMax(['bookings as max_remaining_credits' => function ($query) {
-                    $query->where('status', 'active');
+                    $query->effectiveStatus(BookingStatusEnum::ACTIVE);
                 }], 'remaining_credits')
                     ->orderByDesc('max_remaining_credits');
             })

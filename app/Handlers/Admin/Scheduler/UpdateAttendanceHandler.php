@@ -38,8 +38,20 @@ final readonly class UpdateAttendanceHandler
                 ]);
             }
 
-            if ($bookingSession->attendance_status === $command->status) {
+            // A seat nobody marked is stored as missed too: marking it missed has to be recorded.
+            if ($bookingSession->attendance_status === $command->status && $bookingSession->hasRecordedAttendance()) {
                 return;
+            }
+
+            $class = $bookingSession->classSession;
+            $refusal = match (true) {
+                $command->status === AttendanceStatusEnum::ATTENDED && ! $class?->isCheckInOpen() => 'check_in_not_open',
+                $command->status === AttendanceStatusEnum::MISSED && ! $class?->startsAt()?->isPast() => 'missed_before_start',
+                default => null,
+            };
+
+            if ($refusal !== null) {
+                throw ValidationException::withMessages(['status' => __("dashboard.scheduler_ui.events.{$refusal}")]);
             }
 
             match ($command->status) {

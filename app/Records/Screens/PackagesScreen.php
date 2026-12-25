@@ -38,7 +38,7 @@ final class PackagesScreen extends Screen
     {
         return parent::query()->with('prices')
             ->withCount('bookings')
-            ->withCount(['bookings as active_bookings_count' => fn (Builder $query) => $query->where('status', BookingStatusEnum::ACTIVE)]);
+            ->withCount(['bookings as active_bookings_count' => fn (Builder $query) => $query->effectiveStatus(BookingStatusEnum::ACTIVE)]);
     }
 
     public function searchable(): array

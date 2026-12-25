@@ -8,7 +8,9 @@ namespace App\Listeners;
 
 use App\Commands\Booking\CreateBookingCommand;
 use App\Events\UserSuccessfullyRegisteredEvent;
+use App\Models\Booking;
 use App\Services\Booking\BookingService;
+use App\Services\Finance\Payments\PurchasePaymentService;
 use App\Services\Package\PackageService;
 use Carbon\Carbon;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -19,6 +21,7 @@ class CreateInitialBookingForUserSuccessfullyRegisteredListener implements Shoul
     public function __construct(
         private readonly BookingService $bookingService,
         private readonly PackageService $packageService,
+        private readonly PurchasePaymentService $payments,
     ) {}
 
     public function handle(UserSuccessfullyRegisteredEvent $event): void
@@ -43,6 +46,7 @@ class CreateInitialBookingForUserSuccessfullyRegisteredListener implements Shoul
             user: $user,
             package: $package,
             expiresAt: Carbon::now()->addDays(10),
+            afterCreate: fn (Booking $booking) => $this->payments->markFree($booking),
         ));
     }
 }

@@ -7,11 +7,11 @@ namespace App\Records;
 use App\Exceptions\RecordRefusedException;
 use App\Models\User;
 use App\Support\Operations\DatabaseSearch;
+use App\Support\Time\StudioTime;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -371,9 +371,10 @@ abstract class Screen
         return (string) ($record->getTranslation($attribute, app()->getLocale(), false) ?: $record->getTranslation($attribute, 'en'));
     }
 
+    /** On the studio clock. A plain date is stored at midnight, which is still the same day there. */
     protected function date(?\DateTimeInterface $date, bool $time = false): string
     {
-        return $date === null ? '—' : Carbon::instance($date)->locale(app()->getLocale())->isoFormat($time ? 'lll' : 'll');
+        return $date === null ? '—' : StudioTime::local($date)->locale(app()->getLocale())->isoFormat($time ? 'lll' : 'll');
     }
 
     /** @return array{title: string, items: list<array{0: string, 1: string}>} */

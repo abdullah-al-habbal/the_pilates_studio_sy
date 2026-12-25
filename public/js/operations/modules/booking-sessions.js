@@ -12,7 +12,8 @@ let current = { bookingId: null, userId: null, rows: [], adds: [], options: null
 function statusLabel(row) {
     if (row.status === 'cancelled') return L('sessions_cancelled');
     if (row.attendance_status === 'attended') return L('sessions_attended');
-    return L('sessions_missed');
+    if (row.attendance_status === 'missed') return L('sessions_missed');
+    return L(row.can_mark_missed ? 'sessions_unmarked' : 'sessions_reserved');
 }
 
 function choices(row) {

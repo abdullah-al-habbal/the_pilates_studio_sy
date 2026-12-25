@@ -19,7 +19,11 @@ class UserEloquentRepository
 {
     public function countActiveUsers(): int
     {
-        return User::whereHas('bookings', fn ($query) => $query->effectiveStatus(BookingStatusEnum::ACTIVE))->count();
+        return User::query()
+            ->customers()
+            ->whereNull('deactivated_at')
+            ->whereHas('bookings', fn ($query) => $query->paid()->effectiveStatus(BookingStatusEnum::ACTIVE))
+            ->count();
     }
 
     public function create(array $data): User

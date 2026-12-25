@@ -11,6 +11,7 @@ use App\Repositories\Eloquent\Classes\ClassesEloquentRepository;
 use App\Repositories\Eloquent\MerchandiseOrder\MerchandiseOrderEloquentRepository;
 use App\Services\Currency\CurrencyService;
 use App\Services\Finance\DailyBalanceService;
+use App\Services\Finance\LedgerBaseValueService;
 use App\Support\Time\StudioTime;
 use Illuminate\Support\Carbon;
 
@@ -25,6 +26,7 @@ final class BusinessReportService
         private readonly BookingEloquentRepository $bookings,
         private readonly MerchandiseOrderEloquentRepository $orders,
         private readonly ClassesEloquentRepository $classes,
+        private readonly LedgerBaseValueService $baseValues,
     ) {}
 
     /**
@@ -74,7 +76,8 @@ final class BusinessReportService
             'bookings' => $this->bookings->getTotalCount($start, $end),
             'orders' => $this->orders->getTotalCount($start, $end),
             'classes' => $this->classes->getPopularClassesSummary(5, $start, $end)->values()->map(fn (object $class): array => [
-                'title' => $name($class->title),
+                // Several classes share a title: the time tells them apart.
+                'title' => $name($class->title) . ($class->start_time ? ' · ' . Carbon::parse($class->start_time)->format('g:i A') : ''),
                 'attendees' => $class->total_attendance,
                 'sessions' => $class->sessions_count,
                 'average' => $class->avg_attendance,
@@ -91,18 +94,14 @@ final class BusinessReportService
         ];
     }
 
-    /** Today's revenue in the default currency, for the sidebar badge. */
+    /** Today's revenue less refunds, of all currencies, in the base currency at each payment's own rate. For the sidebar. */
     public function todayBadge(): string
     {
-        $currency = $this->currencies->getDefaultCurrency();
-        $item = $this->balances->getSummary(StudioTime::now()->toDateString(), [$currency->code])->firstWhere('currencyCode', $currency->code);
+        $base = $this->currencies->getBaseCurrency();
+        $today = StudioTime::now();
+        $net = collect($this->baseValues->forRange($today->startOfDay(), $today->endOfDay(), null))
+            ->sum(fn (array $currency): int => $currency['revenue'] - $currency['refunds']);
 
-        if ($item === null) {
-            return '—';
-        }
-
-        $amount = $item->baseConversionApplied && $item->totalRevenueInBase !== null ? $item->totalRevenueInBase : $item->totalRevenue;
-
-        return number_format($amount, $currency->decimal_places) . ' ' . $currency->symbol;
+        return number_format($net, $base->decimal_places) . ' ' . $base->symbol;
     }
 }

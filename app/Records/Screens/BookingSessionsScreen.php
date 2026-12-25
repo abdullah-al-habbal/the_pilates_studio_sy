@@ -121,7 +121,7 @@ final class BookingSessionsScreen extends Screen
 
     public function card(Model $record): array
     {
-        $attendance = $record->attendance_status?->value;
+        $attendance = $record->hasRecordedAttendance() ? $record->attendance_status?->value : null;
 
         return [
             'title' => $record->booking?->user?->fullname ?? "#{$record->id}",

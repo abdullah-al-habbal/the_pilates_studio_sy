@@ -173,7 +173,7 @@ class User extends Authenticatable
     {
         return Attribute::make(
             get: fn (): int => (int) $this->bookings()
-                ->where('status', BookingStatusEnum::ACTIVE->value)
+                ->effectiveStatus(BookingStatusEnum::ACTIVE)
                 ->sum('remaining_credits'),
         );
     }

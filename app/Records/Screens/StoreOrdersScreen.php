@@ -18,9 +18,9 @@ use App\Records\Lookup;
 use App\Records\Screen;
 use App\Services\Merchandise\MerchandiseOrderService;
 use App\Support\Operations\ListedPrice;
+use App\Support\Time\StudioTime;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -134,7 +134,7 @@ final class StoreOrdersScreen extends Screen
                 Field::make('select', 'currency_id', $this->text('currency'))->required()->options($currencies)->rules(['distinct']),
                 Field::make('number', 'amount', $this->text('amount'))->required()->rules(['integer', 'min:1']),
             ]),
-            Field::make('datetime', 'ordered_at', $this->text('ordered'))->required()->default(now()->format('Y-m-d\TH:i')),
+            Field::make('datetime', 'ordered_at', $this->text('ordered'))->required()->default(StudioTime::now()->format('Y-m-d\TH:i')),
             Field::make('lookup', 'customer_id', $this->text('person'))->lookup('clients', $lookups['clients'])->rules(['required_without:new_fullname'])->hint($this->text('person_hint')),
             Field::make('text', 'new_fullname', $this->text('new_fullname'))->max(255)->rules(['required_with:new_phone']),
             Field::make('text', 'new_phone', $this->text('new_phone'))->max(20)->rules(['required_with:new_fullname', Rule::unique('users', 'phone_number')->whereNull('deleted_at')]),
@@ -144,13 +144,13 @@ final class StoreOrdersScreen extends Screen
 
     public function values(Model $record): array
     {
-        return ['customer_id' => $record->customer_id, 'ordered_at' => $record->ordered_at?->format('Y-m-d\TH:i')];
+        return ['customer_id' => $record->customer_id, 'ordered_at' => $record->ordered_at === null ? null : StudioTime::local($record->ordered_at)->format('Y-m-d\TH:i')];
     }
 
     public function save(?Model $record, array $data, User $actor): Model
     {
         if ($record !== null) {
-            $record->forceFill(['customer_id' => (int) $data['customer_id'], 'ordered_at' => Carbon::parse($data['ordered_at'])])->save();
+            $record->forceFill(['customer_id' => (int) $data['customer_id'], 'ordered_at' => StudioTime::parse($data['ordered_at'])])->save();
 
             return $record;
         }
@@ -170,7 +170,7 @@ final class StoreOrdersScreen extends Screen
             quantity: (int) $data['quantity'],
             currencyId: (int) $data['currency_id'],
             createdBy: $actor->id,
-            orderedAt: Carbon::parse($data['ordered_at']),
+            orderedAt: StudioTime::parse($data['ordered_at']),
             payments: $payments === [] ? null : $payments,
         ));
     }

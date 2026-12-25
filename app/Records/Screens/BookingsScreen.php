@@ -7,6 +7,7 @@ namespace App\Records\Screens;
 use App\Commands\Booking\CreateBookingCommand;
 use App\DTOs\Finance\PaymentLineDTO;
 use App\Enums\BookingStatusEnum;
+use App\Enums\Finance\PaymentDirectionEnum;
 use App\Exceptions\RecordRefusedException;
 use App\Handlers\Admin\Operations\CreateClientHandler;
 use App\Models\Booking;
@@ -52,7 +53,7 @@ final class BookingsScreen extends Screen
 
     public function query(): Builder
     {
-        return parent::query()->with(['user:id,fullname', 'package:id,name', 'currency'])->withCount('bookingSessions');
+        return parent::query()->with(['user:id,fullname', 'package:id,name', 'currency', 'paymentEntries'])->withCount('bookingSessions');
     }
 
     public function searchable(): array
@@ -101,7 +102,7 @@ final class BookingsScreen extends Screen
             'expires' => [$this->text('sort_expires'), $by('expires_at', false)],
             'remaining' => [$this->text('sort_remaining'), $by('remaining_credits')],
             'total' => [$this->text('sort_total'), $by('total_credits')],
-            'paid' => [$this->text('sort_paid'), $by('paid_amount')],
+            'paid' => [$this->text('sort_paid'), $by('price_base_amount')],
             'seats' => [$this->text('sort_seats'), $by('booking_sessions_count')],
             'status' => [$this->text('status'), $by('status', false)],
         ];
@@ -109,7 +110,17 @@ final class BookingsScreen extends Screen
 
     private function paid(Model $record): string
     {
-        return $record->paid_amount === null ? '—' : number_format((float) $record->paid_amount, $record->currency?->decimal_places ?? 0) . ' ' . $record->currency?->symbol;
+        // A payment split over currencies has no single amount: it is read from its ledger lines.
+        // Those of a package resumed after a freeze are on the purchase it continues.
+        $entries = $record->parent_booking_id === null
+            ? $record->paymentEntries
+            : PaymentEntry::query()->where('payable_type', PaymentEntry::TYPE_BOOKING)->whereIn('payable_id', $record->paid_amount === null ? $record->paymentChainIds() : [])->get();
+        $lines = $entries->where('direction', PaymentDirectionEnum::IN)
+            ->map(fn (PaymentEntry $line): string => number_format($line->amount, $line->decimal_places) . ' ' . $line->currency_code)->implode(' + ');
+
+        return $record->paid_amount === null
+            ? ($lines ?: '—')
+            : number_format((float) $record->paid_amount, $record->currency?->decimal_places ?? 0) . ' ' . $record->currency?->symbol;
     }
 
     public function card(Model $record): array
@@ -169,8 +180,8 @@ final class BookingsScreen extends Screen
     public function values(Model $record): array
     {
         return [
-            'purchased_at' => $record->purchased_at?->format('Y-m-d'),
-            'expires_at' => $record->expires_at?->format('Y-m-d'),
+            'purchased_at' => $record->purchased_at === null ? null : StudioTime::local($record->purchased_at)->toDateString(),
+            'expires_at' => $record->expires_at === null ? null : StudioTime::local($record->expires_at)->toDateString(),
         ];
     }
 

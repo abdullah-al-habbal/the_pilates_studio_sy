@@ -37,7 +37,8 @@ final class BookingSessionBreakdownResource extends JsonResource
             'date' => $classSession?->date?->toDateString(),
             'starts_at' => $startsAt?->format('g:i A'),
             'status' => $bookingSession->status->value,
-            'attendance_status' => $bookingSession->attendance_status?->value,
+            // Null until somebody records it: the stored default is "missed".
+            'attendance_status' => $bookingSession->hasRecordedAttendance() ? $bookingSession->attendance_status?->value : null,
             'can_cancel' => $reserved && $classSession !== null && ! $started && $bookingSession->attended_at === null,
             'inside_cancel_window' => $reserved && $classSession !== null && ! $started
                 && $policy->isInsideWindow($classSession),

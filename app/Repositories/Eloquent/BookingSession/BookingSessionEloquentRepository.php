@@ -11,7 +11,6 @@ use App\Enums\BookingSessionStatusEnum;
 use App\Models\BookingSession;
 use App\Services\Log\LoggingService;
 use App\Support\Time\StudioTime;
-use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -120,10 +119,8 @@ class BookingSessionEloquentRepository
 
     public function getUpcomingSessionsForUser(int $userId, int $perPage = 20): LengthAwarePaginator
     {
-        $now = Carbon::now();
-
         $query = $this->baseUserSessionsQuery($userId)
-            ->whereHas('classSession', fn ($q) => $this->upcomingCondition($q, $now))
+            ->whereHas('classSession', fn ($q) => $q->notStarted())
             ->whereIn('status', ['reserved']);
 
         return $this->paginateWithEager($query, $perPage);
@@ -131,10 +128,8 @@ class BookingSessionEloquentRepository
 
     public function getPastSessionsForUser(int $userId, int $perPage = 20): LengthAwarePaginator
     {
-        $now = Carbon::now();
-
         $query = $this->baseUserSessionsQuery($userId)
-            ->whereHas('classSession', fn ($q) => $this->pastCondition($q, $now));
+            ->whereHas('classSession', fn ($q) => $q->whereNot(fn ($q) => $q->notStarted()));
 
         return $this->paginateWithEager($query, $perPage);
     }
@@ -151,28 +146,6 @@ class BookingSessionEloquentRepository
     {
         return $this->model->query()
             ->whereHas('booking', fn ($q) => $q->where('user_id', $userId));
-    }
-
-    private function upcomingCondition(Builder $query, Carbon $now): void
-    {
-        $query->where(function ($sub) use ($now) {
-            $sub->whereDate('date', '>', $now->toDateString())
-                ->orWhere(function ($inner) use ($now) {
-                    $inner->whereDate('date', '=', $now->toDateString())
-                        ->whereTime('start_time', '>=', $now->toTimeString());
-                });
-        });
-    }
-
-    private function pastCondition(Builder $query, Carbon $now): void
-    {
-        $query->where(function ($sub) use ($now) {
-            $sub->whereDate('date', '<', $now->toDateString())
-                ->orWhere(function ($inner) use ($now) {
-                    $inner->whereDate('date', '=', $now->toDateString())
-                        ->whereTime('start_time', '<', $now->toTimeString());
-                });
-        });
     }
 
     private function paginateWithEager(Builder $query, int $perPage): LengthAwarePaginator
@@ -209,7 +182,9 @@ class BookingSessionEloquentRepository
             'cancellation_type' => null,
             'cancelled_by_user_id' => null,
             'cancelled_by_admin_id' => null,
+            'attendance_status' => AttendanceStatusEnum::MISSED,
             'attended_at' => null,
+            'attendance_updated_by' => null,
         ]);
 
         return $row->refresh();
@@ -257,6 +232,7 @@ class BookingSessionEloquentRepository
             'attendance_status' => AttendanceStatusEnum::ATTENDED,
             'attended_at' => now(),
             'attendance_updated_by' => $updatedByAdminId,
+            'cancellation_type' => null,
         ]);
     }
 
@@ -266,26 +242,45 @@ class BookingSessionEloquentRepository
             'attendance_status' => AttendanceStatusEnum::MISSED,
             'attended_at' => null,
             'attendance_updated_by' => $updatedByAdminId,
+            'cancellation_type' => null,
         ]);
     }
 
+    /** The seat stays reserved and its credit spent, but it is told apart from somebody who did not show up. */
+    public function markLateCancelled(int $id, int $adminId): bool
+    {
+        return (bool) $this->model->where('id', $id)->update([
+            'attendance_status' => AttendanceStatusEnum::MISSED,
+            'attended_at' => null,
+            'attendance_updated_by' => $adminId,
+            'cancellation_type' => BookingSession::LATE_CANCELLATION,
+        ]);
+    }
+
+    /** Seats on paid packages in classes that have not started. */
+    public function countReservedAhead(): int
+    {
+        return $this->model->query()
+            ->where('status', BookingSessionStatusEnum::RESERVED)
+            ->whereHas('booking', fn (Builder $booking) => $booking->paid())
+            ->whereHas('classSession', fn (Builder $session) => $session->notStarted())
+            ->count();
+    }
+
     /**
-     * Reserved seats of the classes that ended in the last $days studio days, and how many of them are
-     * recorded as attended. A seat nobody marked is stored as missed, so it counts as reserved only.
+     * What is known about the reserved seats of the classes that ended in the last $days studio days.
      *
-     * @return array{attended: int, reserved: int}
+     * @return array{attended: int, missed: int, unmarked: int}
      */
     public function recentAttendance(int $days): array
     {
-        $seats = $this->model->query()
-            ->where('status', BookingSessionStatusEnum::RESERVED)
-            ->whereHas('classSession', fn (Builder $session) => $session
-                ->ended()
-                ->where('date', '>=', $this->firstDayOf($days)));
+        $seats = fn (): Builder => $this->model->query()
+            ->whereHas('classSession', fn (Builder $session) => $session->where('date', '>=', $this->firstDayOf($days)));
 
         return [
-            'attended' => (clone $seats)->where('attendance_status', AttendanceStatusEnum::ATTENDED)->count(),
-            'reserved' => $seats->count(),
+            'attended' => $seats()->attended()->count(),
+            'missed' => $seats()->markedMissed()->count(),
+            'unmarked' => $seats()->unmarked()->count(),
         ];
     }
 
@@ -295,66 +290,32 @@ class BookingSessionEloquentRepository
         return StudioTime::now()->subDays($days - 1)->toDateString();
     }
 
-    public function countMissed(): int
-    {
-        return $this->model->where('status', BookingSessionStatusEnum::RESERVED)
-            ->where('attendance_status', AttendanceStatusEnum::MISSED)
-            ->count();
-    }
-
-    /** Seats of classes that ended in the month without a recorded attendance: marked missed, or never marked. */
-    public function countMissedForMonth(int $month, int $year): int
+    /**
+     * Seats of classes that ended in the month without a recorded attendance: marked missed, or never marked.
+     * $untilDay stops at that day of the month, so that a month still running can be compared fairly.
+     */
+    public function countMissedForMonth(int $month, int $year, int $untilDay = 31): int
     {
         return $this->model->query()
-            ->where('status', BookingSessionStatusEnum::RESERVED)
+            ->inEndedClass()
             ->where('attendance_status', AttendanceStatusEnum::MISSED)
             ->whereHas('classSession', fn (Builder $session) => $session
-                ->ended()
                 ->whereMonth('date', $month)
-                ->whereYear('date', $year))
+                ->whereYear('date', $year)
+                ->whereDay('date', '<=', $untilDay))
             ->count();
-    }
-
-    public function countCancelled(): int
-    {
-        return $this->model->where('status', BookingSessionStatusEnum::CANCELLED)->count();
     }
 
     public function getAttendanceTrend(int $days = 30): Collection
     {
         return $this->model->query()
+            ->attended()
             ->join('class_sessions', 'booking_sessions.class_session_id', '=', 'class_sessions.id')
-            ->where('booking_sessions.attendance_status', AttendanceStatusEnum::ATTENDED)
-            ->whereNull('class_sessions.deleted_at')
             ->where('class_sessions.date', '>=', $this->firstDayOf($days))
             ->selectRaw('class_sessions.date as date, COUNT(*) as count')
             ->groupBy('class_sessions.date')
             ->orderBy('class_sessions.date')
             ->get()
             ->pluck('count', 'date');
-    }
-
-    public function totalSessionsCount(): int
-    {
-        return $this->model->count();
-    }
-
-    public function getCancellationRateByUser(int $limit = 20): Collection
-    {
-        return DB::table('booking_sessions')
-            ->join('bookings', 'booking_sessions.booking_id', '=', 'bookings.id')
-            ->join('users', 'bookings.user_id', '=', 'users.id')
-            ->where('booking_sessions.status', BookingSessionStatusEnum::CANCELLED->value)
-            ->selectRaw('
-                users.id,
-                users.fullname,
-                users.phone_number,
-                COUNT(*) as cancellation_count,
-                MAX(booking_sessions.cancelled_at) as last_cancelled_at
-            ')
-            ->groupBy('users.id', 'users.fullname', 'users.phone_number')
-            ->orderByDesc('cancellation_count')
-            ->limit($limit)
-            ->get();
     }
 }

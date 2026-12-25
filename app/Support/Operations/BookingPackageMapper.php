@@ -7,6 +7,7 @@ namespace App\Support\Operations;
 use App\Models\Booking;
 use App\Models\PaymentEntry;
 use App\Support\Finance\PaymentEntryPresenter;
+use App\Support\Time\StudioTime;
 
 final class BookingPackageMapper
 {
@@ -43,7 +44,7 @@ final class BookingPackageMapper
             'total_credits' => $booking->total_credits,
             'remaining_credits' => $booking->remaining_credits,
             'status' => $booking->status->value ?? (string) $booking->status,
-            'expires_at' => $booking->expires_at?->format('M d, Y'),
+            'expires_at' => $booking->expires_at === null ? null : StudioTime::local($booking->expires_at)->format('M d, Y'),
             'source_type' => $booking->source_type?->value ?? $booking->source_type,
             'remaining_days' => $booking->expires_at
                 ? (int) now()->diffInDays($booking->expires_at, false)

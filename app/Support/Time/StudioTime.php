@@ -26,9 +26,6 @@ final class StudioTime
     }
 
     /**
-     * Combine a date and a `H:i[:s]` time into an instant in the studio timezone.
-     */
-    /**
      * Last instant of the studio day on which a package of $days days stops being valid,
      * expressed in the application timezone so it is stored consistently.
      */
@@ -37,6 +34,21 @@ final class StudioTime
         return Carbon::instance(self::now()->addDays($days)->endOfDay())->setTimezone(config('app.timezone'));
     }
 
+    /** The same instant on the studio clock, for showing a stored timestamp. */
+    public static function local(\DateTimeInterface $instant): CarbonImmutable
+    {
+        return CarbonImmutable::instance($instant)->setTimezone(self::timezone());
+    }
+
+    /** An instant typed on the studio clock, in the application timezone so that it can be stored. */
+    public static function parse(string $typed): Carbon
+    {
+        return Carbon::parse($typed, self::timezone())->setTimezone(config('app.timezone'));
+    }
+
+    /**
+     * Combine a date and a `H:i[:s]` time into an instant in the studio timezone.
+     */
     public static function at(string $date, string $time): CarbonImmutable
     {
         return CarbonImmutable::parse($date . ' ' . $time, self::timezone());

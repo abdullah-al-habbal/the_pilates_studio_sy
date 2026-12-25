@@ -134,7 +134,7 @@ final class OperationsServerListsTest extends TestCase
 
         // Each seat in a session of its own: one booking cannot sit twice in the same one.
         foreach ([['reserved', 'attended'], ['reserved', 'attended'], ['cancelled', 'missed']] as [$status, $attendance]) {
-            BookingSession::factory()->create(['booking_id' => $booking->id, 'class_session_id' => ClassSession::factory()->create()->id, 'status' => $status, 'attendance_status' => $attendance]);
+            BookingSession::factory()->create(['booking_id' => $booking->id, 'class_session_id' => ClassSession::factory()->create(['date' => now()->subWeek()->toDateString()])->id, 'status' => $status, 'attendance_status' => $attendance]);
         }
 
         $this->getJson(self::URL . '/clients')->assertOk()

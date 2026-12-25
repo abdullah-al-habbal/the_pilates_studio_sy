@@ -57,25 +57,27 @@ final class DailyBalanceService
         $refundTotals = $this->refundRepo->getTotalsByCurrency($start, $end, $creatorId);
         $baseValues = $convertToBase ? $this->baseValues->forRange($start, $end, $creatorId) : [];
 
-        $query = Currency::where('is_active', true)->orderBy('id');
+        $packageTotals = $this->bookingRepo->getRevenueByCurrency($start, $end, $creatorId)->keyBy('currency_id');
+        $orderTotals = $this->orderRepo->getRevenueByCurrency($start, $end, $creatorId)->keyBy('currency_id');
+
+        // Switching a currency off stops new payments in it. The money already recorded stays.
+        $recorded = collect([$packageTotals, $orderTotals, $expenseTotals, $refundTotals])->flatMap(fn ($totals) => $totals->keys())->unique();
+        $query = Currency::where(fn ($query) => $query->where('is_active', true)->orWhereIn('id', $recorded))->orderBy('id');
         if (! empty($currencies)) {
             $query->whereIn('code', $currencies);
         }
 
         return $query->get()->map(function (Currency $currency) use (
-            $start,
-            $end,
+            $packageTotals,
+            $orderTotals,
             $expenseTotals,
             $refundTotals,
             $baseValues,
             $convertToBase,
             $baseCurrency,
-            $creatorId,
         ): CurrencySummaryData {
-            $pkgRevenueRaw = $this->bookingRepo->getRevenueByCurrency($start, $end, $creatorId)
-                ->firstWhere('currency_id', $currency->id)?->total_revenue ?? 0;
-            $merchRevenueRaw = $this->orderRepo->getRevenueByCurrency($start, $end, $creatorId)
-                ->firstWhere('currency_id', $currency->id)?->total_revenue ?? 0;
+            $pkgRevenueRaw = $packageTotals->get($currency->id)?->total_revenue ?? 0;
+            $merchRevenueRaw = $orderTotals->get($currency->id)?->total_revenue ?? 0;
 
             $expensesRaw = (int) ($expenseTotals->get($currency->id)?->total ?? 0);
             $refundsRaw = (int) ($refundTotals->get($currency->id)?->total ?? 0);

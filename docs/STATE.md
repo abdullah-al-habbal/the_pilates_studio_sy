@@ -19,6 +19,12 @@ Details: [finance/payment-ledger.md](finance/payment-ledger.md).
 filters, one native dialog, shared pickers and pagers. Coverage, tests and open items:
 [operations-panel/12-ui-audit.md](operations-panel/12-ui-audit.md).
 
+## Accurate statistics (2026-12-25)
+Every figure of Overview, Reports and the client screens follows [features/statistics.md](features/statistics.md): paid
+packages only, attendance only when somebody recorded it, dates on the studio clock. New Business Health figures. The
+class reminder commands work again. No migration. Not covered: see the statistics entry in
+[ops/known-gaps.md](ops/known-gaps.md).
+
 ## Waitlist
 
 Complete and deployed to Dev for QA: offer engine (decisions in [features/waitlist.md](features/waitlist.md)), seat holds,

@@ -30,6 +30,7 @@ return [
         'seats' => 'المقاعد المحجوزة',
         'attended' => 'الحضور',
         'missed' => 'الغياب',
+        'unmarked' => 'غير مسجّل',
         'expenses' => 'المصاريف المسجلة',
         'has_active_booking' => 'لديه باقة سارية',
         'can_buy' => 'يمكنه شراء باقة جديدة',
@@ -78,8 +79,7 @@ return [
         'attendance_values' => [
             'attended' => 'حضر',
             'missed' => 'تغيّب',
-            'absent' => 'غائب',
-            'pending' => 'لم يُسجّل',
+            'unmarked' => 'غير مسجّل',
         ],
     ],
 ];
