@@ -30,7 +30,7 @@ const state = {
 
 const stat = (label, value, tone = "") => `
     <div class="glass-card rounded-xl px-3 py-2 text-center">
-        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">${esc(label)}</p>
+        <p class="text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">${esc(label)}</p>
         <p class="text-sm font-bold tabular-nums truncate ${tone}">${esc(value)}</p>
     </div>`;
 
@@ -108,13 +108,13 @@ function render() {
 
     const formula = state.kind === "booking" && s.available && s.mode === "whole_base"
         ? `<p class="text-xs text-slate-500">${esc(t("formula"))}: ${esc(s.value_paid)} × ${esc(s.remaining_sessions)} ÷ ${esc(s.total_sessions)} = ${esc(s.suggested_exact)} → <strong>${esc(s.suggested_base_amount)} ${esc(base)}</strong>
-             <span class="block text-slate-400">${esc(t("suggestion_note"))}</span></p>`
+             <span class="block text-slate-600 dark:text-slate-300">${esc(t("suggestion_note"))}</span></p>`
         : "";
 
     OperationsUI.openModal(t("title"), `
         <div class="space-y-5">
             ${sessionStats}
-            <details class="text-xs text-slate-500"><summary class="cursor-pointer font-bold">${esc(t("original_payment"))}</summary>
+            <details class="text-xs text-slate-500"><summary class="cursor-pointer py-2 text-sm font-bold">${esc(t("original_payment"))}</summary>
                 <ul class="mt-2 space-y-1">${entries}</ul></details>
             ${formula}
 
@@ -123,11 +123,11 @@ function render() {
                 <input type="text" inputmode="numeric" id="rf-amount" autocomplete="off" value="${esc(state.wholeAmount)}" ${state.fullRemaining ? "disabled" : ""}
                        oninput="window.RefundModal.amount(this.value)"
                        class="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 rounded-xl border-transparent focus:ring-2 focus:ring-primary-500 outline-none tabular-nums">
-                <label class="flex items-center gap-2 text-xs text-slate-500">
+                <label class="flex min-h-9 items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
                     <input type="checkbox" ${state.fullRemaining ? "checked" : ""} onchange="window.RefundModal.full(this.checked)" class="accent-primary-600">
                     ${esc(t("full_remaining"))} (${esc(p.remaining_refundable)} ${esc(base)})
                 </label>
-                <p class="text-xs text-slate-400">${esc(t("max"))}: ${esc(p.remaining_refundable)} ${esc(base)}</p>
+                <p class="text-xs text-slate-600 dark:text-slate-300">${esc(t("max"))}: ${esc(p.remaining_refundable)} ${esc(base)}</p>
             </div>
 
             <div id="rf-split">${splitHtml()}</div>
@@ -171,7 +171,7 @@ function footer() {
         ${state.kind === "booking" ? `
         <label class="flex items-start gap-2 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 px-4 py-3 text-xs text-amber-700 dark:text-amber-300">
             <input type="checkbox" ${state.closeBooking ? "checked" : ""} onchange="window.RefundModal.close(this.checked)" class="mt-0.5 accent-primary-600">
-            <span>⚠ ${esc(t("close_booking"))}<span class="block text-amber-600/80">${esc(t("close_booking_hint"))}</span></span>
+            <span>⚠ ${esc(t("close_booking"))}<span class="block text-amber-700 dark:text-amber-400/80">${esc(t("close_booking_hint"))}</span></span>
         </label>` : `
         <div class="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 px-4 py-3 text-xs text-amber-700 dark:text-amber-300">
             ⚠ ${esc(t("warning_merchandise"))}
@@ -227,7 +227,7 @@ function renderLegacyPerCurrency() {
                        value="${esc(state.legacyLines[e.currency_id] ?? sug ?? "")}"
                        oninput="window.RefundModal.legacy(${e.currency_id}, this.value, ${left})"
                        class="flex-1 px-3 py-2 bg-slate-50 dark:bg-slate-800 rounded-lg outline-none tabular-nums">
-                <span class="text-xs text-slate-400 whitespace-nowrap">${esc(t("max"))} ${esc(left)}</span>
+                <span class="text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">${esc(t("max"))} ${esc(left)}</span>
             </div>`;
     }).join("");
 

@@ -4,7 +4,9 @@ const OperationsUI = {
      * and are emptied afterwards, so each message is read once and the same one can be read again later.
      */
     announce(message, urgent = false) {
-        const region = document.getElementById(urgent ? "announce-assertive" : "announce-polite");
+        // While the dialog is open, the rest of the page is out of reach of a screen reader.
+        const place = document.getElementById("modal")?.open ? "modal-announce" : "announce";
+        const region = document.getElementById(`${place}-${urgent ? "assertive" : "polite"}`);
         if (!region) return;
         region.textContent = "";
         clearTimeout(region.clearTimer);
@@ -16,17 +18,18 @@ const OperationsUI = {
     },
 
     toast(message, type = "info") {
-        const container = document.getElementById("toast-container");
+        // Behind an open dialog a message would not be seen: it is shown inside, and moves out when the dialog closes.
+        const container = document.getElementById(document.getElementById("modal")?.open ? "modal-toasts" : "toast-container");
         const colors = {
-            success: "bg-emerald-500",
-            error: "bg-rose-500",
-            info: "bg-primary-600",
-            warning: "bg-amber-500",
+            success: "bg-emerald-700",
+            error: "bg-rose-600",
+            info: "bg-primary-700",
+            warning: "bg-amber-800",
         };
         const toast = document.createElement("div");
-        toast.className = `${colors[type]} text-white px-6 py-4 rounded-2xl shadow-xl flex items-center gap-3 animate-in slide-in-from-right-10 duration-300`;
+        toast.className = `${colors[type]} text-white px-6 py-4 rounded-2xl shadow-xl flex items-center gap-3 animate-in duration-300`;
         toast.innerHTML = `<span class="font-medium"></span>
-            <button onclick="this.parentElement.remove()" aria-label="${window.__("operations_ui.settings.close")}" class="ml-auto opacity-70 hover:opacity-100">&times;</button>`;
+            <button onclick="this.parentElement.remove()" aria-label="${window.__("operations_ui.settings.close")}" class="ms-auto min-h-6 min-w-6 opacity-80 hover:opacity-100">&times;</button>`;
         // Messages can carry names staff typed (a class in a conflict, say): always text.
         toast.querySelector("span").textContent = message;
         container.appendChild(toast);
@@ -35,7 +38,6 @@ const OperationsUI = {
             toast.classList.remove("animate-in");
             toast.classList.add(
                 "opacity-0",
-                "translate-x-full",
                 "transition-all",
                 "duration-300",
             );
@@ -43,28 +45,83 @@ const OperationsUI = {
         }, 5000);
     },
 
+    /**
+     * The panel's shared dialog. Opening it again replaces what it shows; the keyboard then stays on the same control
+     * when it still exists, or goes to the title. `title` is text, `content` is markup built by the caller.
+     */
     openModal(title, content) {
-        const overlay = document.getElementById("modal-overlay");
+        const modal = document.getElementById("modal");
+        const heading = document.getElementById("modal-title");
         const container = document.getElementById("modal-container");
-        container.innerHTML = `
-            <div class="sticky top-0 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center z-10">
-                <h3 class="text-xl font-bold">${title}</h3>
-                <button onclick="OperationsUI.closeModal()" class="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors text-xl leading-none">&times;</button>
-            </div>
-            <div class="p-6">${content}</div>`;
-        overlay.classList.remove("hidden");
-        requestAnimationFrame(() => {
-            container.classList.remove("scale-95", "opacity-0");
-            container.classList.add("scale-100", "opacity-100");
-        });
+        const focusedId = container.contains(document.activeElement) ? document.activeElement.id : "";
+
+        heading.textContent = title;
+        container.innerHTML = content;
+        this.modalVersion += 1;
+        if (!modal.open) modal.showModal();
+
+        if (!container.contains(document.activeElement)) {
+            const same = focusedId ? document.getElementById(focusedId) : null;
+            (same && !same.disabled ? same : heading).focus({ preventScroll: true });
+        }
+
+        return this.modalVersion;
     },
 
+    /** Changes each time the dialog shows something else or closes: a late answer can tell it is no longer wanted. */
+    modalVersion: 0,
+
     closeModal() {
-        const overlay = document.getElementById("modal-overlay");
-        const container = document.getElementById("modal-container");
-        container.classList.remove("scale-100", "opacity-100");
-        container.classList.add("scale-95", "opacity-0");
-        setTimeout(() => overlay.classList.add("hidden"), 300);
+        document.getElementById("modal").close();
+    },
+
+    /**
+     * Asks before something is done. Answers true or false; with `fields` (markup) and `collect(form)`, answers what
+     * collect returns, and stays open with the reason when collect throws an Error.
+     */
+    confirm({ title, text = "", action, danger = true, fields = "", collect = () => true }) {
+        const word = (key) => window.__(`operations_ui.records.${key}`);
+        const dialog = document.createElement("dialog");
+        dialog.className = "rate-dialog glass-card rounded-2xl shadow-2xl w-[calc(100%-2rem)] max-w-md p-0 text-slate-900 dark:text-slate-100";
+        dialog.setAttribute("aria-labelledby", "confirm-title");
+        if (text) dialog.setAttribute("aria-describedby", "confirm-text");
+        dialog.innerHTML = `<form method="dialog" novalidate class="space-y-4 p-6">
+            <h1 id="confirm-title" class="text-lg font-bold break-words"></h1>
+            <p id="confirm-text" class="text-sm text-slate-600 dark:text-slate-300"></p>
+            ${fields}
+            <p data-confirm-error role="alert" class="text-sm text-rose-700 dark:text-rose-400"></p>
+            <div class="flex flex-wrap justify-end gap-2">
+                <button type="button" data-confirm-no class="min-h-11 rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700"></button>
+                <button type="submit" class="min-h-11 rounded-xl px-4 py-2 text-sm font-bold text-white ${danger ? "bg-rose-600 hover:bg-rose-700" : "bg-primary-600 hover:bg-primary-700"}"></button>
+            </div></form>`;
+        dialog.querySelector("h1").textContent = title;
+        dialog.querySelector("#confirm-text").textContent = text;
+        dialog.querySelector("#confirm-text").hidden = !text;
+        dialog.querySelector("[data-confirm-no]").textContent = word("cancel");
+        dialog.querySelector("[type=submit]").textContent = action;
+        document.body.append(dialog);
+
+        return new Promise((resolve) => {
+            let answer = false;
+            dialog.addEventListener("close", () => {
+                dialog.remove();
+                resolve(answer);
+            });
+            dialog.querySelector("[data-confirm-no]").addEventListener("click", () => dialog.close());
+            dialog.querySelector("form").addEventListener("submit", (event) => {
+                event.preventDefault();
+                try {
+                    answer = collect(event.currentTarget);
+                    dialog.close();
+                } catch (error) {
+                    dialog.querySelector("[data-confirm-error]").textContent = error.message;
+                    dialog.querySelector("input,textarea")?.focus();
+                }
+            });
+            dialog.showModal();
+            // The first field, or the safe answer.
+            dialog.querySelector(fields ? "input,textarea,select" : "[data-confirm-no]").focus();
+        });
     },
 
     formatCurrencyBlock(amount, decimals, code) {
@@ -175,7 +232,7 @@ const OperationsUI = {
 
         if (!Array.isArray(data) || data.length === 0) {
             container.innerHTML = `
-                <div class="glass-card rounded-2xl p-8 text-center text-slate-400">
+                <div class="glass-card rounded-2xl p-8 text-center text-slate-600 dark:text-slate-300">
                     ${window.__('operations_ui.finance.no_data')}
                 </div>`;
             return;
@@ -188,43 +245,43 @@ const OperationsUI = {
             .map(
                 (c) => `
             <div class="glass-card rounded-2xl p-6 space-y-4 mb-4 border border-slate-200 dark:border-slate-800">
-                <button onclick="this.nextElementSibling.classList.toggle('hidden')"
-                        class="flex items-center gap-2 w-full text-left">
+                <button type="button" aria-expanded="true" onclick="this.setAttribute('aria-expanded', String(this.nextElementSibling.classList.toggle('hidden') === false))"
+                        class="group flex items-center gap-2 w-full text-start">
                     <span class="text-xs font-black uppercase tracking-widest text-primary-500 bg-primary-50 dark:bg-primary-900/30 px-3 py-1 rounded-full">
                         ${c.currency_code}
                     </span>
-                    <span class="text-xs text-slate-400">${c.currency_symbol}</span>
-                    <svg class="w-4 h-4 ml-auto transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <span class="text-xs text-slate-600 dark:text-slate-300">${c.currency_symbol}</span>
+                    <svg aria-hidden="true" class="w-4 h-4 ms-auto transition-transform group-aria-expanded:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
                     </svg>
                 </button>
                 <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mt-4">
                     <div class="glass-card rounded-xl p-4 border-b-2 border-primary-400">
-                        <p class="text-[10px] font-bold text-slate-400 uppercase mb-1">${window.__('operations_ui.finance.total_revenue')}</p>
+                        <p class="text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase mb-1">${window.__('operations_ui.finance.total_revenue')}</p>
                         <p class="text-lg font-black text-slate-900 dark:text-white truncate">
                             ${fmt(c.total_revenue, c.currency_decimals, c.currency_code)}
                         </p>
                     </div>
                     <div class="glass-card rounded-xl p-4 border-b-2 border-sky-400">
-                        <p class="text-[10px] font-bold text-slate-400 uppercase mb-1">${window.__('operations_ui.finance.packages')}</p>
+                        <p class="text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase mb-1">${window.__('operations_ui.finance.packages')}</p>
                         <p class="text-lg font-black text-sky-600 truncate">
                             ${fmt(c.package_revenue, c.currency_decimals, c.currency_code)}
                         </p>
                     </div>
                     <div class="glass-card rounded-xl p-4 border-b-2 border-gold-400">
-                        <p class="text-[10px] font-bold text-slate-400 uppercase mb-1">${window.__('operations_ui.finance.merchandise')}</p>
+                        <p class="text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase mb-1">${window.__('operations_ui.finance.merchandise')}</p>
                         <p class="text-lg font-black text-gold-600 truncate">
                             ${fmt(c.merchandise_revenue, c.currency_decimals, c.currency_code)}
                         </p>
                     </div>
                     <div class="glass-card rounded-xl p-4 border-b-2 border-rose-400">
-                        <p class="text-[10px] font-bold text-slate-400 uppercase mb-1">${window.__('operations_ui.finance.expenses')}</p>
-                        <p class="text-lg font-black text-rose-500 truncate">
+                        <p class="text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase mb-1">${window.__('operations_ui.finance.expenses')}</p>
+                        <p class="text-lg font-black text-rose-600 dark:text-rose-400 truncate">
                             ${fmt(c.total_expenses, c.currency_decimals, c.currency_code)}
                         </p>
                     </div>
                     <div class="glass-card rounded-xl p-4 border-b-2 border-amber-400">
-                        <p class="text-[10px] font-bold text-slate-400 uppercase mb-1">${window.__('operations_ui.finance.refunds')}</p>
+                        <p class="text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase mb-1">${window.__('operations_ui.finance.refunds')}</p>
                         <p class="text-lg font-black text-amber-500 truncate">
                             ${fmt(c.total_refunds, c.currency_decimals, c.currency_code)}
                         </p>
@@ -257,7 +314,7 @@ const OperationsUI = {
         container.innerHTML = data
             .map(
                 (c) => `
-            <div class="flex justify-between items-center py-2 border-b border-slate-100 dark:border-slate-800 last:border-0">
+            <div class="flex justify-between items-center gap-3 rounded-xl bg-slate-100/70 px-3 py-2 dark:bg-slate-800/60">
                 <span class="text-sm font-medium text-slate-600 dark:text-slate-300">
                     ${c.currency_code} ${c.currency_symbol}
                 </span>
@@ -271,34 +328,31 @@ const OperationsUI = {
     },
 };
 
-// Dismissing a modal: ESC anywhere, or a click that lands on the backdrop rather than the panel.
-// Registered once at load, not per openModal() — binding on each open would stack a fresh
-// listener every time a step re-renders, and the stepper re-renders on every selection.
-(function registerModalDismissal() {
-    const overlay = () => document.getElementById("modal-overlay");
+// The shared dialog closes with Esc (the browser does that), its button, or a press outside it.
+document.addEventListener("DOMContentLoaded", () => {
+    const modal = document.getElementById("modal");
+    if (!modal) return;
+    let opener = null;
+    let pressedOutside = false;
 
-    const isOpen = () => {
-        const el = overlay();
-        return Boolean(el) && !el.classList.contains("hidden");
-    };
-
-    document.addEventListener("keydown", (event) => {
-        if (event.key !== "Escape" || !isOpen()) return;
-
-        // SweetAlert2 sits above our modal and closes itself on ESC; dismissing the modal
-        // underneath at the same time would drop the admin two levels in one keypress.
-        if (document.querySelector(".swal2-container")) return;
-
-        // A native modal <dialog> (e.g. the quick rate modal) above us handles its own ESC;
-        // closing the modal underneath too would discard the admin's work there.
-        if (document.querySelector("dialog:modal")) return;
-
-        OperationsUI.closeModal();
+    // Remembered before the dialog takes the focus: a list may be drawn again while it is open.
+    document.addEventListener("focusin", (event) => {
+        if (!modal.open && event.target instanceof HTMLElement) opener = event.target;
     });
-
-    document.addEventListener("click", (event) => {
-        if (!isOpen() || event.target !== overlay()) return;
-
-        OperationsUI.closeModal();
+    // Letting go outside after selecting text inside is not a press outside.
+    modal.addEventListener("pointerdown", (event) => { pressedOutside = event.target === modal; });
+    modal.addEventListener("click", (event) => {
+        if (event.target === modal && pressedOutside) modal.close();
     });
-})();
+    modal.addEventListener("close", () => {
+        if (modal.open) return; // Closed and opened again at once: the new content is what counts.
+        OperationsUI.modalVersion += 1;
+        document.getElementById("toast-container").append(...document.getElementById("modal-toasts").childNodes);
+        const onclick = opener?.getAttribute?.("onclick");
+        const back = opener?.isConnected && !opener.disabled ? opener
+            : onclick ? document.querySelector(`[onclick="${CSS.escape(onclick)}"]:not(:disabled)`) : null;
+        if ([document.body, null].includes(document.activeElement)) {
+            (back ?? document.getElementById("tab-content-container"))?.focus({ preventScroll: true });
+        }
+    });
+});

@@ -7,15 +7,15 @@
         // UI hint only: the server still enforces main_admin on every refund endpoint.
         window.OperationsCanRefund = @json(Gate::allows('finance.refund'));
     </script>
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div class="ops-shell">
 
         @include('admin.operations.partials.sidebar')
 
-        <div class="lg:col-span-9 space-y-6">
+        <div class="min-w-0 space-y-4 sm:space-y-6">
 
             @include('admin.operations.partials.quick-stats-widget')
 
-            <div id="tab-content-container" class="transition-all duration-300">
+            <div id="tab-content-container" tabindex="-1">
                 @include('admin.operations.partials.main-content-loader')
             </div>
 

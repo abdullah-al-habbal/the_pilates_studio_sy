@@ -5,12 +5,17 @@ declare(strict_types=1);
 namespace App\Handlers\Admin\Operations;
 
 use App\Models\Package;
-use Illuminate\Database\Eloquent\Collection;
+use App\Support\Operations\DatabaseSearch;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
+/** Packages on sale, one page at a time. */
 final readonly class GetPackagesHandler
 {
-    public function handle(): Collection
+    public function handle(string $search, int $page, int $perPage): LengthAwarePaginator
     {
-        return Package::where('is_active', true)->get();
+        $query = Package::query()->with('prices')->where('is_active', true)->orderBy('id');
+        DatabaseSearch::apply($query, ['name'], $search);
+
+        return $query->paginate($perPage, page: $page);
     }
 }

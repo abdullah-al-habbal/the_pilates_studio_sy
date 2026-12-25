@@ -12,6 +12,7 @@ use App\Models\MerchandiseOrder;
 use App\Models\User;
 use App\Records\Field;
 use App\Records\Screen;
+use App\Support\Operations\ListedPrice;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
@@ -73,7 +74,7 @@ final class StoreItemsScreen extends Screen
 
     private function price(Model $record): string
     {
-        $base = $record->getBasePrice();
+        $base = ListedPrice::of($record);
 
         return $base === null ? '—' : number_format($base) . ' ' . strtoupper((string) config('currency.base_currency'));
     }
@@ -108,12 +109,12 @@ final class StoreItemsScreen extends Screen
         return [
             Field::make('text', 'name', $this->text('name'))->localized()->required()->max(255),
             Field::make('textarea', 'description', $this->text('description_field'))->localized()->max(5000),
-            Field::make('select', 'category_id', $this->text('category'))->required()->options($this->categories()),
+            Field::make('select', 'category_id', $this->text('category'))->required()->options(fn () => $this->categories()),
             Field::make('number', 'stock_quantity', $this->text('stock'))->required()->default(0)->rules(['integer', 'min:' . $stock, 'max:1000000'])
                 ->hint($stock > 0 ? $this->text('stock_hint', ['min' => $stock]) : null),
             Field::make('repeater', 'prices', $this->text('prices'))->hint($this->text('prices_hint'))->fields([
                 Field::make('select', 'currency_id', $this->text('currency'))->required()->rules(['distinct'])
-                    ->options(Currency::query()->orderBy('code')->get()->mapWithKeys(fn (Currency $currency): array => [$currency->id => $currency->code])),
+                    ->options(fn () => Currency::query()->orderBy('code')->pluck('code', 'id')),
                 Field::make('number', 'amount', $this->text('amount'))->required()->rules(['integer', 'min:0']),
             ]),
             Field::make('gallery', 'photos', $this->text('photos')),

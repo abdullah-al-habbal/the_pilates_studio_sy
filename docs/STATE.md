@@ -13,6 +13,12 @@ typed `PaymentLineDTO`; preview/refund endpoints; split-payment editor and refun
 admin forms + rate management; per-line exact base conversion in reports; legacy dead handlers removed.
 Details: [finance/payment-ledger.md](finance/payment-ledger.md).
 
+## Operation Panel interface audit
+
+2026-12-25, on `dev`: every list is searched, filtered, sorted and paged by the server; folding menu, folded
+filters, one native dialog, shared pickers and pagers. Coverage, tests and open items:
+[operations-panel/12-ui-audit.md](operations-panel/12-ui-audit.md).
+
 ## Waitlist
 
 Complete and deployed to Dev for QA: offer engine (decisions in [features/waitlist.md](features/waitlist.md)), seat holds,

@@ -62,10 +62,10 @@ check((await edited.count()) === 1 && (await edited.innerText()).includes("7"), 
 await edited.locator("[data-session-edit]").click();
 check((await page.inputValue("#modal-container [name=status]")) === "completed", "the form keeps the stored status");
 await page.evaluate(() => OperationsUI.closeModal());
-await page.waitForSelector("#modal-overlay", { state: "hidden" });
+await page.waitForSelector("#modal", { state: "hidden" });
 
 await edited.locator("[data-session-delete]").click();
-await reloaded(() => page.click(".swal2-confirm"));
+await reloaded(() => page.click("dialog:has(#confirm-title) [type=submit]"));
 check((await rows.count()) === before, "a session can be deleted");
 
 // ─── Photos: add two, choose the main one, delete ─────────────────────
@@ -77,7 +77,7 @@ check((await photos.count()) === 2, "two photos can be added");
 await reloaded(() => page.click("[data-image-primary]"));
 check((await page.locator("[data-image-primary]").count()) === 1, "another photo can be made the main one");
 await page.locator("[data-image-delete]").first().click();
-await reloaded(() => page.click(".swal2-confirm"));
+await reloaded(() => page.click("dialog:has(#confirm-title) [type=submit]"));
 check((await photos.count()) === 1, "a photo can be deleted");
 
 // ─── Phones, Arabic ───────────────────────────────────────────────────

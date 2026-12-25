@@ -22,6 +22,7 @@ use App\Services\Classes\ClassInputNormalizer;
 use App\Services\Classes\ClassLifecycleService;
 use App\Services\Classes\ClassSchedulePreviewService;
 use App\Services\Classes\ClassSessionManagementService;
+use App\Support\Operations\DatabaseSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -135,19 +136,9 @@ final readonly class ClassesManagementAction
             ? Instructor::query()
             : ClassCategory::query();
 
-        $query->when(
-            $data['search'] ?? null,
-            fn (Builder $query, string $search) => $query->where(function (Builder $nested) use ($search) {
-                foreach (['en', 'ar'] as $locale) {
-                    $nested->orWhereRaw(
-                        'LOWER(JSON_UNQUOTE(JSON_EXTRACT(name, ?))) LIKE ?',
-                        ['$.' . $locale, '%' . mb_strtolower(addcslashes(trim($search), '\\%_')) . '%'],
-                    );
-                }
-            }),
-        );
+        DatabaseSearch::apply($query, ['name'], (string) ($data['search'] ?? ''));
 
-        $paginator = $query->orderBy('name')->paginate(
+        $paginator = $query->orderBy('name->' . app()->getLocale())->orderBy('id')->paginate(
             perPage: (int) ($data['per_page'] ?? 10),
             page: $data['page'] ?? null,
         );

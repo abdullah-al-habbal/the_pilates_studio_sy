@@ -29,14 +29,10 @@ class ClientListItemResource extends JsonResource
             'is_active' => $user->isActive(),
             'status' => ClientDisplayStatusResolver::resolve($user),
             'member_since' => $user->created_at->toDateString(),
-            'active_package' => BookingPackageMapper::toArray($activeBooking),
-            'frozen_package' => BookingPackageMapper::toArray($frozenBooking),
-            'sessions_attended' => $user->bookingSessions()
-                ->where('attendance_status', 'attended')
-                ->count(),
-            'sessions_cancelled' => $user->bookingSessions()
-                ->where('booking_sessions.status', 'cancelled')
-                ->count(),
+            'active_package' => BookingPackageMapper::summary($activeBooking),
+            'frozen_package' => BookingPackageMapper::summary($frozenBooking),
+            'sessions_attended' => (int) $user->sessions_attended_count,
+            'sessions_cancelled' => (int) $user->sessions_cancelled_count,
         ];
     }
 

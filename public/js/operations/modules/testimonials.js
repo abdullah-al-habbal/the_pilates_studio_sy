@@ -5,7 +5,7 @@
 
 import {
     DANGER, HINT, IMAGE_TYPES, LABEL, PRIMARY, SECONDARY,
-    accessProblemHtml, bilingualHtml, checkboxHtml, clearErrors, dateText, errorHtml, esc, handleSelection,
+    accessProblemHtml, problemText, bilingualHtml, emptyHtml, failedHtml, PAGE_SIZES, renderPager, showListTop, checkboxHtml, clearErrors, dateText, errorHtml, esc, handleSelection,
     localized, recordDialog, renderBulkBar, requireFilled, setAlert, setError, showFormError, submitRowHtml, translator,
 } from "./shared/records.js";
 
@@ -13,7 +13,7 @@ const t = translator("testimonials");
 const access = (error) => accessProblemHtml(t, error);
 const DIALOG_ID = "testimonials-dialog";
 
-const state = { items: [], meta: null, search: "", status: "all", sort: "order", page: 1, timer: null, request: 0, selected: new Set() };
+const state = { items: [], meta: null, search: "", status: "all", sort: "order", page: 1, size: 20, timer: null, request: 0, selected: new Set() };
 
 /** item: null while adding. */
 const form_ = { item: null, objectUrl: null, conflict: null };
@@ -61,6 +61,10 @@ export async function initTestimonialsTab() {
             Object.assign(state, { sort: event.target.value, page: 1 });
             state.selected.clear();
             load();
+        } else if (event.target.matches("[data-page-size]")) {
+            Object.assign(state, { size: Number(event.target.value), page: 1 });
+            state.selected.clear();
+            load();
         } else if (handleSelection(event, state.items, state.selected)) {
             const { select } = event.target.dataset;
             renderList();
@@ -80,11 +84,11 @@ export async function initTestimonialsTab() {
             state.selected.clear();
             root.querySelectorAll("[data-testimonial-status]").forEach((el) => el.setAttribute("aria-pressed", String(el === button)));
             load();
-        } else if (data.testimonialPage) {
-            state.page = Number(data.testimonialPage);
+        } else if (data.page) {
+            state.page = Number(data.page);
             state.selected.clear();
-            load();
-        } else if ("testimonialRetry" in data) load();
+            load().then(() => showListTop(list));
+        } else if ("retry" in data) load();
         else if (data.testimonialAction === "edit") editItem(item.id, button);
         else if (data.testimonialAction === "delete") openDelete(item);
         else if (data.testimonialAction === "toggle") setVisibility(item, !item.is_active);
@@ -102,7 +106,7 @@ async function load() {
     list.setAttribute("aria-busy", "true");
 
     try {
-        const params = { status: state.status, sort: state.sort, page: state.page };
+        const params = { status: state.status, sort: state.sort, page: state.page, per_page: state.size };
         if (state.search) params.search = state.search;
         const { data, meta } = await OperationsAPI.getTestimonials(params);
         if (request !== state.request) return;
@@ -110,9 +114,7 @@ async function load() {
         renderList();
     } catch (error) {
         if (request !== state.request) return;
-        list.innerHTML = `<div class="glass-card rounded-2xl p-8 text-center">
-            <p role="alert" class="mb-4 text-rose-600 dark:text-rose-400">${access(error) ?? esc(t("load_failed"))}</p>
-            <button type="button" data-testimonial-retry class="${SECONDARY}">${esc(t("retry"))}</button></div>`;
+        list.innerHTML = failedHtml(error, t("load_failed"));
     } finally {
         if (request === state.request) list.removeAttribute("aria-busy");
     }
@@ -137,15 +139,9 @@ function renderList() {
 
     list.innerHTML = items.length
         ? `<ul class="space-y-3">${items.map((item) => cardHtml(item, ordered)).join("")}</ul>`
-        : `<p class="glass-card rounded-2xl p-8 text-center text-slate-500">${esc(t(meta.total ? "no_results" : "empty"))}</p>`;
+        : `${emptyHtml(t(meta.total ? "no_results" : "empty"))}`;
 
-    const pageButton = (label, page, disabled) =>
-        `<button type="button" data-testimonial-page="${page}" class="${SECONDARY}" ${disabled ? "disabled" : ""}>${esc(t(label))}</button>`;
-    pages.innerHTML = meta.total_pages > 1
-        ? pageButton("previous", meta.current_page - 1, meta.current_page <= 1)
-            + `<span class="text-sm">${esc(t("page_of", { page: meta.current_page, total: meta.total_pages }))}</span>`
-            + pageButton("next", meta.current_page + 1, meta.current_page >= meta.total_pages)
-        : "";
+    renderPager(pages, { page: meta.current_page, pages: meta.total_pages, total: meta.found, size: state.size, sizes: PAGE_SIZES });
 }
 
 const photoHtml = (item, size) =>
@@ -205,9 +201,9 @@ async function rowRequest(item, action, request, message) {
     list.setAttribute("aria-busy", "true");
     try {
         await request();
-        OperationsUI.toast(esc(t(message)), "success");
+        OperationsUI.toast(t(message), "success");
     } catch (error) {
-        OperationsUI.toast(access(error) ?? esc(error.message || t("errors.failed")), "error");
+        OperationsUI.toast(problemText(t, error, t("errors.failed")), "error");
     }
     await load();
     focusAction(item.id, action);
@@ -228,7 +224,7 @@ async function editItem(id, button) {
         const { data } = await OperationsAPI.getTestimonial(id);
         if (button.isConnected) openForm(data, button);
     } catch (error) {
-        OperationsUI.toast(access(error) ?? esc(error.message || t("load_failed")), "error");
+        OperationsUI.toast(problemText(t, error, t("load_failed")), "error");
         load();
     } finally {
         button.removeAttribute("aria-busy");
@@ -327,7 +323,7 @@ async function save(event) {
 
     if (item && !dialog.isDirty()) {
         dialog.close();
-        OperationsUI.toast(esc(t("no_changes")), "info");
+        OperationsUI.toast(t("no_changes"), "info");
         return;
     }
 
@@ -362,7 +358,7 @@ async function save(event) {
         await load();
         editor.saving = false;
         dialog.close();
-        OperationsUI.toast(esc(t("saved")), "success");
+        OperationsUI.toast(t("saved"), "success");
     } catch (error) {
         editor.saving = false;
         submit.disabled = false;
@@ -402,7 +398,7 @@ function confirmDialog(title, body, buttons, requests) {
             await load();
             editor.saving = false;
             el.close();
-            OperationsUI.toast(esc(t(message)), "success");
+            OperationsUI.toast(t(message), "success");
         } catch (error) {
             editor.saving = false;
             el.querySelector("[data-alert]").innerHTML = `<p class="text-sm font-semibold text-rose-700 dark:text-rose-300">${access(error) ?? esc(error.message || t("errors.failed"))}</p>`;

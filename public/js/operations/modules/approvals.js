@@ -1,9 +1,10 @@
 // public/js/operations/modules/approvals.js
 
-const escapeHtml = (value) =>
-    String(value ?? "").replace(/[&<>"']/g, (c) => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-    })[c]);
+import { HINT, INPUT, LABEL, SECONDARY, PRIMARY, dateText, esc, failedHtml, pagedList, translator } from "./shared/records.js";
+
+const t = translator("approvals");
+let approvalList = null;
+let approvals = [];
 
 /**
  * The expense's money: one line per currency from the ledger (`payments`). Older single-currency
@@ -26,166 +27,92 @@ function formatLine(line) {
 }
 
 export function initApprovalsTab() {
-    const container = document.getElementById('approvals-container');
-    if (!container) return;
+    const list = document.getElementById("approvals-container");
+    if (!list) return;
+    const search = document.getElementById("approvals-search");
 
-    renderApprovalsShimmer(container);
-
-    loadPendingExpenses(container);
+    approvalList = pagedList({
+        list,
+        search,
+        summary: document.getElementById("approvals-summary"),
+        pager: document.getElementById("approvals-pages"),
+        load: (params) => OperationsAPI.getPendingExpenses(params),
+        draw: (expenses) => {
+            approvals = expenses;
+            list.innerHTML = expenses.length ? `<ul class="space-y-3">${expenses.map(expenseCard).join("")}</ul>` : nothingHtml(search.value.trim() !== "");
+        },
+        failed: (error) => {
+            list.innerHTML = failedHtml(error, t("load_failed"));
+        },
+    });
+    list.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-approve],[data-reject]");
+        const expense = approvals.find((candidate) => candidate.id === Number(button?.dataset.approve ?? button?.dataset.reject));
+        if (expense) button.dataset.approve ? decide(expense, () => OperationsAPI.approveExpense(expense.id), "expense_approved") : reject(expense);
+    });
+    approvalList(1);
 }
 
-async function loadPendingExpenses(container) {
-    try {
-        const result = await OperationsAPI.getPendingExpenses();
-        renderApprovals(container, result.data);
-    } catch (e) {
-        console.error('Failed to load pending expenses:', e);
-        container.innerHTML = `
-            <div class="glass-card rounded-2xl p-8 text-center space-y-3">
-                <p class="text-rose-500 font-bold">${window.__('operations_ui.approvals.load_failed')}</p>
-                <p class="text-sm text-slate-400">${escapeHtml(e.message)}</p>
-                <button type="button" data-approvals-retry
-                    class="text-xs text-primary-600 underline">${window.__('operations_ui.approvals.retry')}</button>
-            </div>`;
-        container.querySelector('[data-approvals-retry]')?.addEventListener('click', () => {
-            renderApprovalsShimmer(container);
-            loadPendingExpenses(container);
-        });
-        OperationsUI.toast(window.__('operations_ui.approvals.load_failed'), 'error');
-    }
-}
+const nothingHtml = (searched) => searched
+    ? `<p class="glass-card rounded-2xl p-8 text-center text-slate-600 dark:text-slate-300">${esc(window.__("operations_ui.records.no_matches"))}</p>`
+    : `<div class="glass-card rounded-2xl p-12 text-center space-y-2">
+        <p class="text-lg font-bold">${esc(t("all_clear"))}</p>
+        <p class="text-slate-600 dark:text-slate-300">${esc(t("all_reviewed"))}</p>
+    </div>`;
 
-function renderApprovalsShimmer(container) {
-    container.innerHTML = `
-        <div class="glass-card rounded-2xl p-6 space-y-4">
-            <div class="shimmer-cell w-30" style="height:14px;border-radius:4px;"></div>
-            <div class="space-y-3">
-                ${Array(4).fill('').map(() => `
-                    <div class="flex items-center gap-4 p-4">
-                        <div class="flex-1 space-y-2">
-                            <div class="shimmer-cell w-50" style="height:12px;"></div>
-                            <div class="shimmer-cell w-30" style="height:10px;"></div>
-                        </div>
-                        <div class="shimmer-cell w-15" style="height:32px;border-radius:8px;"></div>
-                        <div class="shimmer-cell w-15" style="height:32px;border-radius:8px;"></div>
-                    </div>
-                `).join('')}
+const amountText = (expense) => expenseLines(expense).map(formatLine).join(" + ") || "—";
+
+function expenseCard(expense) {
+    const named = (label) => esc(`${label}: ${expense.category_name ?? ""}, ${amountText(expense)}`);
+
+    return `
+        <li class="glass-card rounded-2xl p-4 sm:p-5" data-expense-id="${Number(expense.id)}">
+            <div class="flex flex-wrap items-start justify-between gap-4">
+                <div class="min-w-0 flex-1 basis-60 space-y-1">
+                    <p class="text-lg font-bold tabular-nums"><bdi>${esc(amountText(expense))}</bdi></p>
+                    <p class="font-semibold text-primary-700 dark:text-primary-300 break-words"><bdi>${esc(expense.category_name)}</bdi></p>
+                    ${expense.notes ? `<p class="text-sm break-words" dir="auto">${esc(expense.notes)}</p>` : ""}
+                    <p class="${HINT}">${esc(expense.expense_date ? dateText(expense.expense_date) : "—")} · ${esc(t("recorded_by"))} <bdi>${esc(expense.recorded_by_name)}</bdi></p>
+                </div>
+                <div class="flex shrink-0 items-center gap-2">
+                    <button type="button" data-approve="${Number(expense.id)}" aria-label="${named(t("approve"))}" class="${PRIMARY}">${esc(t("approve"))}</button>
+                    <button type="button" data-reject="${Number(expense.id)}" aria-label="${named(t("reject"))}" class="${SECONDARY} text-rose-700 dark:text-rose-300">${esc(t("reject"))}</button>
+                </div>
             </div>
-        </div>`;
+        </li>`;
 }
 
-function renderApprovals(container, data) {
-    if (!Array.isArray(data) || data.length === 0) {
-        container.innerHTML = `
-            <div class="glass-card rounded-2xl p-12 text-center space-y-3">
-                <svg class="w-12 h-12 mx-auto text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <p class="text-lg font-bold text-slate-600 dark:text-slate-300">${window.__('operations_ui.approvals.all_clear')}</p>
-                <p class="text-sm text-slate-400">${window.__('operations_ui.approvals.all_reviewed')}</p>
-            </div>`;
-        return;
+/** The buttons of the row stay off until the answer; the list is then loaded again. */
+async function decide(expense, request, message) {
+    const row = document.querySelector(`[data-expense-id="${Number(expense.id)}"]`);
+    const buttons = [...(row?.querySelectorAll("button") ?? [])];
+    buttons.forEach((button) => { button.disabled = true; });
+
+    try {
+        await request();
+        OperationsUI.toast(t(message), "success");
+        await approvalList();
+        (document.querySelector("#approvals-container button") ?? document.getElementById("approvals-search"))?.focus();
+    } catch (error) {
+        OperationsUI.toast(error.message, "error");
+        buttons.forEach((button) => { button.disabled = false; });
+        if (error.status === 404 || error.status === 409 || error.status === 422) approvalList();
     }
+}
 
-    let html = `<div class="space-y-4">`;
+async function reject(expense) {
+    const reason = await OperationsUI.confirm({
+        title: `${t("reject")}: ${expense.category_name ?? ""}, ${amountText(expense)}`,
+        action: t("confirm_rejection"),
+        fields: `<div><label for="reject-reason" class="${LABEL}">${esc(t("rejection_label"))}</label>
+            <textarea id="reject-reason" rows="3" maxlength="2000" class="${INPUT}" placeholder="${esc(t("rejection_placeholder"))}"></textarea></div>`,
+        collect: (form) => {
+            const text = form.querySelector("textarea").value.trim();
+            if (!text) throw new Error(t("rejection_reason_required"));
 
-    data.forEach(exp => {
-        const lines = expenseLines(exp);
-        const amounts = lines.length === 0
-            ? '<span class="font-bold text-lg text-slate-900 dark:text-white">—</span>'
-            : lines.map((line) => `
-                <span class="font-bold text-lg text-slate-900 dark:text-white tabular-nums">${escapeHtml(formatLine(line))}</span>
-                <span class="text-xs font-medium text-slate-400">${escapeHtml(line.code)}</span>`).join('<span class="text-slate-300" aria-hidden="true">+</span>');
-        const date = escapeHtml(exp.expense_date || '—');
-
-        html += `
-            <div class="glass-card rounded-2xl p-5 border border-slate-200 dark:border-slate-800 hover:shadow-md transition-shadow" data-expense-id="${exp.id}">
-                <div class="flex flex-wrap items-start justify-between gap-4">
-                    <div class="flex-1 min-w-0 space-y-1">
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <span class="text-xs font-bold uppercase tracking-wider text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">${date}</span>
-                            ${amounts}
-                        </div>
-                        <p class="text-sm font-semibold text-primary-600 dark:text-primary-400">${escapeHtml(exp.category_name)}</p>
-                        ${exp.notes ? `<p class="text-xs text-slate-500 italic">${escapeHtml(exp.notes)}</p>` : ''}
-                        <p class="text-xs text-slate-400">${window.__('operations_ui.approvals.recorded_by')} <span class="font-medium text-slate-600 dark:text-slate-300">${escapeHtml(exp.recorded_by_name)}</span></p>
-                    </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                        <button onclick="window.approveExpense(${exp.id})"
-                            class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-all hover:scale-[1.02] active:scale-[0.98] btn-single-action">
-                            ${window.__('operations_ui.approvals.approve')}
-                        </button>
-                        <button onclick="window.showRejectModal(${exp.id})"
-                            class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl transition-all hover:scale-[1.02] active:scale-[0.98]">
-                            ${window.__('operations_ui.approvals.reject')}
-                        </button>
-                    </div>
-                </div>
-                <div id="reject-form-${exp.id}" class="hidden mt-4 pt-4 border-t border-slate-200 dark:border-slate-700 space-y-3">
-                    <textarea id="reject-reason-${exp.id}" rows="2" placeholder="${window.__('operations_ui.approvals.rejection_placeholder')}"
-                        class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-800 rounded-lg border-transparent focus:ring-2 focus:ring-rose-500 outline-none text-sm"></textarea>
-                    <div class="flex gap-2">
-                        <button onclick="window.confirmReject(${exp.id})"
-                            class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl transition-all btn-single-action">
-                            ${window.__('operations_ui.approvals.confirm_rejection')}
-                        </button>
-                        <button onclick="window.hideRejectModal(${exp.id})"
-                            class="px-4 py-2 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold rounded-xl transition-all">
-                            ${window.__('operations_ui.approvals.cancel')}
-                        </button>
-                    </div>
-                </div>
-            </div>`;
+            return text;
+        },
     });
 
-    html += '</div>';
-    container.innerHTML = html;
+    if (reason) decide(expense, () => OperationsAPI.rejectExpense(expense.id, reason), "expense_rejected");
 }
-
-window.approveExpense = async function(expenseId) {
-    const card = document.querySelector(`[data-expense-id="${expenseId}"]`);
-    if (card) card.style.opacity = '0.5';
-
-    try {
-        await OperationsAPI.approveExpense(expenseId);
-        OperationsUI.toast(window.__('operations_ui.approvals.expense_approved'), 'success');
-        const container = document.getElementById('approvals-container');
-        renderApprovalsShimmer(container);
-        loadPendingExpenses(container);
-    } catch (e) {
-        OperationsUI.toast(e.message, 'error');
-        if (card) card.style.opacity = '1';
-    }
-};
-
-window.showRejectModal = function(expenseId) {
-    const form = document.getElementById(`reject-form-${expenseId}`);
-    if (form) form.classList.remove('hidden');
-};
-
-window.hideRejectModal = function(expenseId) {
-    const form = document.getElementById(`reject-form-${expenseId}`);
-    if (form) form.classList.add('hidden');
-};
-
-window.confirmReject = async function(expenseId) {
-    const reason = document.getElementById(`reject-reason-${expenseId}`)?.value?.trim();
-    if (!reason) {
-        OperationsUI.toast(window.__('operations_ui.approvals.rejection_reason_required'), 'warning');
-        return;
-    }
-
-    const card = document.querySelector(`[data-expense-id="${expenseId}"]`);
-    if (card) card.style.opacity = '0.5';
-
-    try {
-        await OperationsAPI.rejectExpense(expenseId, reason);
-        OperationsUI.toast(window.__('operations_ui.approvals.expense_rejected'), 'success');
-        const container = document.getElementById('approvals-container');
-        renderApprovalsShimmer(container);
-        loadPendingExpenses(container);
-    } catch (e) {
-        OperationsUI.toast(e.message, 'error');
-        if (card) card.style.opacity = '1';
-    }
-};

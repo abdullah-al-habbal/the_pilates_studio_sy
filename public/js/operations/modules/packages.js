@@ -1,6 +1,7 @@
 // public\js\operations\modules\packages.js
 import { renderClients, showClientDetails } from "./clients.js";
 import { localDateValue } from "./pickers.js";
+import { PRIMARY, SECONDARY, emptyHtml, esc as escapeHtml, failedHtml, pagedList } from "./shared/records.js";
 import { SplitPayment, loadPaymentConfig, paymentErrorMessage, RATE_STALE_CODE } from "./split-payment.js";
 
 const bf = (key) => window.__(`operations_ui.historical_backfill.${key}`);
@@ -91,13 +92,6 @@ function currentRateFor(currencyId) {
     return currency?.exchange_rate ?? 1;
 }
 
-function escapeHtml(value) {
-    return String(value ?? "").replace(/[&<>"']/g, (c) => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-    })[c]);
-}
-
-
 async function createNewPackage(userId, formData) {
     try {
         await OperationsAPI.createPackage(formData);
@@ -119,17 +113,14 @@ async function updatePackage(userId, packageId, formData) {
 }
 
 async function deletePackage(userId, packageId) {
-    const result = await Swal.fire({
+    const sure = await OperationsUI.confirm({
         title: window.__('operations_ui.packages.delete_title'),
         text: window.__('operations_ui.packages.delete_text'),
-        icon: "warning",
-        showCancelButton: true,
-        confirmButtonColor: "#e11d48",
-        cancelButtonColor: "#64748b",
-        confirmButtonText: window.__('operations_ui.packages.confirm_delete'),
+        action: window.__('operations_ui.packages.confirm_delete'),
+        danger: true,
     });
 
-    if (!result.isConfirmed) return;
+    if (!sure) return;
 
     try {
         await OperationsAPI.deletePackage(packageId);
@@ -140,36 +131,9 @@ async function deletePackage(userId, packageId) {
     }
 }
 
-export async function showPackageAssignment(userId) {
+export function showPackageAssignment(userId) {
     resetBackfill(userId);
-
-    OperationsUI.openModal(
-        window.__('operations_ui.packages.assign_modal_title'),
-        `
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            ${Array(4)
-                .fill("")
-                .map(
-                    () => `
-                <div class="rounded-2xl border-2 border-slate-100 dark:border-slate-800 p-6 space-y-3">
-                    <div class="shimmer-cell w-50" style="height:20px;border-radius:4px;"></div>
-                    <div class="shimmer-cell w-30" style="height:14px;"></div>
-                    <div class="shimmer-cell w-20" style="height:28px;border-radius:6px;margin-top:1rem;"></div>
-                </div>`,
-                )
-                .join("")}
-        </div>`,
-    );
-
-    try {
-        const result = await OperationsAPI.getPackages();
-        backfill.packages = result.data;
-
-        renderAssignModal();
-    } catch (e) {
-        console.error("Failed to load packages:", e);
-        OperationsUI.toast(window.__('operations_ui.packages.load_failed'), "error");
-    }
+    renderAssignModal();
 }
 
 function renderAssignModal() {
@@ -182,25 +146,74 @@ function renderAssignModal() {
 
 function renderPackageStep() {
     const userId = backfill.userId;
+    const words = (key) => escapeHtml(window.__(`operations_ui.records.${key}`));
 
-    const content = `
-        <div class="mb-4">
-            <button id="show-create-package-form" class="w-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 py-2.5 rounded-xl font-medium text-sm transition-colors">
-                ${window.__('operations_ui.packages.new_package_button')}
-            </button>
+    OperationsUI.openModal(window.__('operations_ui.packages.assign_modal_title'), `
+        <div id="package-list" class="space-y-4">
+            <div class="flex flex-wrap items-end gap-3">
+                <search class="block min-w-0 flex-1 basis-60">
+                    <label for="package-search" class="mb-1 block text-sm font-semibold">${words("search")}</label>
+                    <input id="package-search" type="search" autocomplete="off" maxlength="100" dir="auto"
+                        class="min-h-11 w-full rounded-xl border border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2 text-base">
+                </search>
+                <button type="button" id="show-create-package-form" class="${SECONDARY}">${window.__('operations_ui.packages.new_package_button')}</button>
+            </div>
+            <div id="package-grid" class="grid min-w-0 grid-cols-1 gap-4 aria-busy:opacity-60 md:grid-cols-2"><p class="py-8 text-center md:col-span-2">${words("loading")}</p></div>
+            <nav id="package-pages" aria-label="${words("pages")}" class="flex flex-wrap items-center justify-center gap-3"></nav>
         </div>
-        <div id="package-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4 min-w-0">
-            ${backfill.packages.map((p) => renderPackageCard(p, userId)).join("")}
-        </div>
-        <div id="create-package-form" class="hidden space-y-4">${renderPackageForm("create", userId, null)}</div>
-        <div id="edit-package-container" class="hidden"></div>`;
+        <div id="package-form" hidden></div>`);
 
-    OperationsUI.openModal(window.__('operations_ui.packages.assign_modal_title'), content);
+    const grid = document.getElementById("package-grid");
+    pagedList({
+        list: grid,
+        search: document.getElementById("package-search"),
+        pager: document.getElementById("package-pages"),
+        size: 10,
+        load: (params) => OperationsAPI.getPackages(params),
+        draw: (packages) => {
+            backfill.packages = packages;
+            grid.innerHTML = packages.length
+                ? packages.map((p) => renderPackageCard(p, userId)).join("")
+                : `<div class="md:col-span-2">${emptyHtml(window.__("operations_ui.records.no_matches"))}</div>`;
+            packages.forEach((p) => window.updatePackageAmount(p.id));
+        },
+        failed: (error) => {
+            grid.innerHTML = `<div class="md:col-span-2">${failedHtml(error, window.__('operations_ui.packages.load_failed'))}</div>`;
+        },
+    })(1);
 
-    attachGlobalHandlers(userId);
+    document.getElementById("show-create-package-form").addEventListener("click", (event) => openPackageForm(userId, null, event.currentTarget));
+}
 
-    backfill.packages.forEach((p) => {
-        setTimeout(() => window.updatePackageAmount(p.id), 0);
+/** Add (packageData null) or edit, in place of the list. Cancel shows the list as it was. */
+function openPackageForm(userId, packageData, opener) {
+    const list = document.getElementById("package-list");
+    const holder = document.getElementById("package-form");
+    const context = packageData ? "edit" : "create";
+    const read = (name) => document.getElementById(`${context}-pkg-${name}`)?.value;
+
+    holder.innerHTML = renderPackageForm(context, packageData);
+    holder.hidden = false;
+    list.hidden = true;
+    document.getElementById(`${context}-pkg-name`).focus();
+
+    document.getElementById(`cancel-${context}-package`).addEventListener("click", () => {
+        holder.hidden = true;
+        holder.innerHTML = "";
+        list.hidden = false;
+        opener?.focus();
+    });
+    holder.querySelector("form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const button = document.getElementById(`submit-${context}-package`);
+        const data = { name: read("name")?.trim(), total_credits: read("credits"), validity_days: read("validity"), currency_id: read("currency"), amount: read("price") };
+        if (!data.name || !data.total_credits) {
+            OperationsUI.toast(window.__('operations_ui.packages.name_sessions_required'), "error");
+            return;
+        }
+        button.disabled = true;
+        await (packageData ? updatePackage(userId, packageData.id, data) : createNewPackage(userId, data));
+        button.disabled = false;
     });
 }
 
@@ -222,11 +235,10 @@ function renderStepper() {
                       ? "bg-emerald-500 text-white"
                       : "bg-slate-200 dark:bg-slate-700 text-slate-500";
                 return `
-                    <div class="flex items-center gap-2 ${done ? "cursor-pointer" : ""}"
-                         ${done ? `onclick="window.backfillGoToStep(${n + 1})"` : ""}>
-                        <span class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${tone}">${done ? "&check;" : n}</span>
-                        <span class="text-xs font-bold uppercase tracking-wider ${active ? "text-primary-600" : "text-slate-400"}">${label}</span>
-                    </div>
+                    <${done ? "button" : "div"} class="flex items-center gap-2" ${done ? `type="button" onclick="window.backfillGoToStep(${n + 1})"` : active ? 'aria-current="step"' : ""}>
+                        <span aria-hidden="true" class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${tone}">${done ? "&check;" : n}</span>
+                        <span class="text-xs font-bold ${active ? "text-primary-700 dark:text-primary-300" : "text-slate-600 dark:text-slate-300"}">${label}</span>
+                    </${done ? "button" : "div"}>
                     ${n < labels.length ? '<div class="flex-1 h-px bg-slate-200 dark:bg-slate-700"></div>' : ""}`;
             }).join("")}
         </div>`;
@@ -239,27 +251,27 @@ function renderHistoricalFields() {
     return `
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
             <div>
-                <label class="block text-xs font-bold text-slate-400 uppercase mb-2">${bf("purchased_at_label")}</label>
+                <label for="bf-purchased-at" class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase mb-2">${bf("purchased_at_label")}</label>
                 <input type="text" data-operations-picker="date" id="bf-purchased-at" value="${backfill.purchasedAt}" data-max-date="${today}"
                        onchange="window.backfillDateChanged(this.value)"
                        class="w-full rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-transparent px-4 py-2.5 text-sm">
             </div>
             <div>
-                <label class="block text-xs font-bold text-slate-400 uppercase mb-2">${bf("currency_label")}</label>
+                <label for="bf-currency" class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase mb-2">${bf("currency_label")}</label>
                 <select id="bf-currency" onchange="window.backfillCurrencyChanged(this.value)"
                         class="w-full rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-transparent px-4 py-2.5 text-sm">
-                    ${currencies.map((c) => `<option value="${c.id}" ${Number(backfill.currencyId) === Number(c.id) ? "selected" : ""}>${OperationsUI.currencyLabel(c)}</option>`).join("")}
+                    ${currencies.map((c) => `<option value="${c.id}" ${Number(backfill.currencyId) === Number(c.id) ? "selected" : ""}>${escapeHtml(OperationsUI.currencyLabel(c))}</option>`).join("")}
                 </select>
             </div>
             <div>
-                <label class="block text-xs font-bold text-slate-400 uppercase mb-2">${bf("exchange_rate_label")}</label>
+                <label for="bf-rate" class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase mb-2">${bf("exchange_rate_label")}</label>
                 <input type="number" step="0.000001" min="0.000001" id="bf-rate" value="${backfill.exchangeRate}"
                        placeholder="${currentRateFor(backfill.currencyId)}"
                        oninput="window.backfillRateEdited(this.value)"
                        class="w-full rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-transparent px-4 py-2.5 text-sm text-slate-500">
             </div>
         </div>
-        <p class="text-xs text-slate-400 mb-4">${bf("exchange_rate_hint")}</p>`;
+        <p class="text-xs text-slate-600 dark:text-slate-300 mb-4">${bf("exchange_rate_hint")}</p>`;
 }
 
 function renderPackageCard(p, userId) {
@@ -276,14 +288,14 @@ function renderPackageCard(p, userId) {
     const amount = getPackageAmount(p, selectedCurrencyId);
 
     return `
-        <div id="card-${p.id}" class="flex flex-col min-w-0 p-5 sm:p-6 rounded-2xl border-2 border-slate-100 dark:border-slate-800 transition-all text-left group">
+        <div id="card-${p.id}" class="flex flex-col min-w-0 p-5 sm:p-6 rounded-2xl border-2 border-slate-100 dark:border-slate-800 transition-all text-start group">
             <div class="flex justify-between items-start gap-2">
-                <span class="min-w-0 break-words text-lg font-bold text-slate-900 dark:text-white">${p.name}</span>
-                <div class="flex shrink-0 gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-                    <button onclick="window.editPackage(${userId}, ${p.id})" title="${window.__('operations_ui.packages.edit_title')}" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg">
+                <h2 class="min-w-0 break-words text-lg font-bold text-slate-900 dark:text-white"><bdi>${escapeHtml(p.name)}</bdi></h2>
+                <div class="flex shrink-0 gap-1">
+                    <button type="button" onclick="window.editPackage(${userId}, ${p.id}, this)" aria-label="${escapeHtml(`${window.__('operations_ui.packages.edit_title')}: ${p.name}`)}" title="${window.__('operations_ui.packages.edit_title')}" class="p-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
                     </button>
-                    <button onclick="window.deletePackage(${userId}, ${p.id})" title="${window.__('operations_ui.packages.delete_title_attr')}" class="p-1 hover:bg-rose-100 dark:hover:bg-rose-900/20 rounded-lg text-rose-600">
+                    <button type="button" onclick="window.deletePackage(${userId}, ${p.id})" aria-label="${escapeHtml(`${window.__('operations_ui.packages.delete_title')}: ${p.name}`)}" title="${window.__('operations_ui.packages.delete_title_attr')}" class="p-2.5 hover:bg-rose-100 dark:hover:bg-rose-900/20 rounded-lg text-rose-600">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                     </button>
                 </div>
@@ -293,18 +305,18 @@ function renderPackageCard(p, userId) {
             </span>
             <div class="space-y-3 mt-auto">
                 <div class="grid grid-cols-1 gap-2 min-w-0">
-                    <select id="currency-${p.id}" onchange="window.updatePackageAmount(${p.id})"
+                    <select id="currency-${p.id}" aria-label="${escapeHtml(`${window.__('operations_ui.store.currency_label')}: ${p.name}`)}" onchange="window.updatePackageAmount(${p.id})"
                             class="block w-full min-w-0 truncate px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary-500">
-                        ${(window.OperationsCurrencies || []).map((c) => `<option value="${c.id}" ${c.id == selectedCurrencyId ? "selected" : ""}>${OperationsUI.currencyLabel(c)}</option>`).join("")}
+                        ${(window.OperationsCurrencies || []).map((c) => `<option value="${c.id}" ${c.id == selectedCurrencyId ? "selected" : ""}>${escapeHtml(OperationsUI.currencyLabel(c))}</option>`).join("")}
                     </select>
-                    <input type="number" id="amount-${p.id}" value="${amount}" min="0" readonly
+                    <input type="number" id="amount-${p.id}" aria-label="${escapeHtml(`${window.__('operations_ui.packages.amount_placeholder')}: ${p.name}`)}" value="${amount}" min="0" readonly
                            class="block w-full min-w-0 px-3 py-2 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-sm outline-none cursor-not-allowed"
                            placeholder="${window.__('operations_ui.packages.amount_placeholder')}"
                            data-prices="${pricesJson}"
                            data-base-price="${p.base_price ?? 0}">
                 </div>
-                <button id="assign-btn-${p.id}" onclick="window.confirmPackageAssignment(${p.id})"
-                        class="w-full bg-primary-600 hover:bg-primary-700 text-white font-bold py-2 rounded-xl transition-colors btn-single-action">
+                <button type="button" id="assign-btn-${p.id}" aria-label="${escapeHtml(`${window.__('operations_ui.packages.assign_button')}: ${p.name}`)}" onclick="window.confirmPackageAssignment(${p.id})"
+                        class="w-full bg-primary-600 hover:bg-primary-700 text-white font-bold min-h-11 py-2 rounded-xl transition-colors">
                     ${window.__('operations_ui.packages.assign_button')}
                 </button>
             </div>
@@ -321,7 +333,7 @@ function getPackageAmount(packageData, currencyId) {
     return converted > 0 ? converted : 0;
 }
 
-function renderPackageForm(context, userId, packageData = null) {
+function renderPackageForm(context, packageData = null) {
     const isEdit = context === "edit";
     const defaultValidity = packageData?.validity_days ?? "";
     const defaultCredits = packageData?.total_credits ?? 10;
@@ -332,152 +344,45 @@ function renderPackageForm(context, userId, packageData = null) {
     const defaultAmount = packageData?.prices?.[0]?.amount ?? 0;
 
     return `
-        <div class="space-y-4 p-6 glass-card rounded-2xl border-2 border-primary-500/20">
+        <form novalidate class="space-y-4">
             <div>
-                <label class="text-xs font-bold text-slate-500 uppercase">${window.__('operations_ui.packages.name_label')}</label>
-                <input id="${context}-pkg-name" value="${defaultName}" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary-500" placeholder="${window.__('operations_ui.packages.name_placeholder')}">
+                <label for="${context}-pkg-name" class="text-xs font-bold text-slate-500 uppercase">${window.__('operations_ui.packages.name_label')}</label>
+                <input id="${context}-pkg-name" value="${escapeHtml(defaultName)}" dir="auto" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary-500" placeholder="${window.__('operations_ui.packages.name_placeholder')}">
             </div>
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="text-xs font-bold text-slate-500 uppercase">${window.__('operations_ui.packages.sessions_label')}</label>
+                    <label for="${context}-pkg-credits" class="text-xs font-bold text-slate-500 uppercase">${window.__('operations_ui.packages.sessions_label')}</label>
                     <input type="number" id="${context}-pkg-credits" min="1" value="${defaultCredits}" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary-500">
                 </div>
                 <div>
-                    <label class="text-xs font-bold text-slate-500 uppercase">${window.__('operations_ui.packages.validity_label')}</label>
+                    <label for="${context}-pkg-validity" class="text-xs font-bold text-slate-500 uppercase">${window.__('operations_ui.packages.validity_label')}</label>
                     <input type="number" id="${context}-pkg-validity" min="0" value="${defaultValidity}" placeholder="${window.__('operations_ui.packages.validity_placeholder')}" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary-500">
                 </div>
             </div>
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="text-xs font-bold text-slate-500 uppercase">Currency</label>
+                    <label for="${context}-pkg-currency" class="text-xs font-bold text-slate-500 uppercase">${window.__('operations_ui.store.currency_label')}</label>
                     <select id="${context}-pkg-currency" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary-500">
-                        ${(window.OperationsCurrencies || []).map((c) => `<option value="${c.id}" ${c.id == defaultCurrId ? "selected" : ""}>${OperationsUI.currencyLabel(c)}</option>`).join("")}
+                        ${(window.OperationsCurrencies || []).map((c) => `<option value="${c.id}" ${c.id == defaultCurrId ? "selected" : ""}>${escapeHtml(OperationsUI.currencyLabel(c))}</option>`).join("")}
                     </select>
                 </div>
                 <div>
-                    <label class="text-xs font-bold text-slate-500 uppercase">${window.__('operations_ui.packages.price_label')}</label>
+                    <label for="${context}-pkg-price" class="text-xs font-bold text-slate-500 uppercase">${window.__('operations_ui.packages.price_label')}</label>
                     <input type="number" id="${context}-pkg-price" min="0" value="${defaultAmount}" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary-500">
                 </div>
             </div>
             <div class="flex gap-2 pt-2">
-                <button id="cancel-${context}-package" class="flex-1 bg-slate-100 dark:bg-slate-800 py-2.5 rounded-xl text-sm font-medium btn-single-action transition-colors">${window.__('operations_ui.packages.cancel_button')}</button>
-                <button id="submit-${context}-package" class="flex-1 bg-primary-600 hover:bg-primary-700 text-white py-2.5 rounded-xl text-sm font-bold btn-single-action transition-all">
+                <button type="button" id="cancel-${context}-package" class="${SECONDARY} flex-1">${window.__('operations_ui.packages.cancel_button')}</button>
+                <button type="submit" id="submit-${context}-package" class="${PRIMARY} flex-1">
                     ${isEdit ? window.__('operations_ui.packages.save_changes') : window.__('operations_ui.packages.create_reload')}
                 </button>
             </div>
-        </div>`;
+        </form>`;
 }
 
-function attachGlobalHandlers(userId) {
-    document
-        .getElementById("show-create-package-form")
-        ?.addEventListener("click", () => {
-            document.getElementById("package-grid").classList.add("hidden");
-            document
-                .getElementById("edit-package-container")
-                .classList.add("hidden");
-            document
-                .getElementById("create-package-form")
-                .classList.remove("hidden");
-            document
-                .getElementById("show-create-package-form")
-                .classList.add("hidden");
-        });
-
-    document
-        .getElementById("cancel-create-package")
-        ?.addEventListener("click", () => {
-            document
-                .getElementById("create-package-form")
-                .classList.add("hidden");
-            document.getElementById("package-grid").classList.remove("hidden");
-            document
-                .getElementById("show-create-package-form")
-                .classList.remove("hidden");
-        });
-
-    document
-        .getElementById("submit-create-package")
-        ?.addEventListener("click", () => {
-            const data = {
-                name: document.getElementById("create-pkg-name")?.value,
-                total_credits:
-                    document.getElementById("create-pkg-credits")?.value,
-                validity_days: document.getElementById("create-pkg-validity")
-                    ?.value,
-                currency_id: document.getElementById("create-pkg-currency")
-                    ?.value,
-                amount: document.getElementById("create-pkg-price")?.value,
-            };
-
-            if (!data.name || !data.total_credits) {
-                OperationsUI.toast(window.__('operations_ui.packages.name_sessions_required'), "error");
-                return;
-            }
-
-            createNewPackage(userId, data);
-        });
-}
-
-window.editPackage = async function (userId, packageId) {
-    try {
-        const result = await OperationsAPI.getPackages();
-        const packages = result.data;
-        const pkg = packages.find((p) => p.id == packageId);
-        if (!pkg) throw new Error(window.__('operations_ui.packages.package_not_found'));
-
-        const card = document.getElementById(`card-${packageId}`);
-        if (!card) return;
-
-        document.getElementById("package-grid").classList.add("hidden");
-        document
-            .getElementById("show-create-package-form")
-            .classList.add("hidden");
-        document.getElementById("create-package-form").classList.add("hidden");
-
-        const container = document.getElementById("edit-package-container");
-        container.innerHTML = renderPackageForm("edit", userId, pkg);
-        container.classList.remove("hidden");
-
-        document
-            .getElementById("cancel-edit-package")
-            ?.addEventListener("click", () => {
-                container.classList.add("hidden");
-                document
-                    .getElementById("package-grid")
-                    .classList.remove("hidden");
-                document
-                    .getElementById("show-create-package-form")
-                    .classList.remove("hidden");
-            });
-
-        document
-            .getElementById("submit-edit-package")
-            ?.addEventListener("click", () => {
-                const data = {
-                    name: document.getElementById("edit-pkg-name")?.value,
-                    total_credits:
-                        document.getElementById("edit-pkg-credits")?.value,
-                    validity_days:
-                        document.getElementById("edit-pkg-validity")?.value,
-                    currency_id:
-                        document.getElementById("edit-pkg-currency")?.value,
-                    amount: document.getElementById("edit-pkg-price")?.value,
-                };
-
-                if (!data.name || !data.total_credits) {
-                    OperationsUI.toast(
-                        window.__('operations_ui.packages.name_sessions_required'),
-                        "error",
-                    );
-                    return;
-                }
-
-                updatePackage(userId, packageId, data);
-            });
-    } catch (e) {
-        OperationsUI.toast(window.__('operations_ui.packages.could_not_load_edit'), "error");
-    }
+window.editPackage = (userId, packageId, opener) => {
+    const packageData = backfill.packages.find((p) => Number(p.id) === Number(packageId));
+    if (packageData) openPackageForm(userId, packageData, opener);
 };
 
 window.deletePackage = function (userId, packageId) {
@@ -496,24 +401,21 @@ export async function handlePackageAssign(userId, packageId) {
         await OperationsAPI.assignPackage(userId, packageId, currencyId);
         OperationsUI.toast(window.__('operations_ui.packages.assign_success'), "success");
         OperationsUI.closeModal();
-        renderClients(document.getElementById("client-search")?.value ?? "");
+        renderClients();
     } catch (e) {
         OperationsUI.toast(e.message, "error");
     }
 }
 
 export async function handleFreeze(bookingId, userId) {
-    const result = await Swal.fire({
+    const sure = await OperationsUI.confirm({
         title: window.__('operations_ui.packages.freeze_title'),
         text: window.__('operations_ui.packages.freeze_text'),
-        icon: "question",
-        showCancelButton: true,
-        confirmButtonColor: "#f59e0b",
-        cancelButtonColor: "#64748b",
-        confirmButtonText: window.__('operations_ui.packages.confirm_freeze'),
+        action: window.__('operations_ui.packages.confirm_freeze'),
+        danger: false,
     });
 
-    if (!result.isConfirmed) return;
+    if (!sure) return;
 
     try {
         await OperationsAPI.freezeBooking(bookingId);
@@ -525,17 +427,14 @@ export async function handleFreeze(bookingId, userId) {
 }
 
 export async function handleUnfreeze(bookingId, userId) {
-    const result = await Swal.fire({
+    const sure = await OperationsUI.confirm({
         title: window.__('operations_ui.packages.unfreeze_title'),
         text: window.__('operations_ui.packages.unfreeze_text'),
-        icon: "info",
-        showCancelButton: true,
-        confirmButtonColor: "#10b981",
-        cancelButtonColor: "#64748b",
-        confirmButtonText: window.__('operations_ui.packages.confirm_unfreeze'),
+        action: window.__('operations_ui.packages.confirm_unfreeze'),
+        danger: false,
     });
 
-    if (!result.isConfirmed) return;
+    if (!sure) return;
 
     try {
         await OperationsAPI.unfreezeBooking(bookingId);
@@ -547,17 +446,14 @@ export async function handleUnfreeze(bookingId, userId) {
 }
 
 export async function handleCancelPending(bookingId, userId) {
-    const result = await Swal.fire({
+    const sure = await OperationsUI.confirm({
         title: window.__('operations_ui.packages.cancel_pending_title'),
         text: window.__('operations_ui.packages.cancel_pending_text'),
-        icon: "warning",
-        showCancelButton: true,
-        confirmButtonColor: "#e11d48",
-        cancelButtonColor: "#64748b",
-        confirmButtonText: window.__('operations_ui.packages.confirm_cancel_pending'),
+        action: window.__('operations_ui.packages.confirm_cancel_pending'),
+        danger: true,
     });
 
-    if (!result.isConfirmed) return;
+    if (!sure) return;
 
     try {
         await OperationsAPI.cancelPendingPurchase(bookingId);
@@ -606,7 +502,7 @@ function renderSummaryBar() {
 
     const cell = (label, value, tone = "") => `
         <div class="glass-card rounded-xl px-3 py-2">
-            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">${label}</p>
+            <p class="text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">${label}</p>
             <p class="text-sm font-bold truncate ${tone}">${value}</p>
         </div>`;
 
@@ -614,7 +510,7 @@ function renderSummaryBar() {
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6 text-center">
             ${cell(bf("summary_package"), escapeHtml(backfill.package.name))}
             ${cell(bf("summary_attended"), backfill.attended.size, "text-emerald-600")}
-            ${cell(bf("summary_missed"), backfill.missed.size, "text-amber-600")}
+            ${cell(bf("summary_missed"), backfill.missed.size, "text-amber-700 dark:text-amber-400")}
             ${cell(bf("summary_remaining"), remainingCredits(), remainingCredits() < 0 ? "text-rose-600" : "")}
             ${cell(bf("summary_total"), backfill.package.total_credits)}
             ${backfill.window ? cell(bf("summary_window_from"), backfill.window.from) : ""}
@@ -634,13 +530,13 @@ function sessionToggleButton(id, kind, label, active) {
         ? TOGGLE_ACTIVE[kind]
         : "bg-slate-100 dark:bg-slate-800 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700";
 
-    return `<button onclick="window.backfillToggleSession(${id}, '${kind}')"
+    return `<button type="button" id="bf-${kind}-${id}" aria-pressed="${active}" onclick="window.backfillToggleSession(${id}, '${kind}')"
                     class="px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${cls}">${label}</button>`;
 }
 
 function renderSessionRows() {
     if (backfill.sessions.length === 0 && !backfill.loading) {
-        return `<div class="px-4 py-8 text-center text-sm text-slate-400">${bf("no_sessions_in_window")}</div>`;
+        return `<div class="px-4 py-8 text-center text-sm text-slate-600 dark:text-slate-300">${bf("no_sessions_in_window")}</div>`;
     }
 
     const rows = backfill.sessions.map((s) => {
@@ -670,7 +566,7 @@ function renderSessionRows() {
     }).join("");
 
     return rows + (backfill.loading
-        ? `<div class="px-4 py-3 text-center text-xs text-slate-400">${bf("loading")}</div>`
+        ? `<div class="px-4 py-3 text-center text-xs text-slate-600 dark:text-slate-300">${bf("loading")}</div>`
         : "");
 }
 
@@ -711,7 +607,7 @@ function renderConfirmStep() {
                    class="w-4 h-4 mt-0.5 rounded accent-primary-600">
             <span>
                 <span class="block text-sm font-bold">${bf("trigger_button")}</span>
-                ${eligible ? "" : `<span class="block text-xs text-amber-600 mt-1">${bf("requires_validity")}</span>`}
+                ${eligible ? "" : `<span class="block text-xs text-amber-700 dark:text-amber-400 mt-1">${bf("requires_validity")}</span>`}
             </span>
         </label>
 
@@ -719,7 +615,7 @@ function renderConfirmStep() {
 
         ${!backfill.active && backfill.split ? `<div class="mb-5">${backfill.split.html()}</div>` : ""}
 
-        <div id="bf-step1-error" class="hidden mb-4 rounded-xl bg-rose-50 dark:bg-rose-900/20 border border-rose-200 px-4 py-3 text-sm text-rose-700 dark:text-rose-300"></div>
+        <div id="bf-step1-error" role="alert" class="hidden mb-4 rounded-xl bg-rose-50 dark:bg-rose-900/20 border border-rose-200 px-4 py-3 text-sm text-rose-700 dark:text-rose-300"></div>
 
         <div class="flex justify-between pt-2">
             <button onclick="window.backfillGoToStep(1)"
@@ -790,8 +686,10 @@ function patchSessionStep() {
 
     const top = list.scrollTop;
     summary.innerHTML = renderSummaryBar();
+    const focusedId = list.contains(document.activeElement) ? document.activeElement.id : "";
     list.innerHTML = renderSessionRows();
     list.scrollTop = top;
+    if (focusedId) document.getElementById(focusedId)?.focus({ preventScroll: true });
 }
 
 function renderSessionStep() {
@@ -800,7 +698,7 @@ function renderSessionStep() {
         <div id="bf-summary">${renderSummaryBar()}</div>
         <p class="text-sm text-slate-500 mb-3">${bf("step_2_hint")}</p>
         ${renderSessionFilters()}
-        <div id="bf-session-list"
+        <div id="bf-session-list" tabindex="0" role="group" aria-label="${escapeHtml(bf("step_2_label"))}"
              class="max-h-80 overflow-y-auto rounded-2xl border-2 border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
             ${renderSessionRows()}
         </div>
@@ -839,18 +737,18 @@ function renderReviewStep() {
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="glass-card rounded-2xl p-4">
                 <h5 class="text-xs font-bold text-emerald-600 uppercase mb-2">${bf("summary_attended")} (${backfill.attended.size})</h5>
-                <ul class="text-xs space-y-1 max-h-40 overflow-y-auto">${listed(backfill.attended) || `<li class="text-slate-400">—</li>`}</ul>
+                <ul class="text-xs space-y-1 max-h-40 overflow-y-auto">${listed(backfill.attended) || `<li class="text-slate-600 dark:text-slate-300">—</li>`}</ul>
             </div>
             <div class="glass-card rounded-2xl p-4">
-                <h5 class="text-xs font-bold text-amber-600 uppercase mb-2">${bf("summary_missed")} (${backfill.missed.size})</h5>
-                <ul class="text-xs space-y-1 max-h-40 overflow-y-auto">${listed(backfill.missed) || `<li class="text-slate-400">—</li>`}</ul>
+                <h5 class="text-xs font-bold text-amber-700 dark:text-amber-400 uppercase mb-2">${bf("summary_missed")} (${backfill.missed.size})</h5>
+                <ul class="text-xs space-y-1 max-h-40 overflow-y-auto">${listed(backfill.missed) || `<li class="text-slate-600 dark:text-slate-300">—</li>`}</ul>
             </div>
         </div>
 
         <div class="rounded-xl bg-slate-50 dark:bg-slate-800/50 px-4 py-3 text-sm space-y-1 mt-4">
             <p><strong>${bf("purchased_at_label")}:</strong> ${backfill.purchasedAt}</p>
             <p><strong>${bf("exchange_rate_label")}:</strong> ${rate}
-               <span class="text-xs ${overridden ? "text-amber-600" : "text-slate-400"}">(${overridden ? bf("rate_overridden") : bf("rate_current")})</span></p>
+               <span class="text-xs ${overridden ? "text-amber-700 dark:text-amber-400" : "text-slate-600 dark:text-slate-300"}">(${overridden ? bf("rate_overridden") : bf("rate_current")})</span></p>
         </div>
 
         ${remainingCredits() > 0 ? `
@@ -858,7 +756,7 @@ function renderReviewStep() {
                 ${bf("leftover_credits_notice")}
             </div>` : ""}
 
-        <div id="bf-submit-error" class="hidden mt-4 rounded-xl bg-rose-50 dark:bg-rose-900/20 border border-rose-200 px-4 py-3 text-sm text-rose-700 dark:text-rose-300 whitespace-pre-line"></div>
+        <div id="bf-submit-error" role="alert" class="hidden mt-4 rounded-xl bg-rose-50 dark:bg-rose-900/20 border border-rose-200 px-4 py-3 text-sm text-rose-700 dark:text-rose-300 whitespace-pre-line"></div>
 
         <div class="flex justify-between pt-4">
             <button onclick="window.backfillGoToStep(3)"
@@ -1102,7 +1000,7 @@ async function submitLiveAssignment() {
         OperationsUI.toast(window.__('operations_ui.packages.assign_success'), "success");
         OperationsUI.closeModal();
         // The client list behind the modal shows the package column: refresh it, keeping the search.
-        renderClients(document.getElementById("client-search")?.value ?? "");
+        renderClients();
         showClientDetails(backfill.userId);
     } catch (e) {
         if (split && e.code === RATE_STALE_CODE) {
@@ -1177,7 +1075,7 @@ window.backfillSubmit = async () => {
         OperationsUI.toast(bf("success"), "success");
         OperationsUI.closeModal();
         // The client list behind the modal shows the package column: refresh it, keeping the search.
-        renderClients(document.getElementById("client-search")?.value ?? "");
+        renderClients();
         showClientDetails(backfill.userId);
     } catch (e) {
         // The modal stays open with every selection intact — a rejection is something the admin
@@ -1202,4 +1100,3 @@ window.handlePackageAssign = handlePackageAssign;
 window.handleFreeze = handleFreeze;
 window.handleUnfreeze = handleUnfreeze;
 window.handleCancelPending = handleCancelPending;
-window.updatePackageAmount = window.updatePackageAmount;

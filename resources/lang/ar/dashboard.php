@@ -750,10 +750,12 @@ return [
             ],
         ],
         'sidebar' => [
+            'main' => 'الرئيسية',
+            'narrow' => 'تصغير القائمة',
+            'widen' => 'توسيع القائمة',
             'scheduler_panel' => 'لوحة الجدول الزمني',
             'sessions_today' => 'جلسات اليوم',
             'testimonials' => 'آراء العملاء',
-            'new' => 'جديد',
             'navigation' => 'التنقل',
             'clients_packages' => 'العملاء والباقات',
             'store_inventory' => 'المتجر والمخزون',
@@ -789,10 +791,14 @@ return [
             'first_rate' => 'السعر الأولي',
         ],
         'common' => [
+            'offline' => 'أنت غير متصل بالإنترنت. لا يمكن حفظ التغييرات.',
+            'timeout' => 'استغرق الخادم وقتًا طويلًا للرد. يرجى المحاولة مرة أخرى.',
             'initializing' => 'جارٍ تهيئة لوحة التحكم...',
             'daily_snapshot' => 'الملخص اليومي',
         ],
         'clients' => [
+            'statuses' => ['active' => 'نشط', 'frozen' => 'مجمّد', 'deactivated' => 'موقوف'],
+            'refund_unavailable' => 'لا توجد دفعة مسجّلة، لذلك لا يوجد ما يُستردّ.',
             'add_client_button' => 'إضافة عميل جديد',
             'add_client_title' => 'عميل جديد',
             'field_fullname' => 'الاسم الكامل',
@@ -1072,6 +1078,8 @@ return [
             'sent_label' => 'مرسل',
         ],
         'approvals' => [
+            'rejection_label' => 'سبب الرفض',
+            'search' => 'ابحث بالفئة أو الشخص أو الملاحظة',
             'all_clear' => 'لا يوجد ما يستدعي الانتباه',
             'all_reviewed' => 'تمت مراجعة جميع المصاريف.',
             'approve' => 'موافقة',
@@ -1160,6 +1168,9 @@ return [
             'no_price_currency' => 'لا يوجد سعر متاح لهذه العملة',
         ],
         'classes' => [
+            'statuses' => ['active' => 'نشط', 'inactive' => 'غير نشط'],
+            'edit_hint' => 'عدّل الحصة وجدولها وسعتها. سترى الجلسات قبل حفظ أي شيء.',
+            'back_to_class' => 'العودة إلى الحصة',
             'about' => 'عن هذا الصف',
             'sessions_title' => 'الحصص',
             'date' => 'التاريخ',

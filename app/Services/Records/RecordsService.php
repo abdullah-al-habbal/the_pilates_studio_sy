@@ -23,16 +23,18 @@ final readonly class RecordsService
     public function __construct(private LoggingService $logger) {}
 
     /** @param array<string, string> $filters */
-    public function list(Screen $screen, string $search, array $filters, ?string $sort, int $page): LengthAwarePaginator
+    public function list(Screen $screen, string $search, array $filters, ?string $sort, int $page, int $perPage = Screen::PER_PAGE): LengthAwarePaginator
     {
         $query = $screen->query();
 
         foreach ($screen->filters() as $key => $filter) {
             $value = $filters[$key] ?? $filter['default'] ?? '';
 
-            $allowed = ($filter['type'] ?? 'select') === 'date'
-                ? preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1
-                : array_key_exists($value, $filter['options']);
+            $allowed = match ($filter['type'] ?? 'select') {
+                'date' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1,
+                'lookup' => ctype_digit($value),
+                default => array_key_exists($value, $filter['options']),
+            };
 
             if ($value !== '' && $allowed) {
                 $filter['apply']($query, $value);
@@ -45,12 +47,14 @@ final readonly class RecordsService
 
         $sorts = $screen->sorts();
         ($sorts[$sort] ?? reset($sorts))[1]($query);
+        // Equal values must not move between pages.
+        $query->orderByDesc($query->getModel()->getQualifiedKeyName());
 
-        $found = $query->paginate(Screen::PER_PAGE, page: $page);
+        $found = $query->paginate($perPage, page: $page);
 
         // Deleting the last row of the last page must not leave an empty page.
         return $found->isEmpty() && $found->currentPage() > 1
-            ? $query->paginate(Screen::PER_PAGE, page: $found->lastPage())
+            ? $query->paginate($perPage, page: $found->lastPage())
             : $found;
     }
 

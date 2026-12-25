@@ -19,6 +19,7 @@ App Settings (commit `04a13b0`, December 2026) is the worked example. These file
 9. [Checklists](09-checklists.md): audit, review and release checklists to copy into each task.
 10. [Design decisions](10-design-decisions.md): choices made while building the screens, for review.
 11. [Panel audit](11-panel-audit.md): findings of 2026-12-25 and their corrections.
+12. [Interface audit](12-ui-audit.md): every screen and dialog, server-side lists, shared interface parts, open items.
 
 ## The method in short
 

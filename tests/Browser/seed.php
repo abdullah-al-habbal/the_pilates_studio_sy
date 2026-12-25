@@ -71,4 +71,12 @@ $session = ClassSession::factory()->create(['class_id' => $class->id, 'date' => 
 BookingSession::factory()->create(['booking_id' => $booking->id, 'class_session_id' => $session->id, 'status' => 'reserved']);
 WaitlistEntry::factory()->create(['class_session_id' => $session->id, 'user_id' => User::factory()->create()->id, 'joined_at' => now()->subHour()]);
 CenterMerchandise::factory()->create();
+
+// lists.mjs: enough for a second page, one item that can be sold, and a name that must stay text.
+foreach (range('A', 'X') as $letter) {
+    User::factory()->create(['fullname' => 'Paged Client ' . str_repeat($letter, 4)]); // no digits: phone numbers are searched too
+}
+User::factory()->create(['fullname' => '<img src="x" onerror="window.injected = 1">']);
+CenterMerchandise::factory()->create(['name' => ['en' => 'Grip Socks', 'ar' => 'جوارب مانعة للانزلاق'], 'stock_quantity' => 9])
+    ->prices()->create(['currency_id' => Currency::query()->where('code', strtoupper((string) config('currency.base_currency')))->value('id'), 'amount' => 12]);
 MerchandiseOrder::factory()->create(['customer_id' => $client->id]);

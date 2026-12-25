@@ -683,10 +683,12 @@ return [
             ],
         ],
         'sidebar' => [
+            'main' => 'Main',
+            'narrow' => 'Shrink the menu',
+            'widen' => 'Widen the menu',
             'scheduler_panel' => 'Scheduler Panel',
             'sessions_today' => 'sessions today',
             'testimonials' => 'Testimonials',
-            'new' => 'New',
             'navigation' => 'Navigation',
             'clients_packages' => 'Clients & Packages',
             'store_inventory' => 'Store & Inventory',
@@ -722,10 +724,14 @@ return [
             'first_rate' => 'initial rate',
         ],
         'common' => [
+            'offline' => 'You are offline. Changes cannot be saved.',
+            'timeout' => 'The server took too long to answer. Please try again.',
             'initializing' => 'Initializing Dashboard...',
             'daily_snapshot' => 'Daily Snapshot',
         ],
         'clients' => [
+            'statuses' => ['active' => 'Active', 'frozen' => 'Frozen', 'deactivated' => 'Deactivated'],
+            'refund_unavailable' => 'No payment is recorded, so there is nothing to refund.',
             'add_client_button' => 'Add New Client',
             'add_client_title' => 'New Client',
             'field_fullname' => 'Full name',
@@ -1005,6 +1011,8 @@ return [
             'sent_label' => 'sent',
         ],
         'approvals' => [
+            'rejection_label' => 'Reason for rejecting',
+            'search' => 'Search by category, person or note',
             'all_clear' => 'All clear',
             'all_reviewed' => 'Every expense has been reviewed.',
             'approve' => 'Approve',
@@ -1093,6 +1101,9 @@ return [
             'no_price_currency' => 'No price available for this currency',
         ],
         'classes' => [
+            'statuses' => ['active' => 'Active', 'inactive' => 'Inactive'],
+            'edit_hint' => 'Change the class, its schedule and capacity. You see the sessions before anything is saved.',
+            'back_to_class' => 'Back to the class',
             'about' => 'About this class',
             'sessions_title' => 'Sessions',
             'date' => 'Date',

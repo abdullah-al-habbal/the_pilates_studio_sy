@@ -15,6 +15,7 @@ use App\Models\ClassSession;
 use App\Models\User;
 use App\Records\Action;
 use App\Records\Field;
+use App\Records\Lookup;
 use App\Records\Screen;
 use App\Services\BookingSession\BookingSessionService;
 use Illuminate\Database\Eloquent\Builder;
@@ -71,16 +72,8 @@ final class BookingSessionsScreen extends Screen
                 'options' => BookingSessionStatusEnum::options(),
                 'apply' => fn (Builder $query, string $value) => $query->where('status', $value),
             ],
-            'class' => [
-                'label' => $this->text('class'),
-                'options' => Classes::query()->latest('id')->limit(300)->get()->mapWithKeys(fn (Classes $class): array => [$class->id => $this->translated($class, 'title')])->all(),
-                'apply' => fn (Builder $query, string $value) => $query->whereHas('classSession', fn (Builder $session) => $session->where('class_id', $value)),
-            ],
-            'booking' => [
-                'label' => $this->text('booking'),
-                'options' => Booking::query()->with('user:id,fullname')->whereHas('bookingSessions')->latest('id')->limit(300)->get()->mapWithKeys(fn (Booking $booking): array => [$booking->id => "#{$booking->id} · " . ($booking->user?->fullname ?? '—')])->all(),
-                'apply' => fn (Builder $query, string $value) => $query->where('booking_id', $value),
-            ],
+            'class' => $this->lookupFilter($this->text('class'), 'classes', fn (Builder $query, string $value) => $query->whereHas('classSession', fn (Builder $session) => $session->where('class_id', $value))),
+            'booking' => $this->lookupFilter($this->text('booking'), 'booked', fn (Builder $query, string $value) => $query->where('booking_id', $value)),
             'from' => $this->dateFilter($this->text('from'), fn (Builder $query, string $value) => $query->whereHas('classSession', fn (Builder $session) => $session->whereDate('date', '>=', $value))),
             'until' => $this->dateFilter($this->text('until'), fn (Builder $query, string $value) => $query->whereHas('classSession', fn (Builder $session) => $session->whereDate('date', '<=', $value))),
         ];
@@ -97,18 +90,28 @@ final class BookingSessionsScreen extends Screen
         return trim("{$title} · {$session->date?->format('Y-m-d')} " . Carbon::parse($session->start_time)->format('g:i A'), ' ·');
     }
 
-    /** @return array<int, string> sessions a seat can be booked in */
-    public static function upcomingSessions(): array
+    public function lookups(): array
     {
-        return ClassSession::query()
-            ->with('class')
-            ->where('status', ClassSessionStatusEnum::SCHEDULED->value)
-            ->whereDate('date', '>=', now()->toDateString())
-            ->orderBy('date')->orderBy('start_time')
-            ->limit(300)
-            ->get()
-            ->mapWithKeys(fn (ClassSession $session): array => [$session->id => self::sessionLabel($session)])
-            ->all();
+        return [
+            'classes' => new Lookup(fn (): Builder => Classes::query()->latest('id'), ['title'], fn (Classes $class): string => $this->translated($class, 'title')),
+            'booked' => new Lookup(
+                fn (): Builder => Booking::query()->with('user:id,fullname')->whereHas('bookingSessions')->latest('id'),
+                ['id', 'user.fullname', 'user.phone_number'],
+                fn (Booking $booking): string => "#{$booking->id} · " . ($booking->user?->fullname ?? '—'),
+            ),
+            // Bookings a seat can be taken from, and sessions it can be booked in.
+            'bookings' => new Lookup(
+                fn (): Builder => Booking::query()->with('user:id,fullname')->where('status', BookingStatusEnum::ACTIVE->value)->where('remaining_credits', '>', 0)->latest('id'),
+                ['id', 'user.fullname', 'user.phone_number'],
+                fn (Booking $booking): string => "#{$booking->id} · " . ($booking->user?->fullname ?? '—') . " ({$booking->remaining_credits})",
+            ),
+            'sessions' => new Lookup(
+                fn (): Builder => ClassSession::query()->with('class')->where('status', ClassSessionStatusEnum::SCHEDULED->value)
+                    ->whereDate('date', '>=', now()->toDateString())->orderBy('date')->orderBy('start_time'),
+                ['date', 'class.title'],
+                fn (ClassSession $session): string => self::sessionLabel($session),
+            ),
+        ];
     }
 
     private function statusBadge(BookingSession $record): array
@@ -150,18 +153,11 @@ final class BookingSessionsScreen extends Screen
             return [];
         }
 
-        $bookings = Booking::query()
-            ->with('user:id,fullname')
-            ->where('status', BookingStatusEnum::ACTIVE->value)
-            ->where('remaining_credits', '>', 0)
-            ->latest('id')
-            ->limit(300)
-            ->get()
-            ->mapWithKeys(fn (Booking $booking): array => [$booking->id => "#{$booking->id} · " . ($booking->user?->fullname ?? '—') . " ({$booking->remaining_credits})"]);
+        $lookups = $this->lookups();
 
         return [
-            Field::make('select', 'booking_id', $this->text('booking'))->required()->options($bookings)->hint($this->text('booking_hint')),
-            Field::make('select', 'class_session_id', $this->text('session'))->required()->options(self::upcomingSessions()),
+            Field::make('lookup', 'booking_id', $this->text('booking'))->required()->lookup('bookings', $lookups['bookings'])->hint($this->text('booking_hint')),
+            Field::make('lookup', 'class_session_id', $this->text('session'))->required()->lookup('sessions', $lookups['sessions']),
         ];
     }
 
@@ -185,7 +181,7 @@ final class BookingSessionsScreen extends Screen
 
         if (Gate::allows('swap', $record)) {
             $actions[] = Action::make('swap', $this->text('swap'))->confirm($this->text('swap_confirm'))->fields([
-                Field::make('select', 'new_class_session_id', $this->text('new_session'))->required()->options(self::upcomingSessions()),
+                Field::make('lookup', 'new_class_session_id', $this->text('new_session'))->required()->lookup('sessions', $this->lookups()['sessions']),
             ]);
         }
 

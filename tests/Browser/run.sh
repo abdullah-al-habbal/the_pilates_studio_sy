@@ -12,7 +12,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 ROOT=$PWD
 SCRIPTS=("$@")
-[ $# -gt 0 ] || SCRIPTS=(auth settings testimonials records classes)
+[ $# -gt 0 ] || SCRIPTS=(auth settings testimonials records classes lists)
 DB=pilates_browser_tmp_$$
 PORT=${PORT:-8013}
 CHROME=${CHROME:-/usr/bin/google-chrome}

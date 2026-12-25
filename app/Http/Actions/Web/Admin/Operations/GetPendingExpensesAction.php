@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Actions\Web\Admin\Operations;
 
-use App\Enums\ClubExpenseStatusEnum;
+use App\Handlers\Admin\Operations\GetPendingExpensesHandler;
+use App\Http\Requests\Admin\Operations\ListPendingExpensesRequest;
 use App\Models\ClubExpense;
 use App\Services\Log\LoggingService;
 use App\Support\Finance\PaymentEntryPresenter;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Gate;
 
 /**
  * Pending expenses for the main admin's approvals tab.
@@ -23,19 +23,13 @@ final readonly class GetPendingExpensesAction
 {
     use ApiResponseTrait;
 
-    public function __construct(private LoggingService $logger) {}
+    public function __construct(private GetPendingExpensesHandler $handler, private LoggingService $logger) {}
 
-    public function __invoke(): JsonResponse
+    public function __invoke(ListPendingExpensesRequest $request): JsonResponse
     {
-        if (! Gate::allows('finance.approve-expenses')) {
-            return $this->forbidden('Only main admin can view pending approvals.');
-        }
-
         try {
-            $expenses = ClubExpense::with(['category', 'recordedBy', 'currency', 'paymentEntries' => fn ($q) => $q->orderBy('id')])
-                ->where('status', ClubExpenseStatusEnum::PENDING)
-                ->orderByDesc('created_at')
-                ->get()
+            $page = $this->handler->handle($request->search(), $request->page(), $request->perPage());
+            $expenses = collect($page->items())
                 ->map(fn (ClubExpense $e): array => [
                     'id' => $e->id,
                     'category_name' => $e->category?->name,
@@ -51,7 +45,12 @@ final readonly class GetPendingExpensesAction
                     'created_at' => $e->created_at?->toDateTimeString(),
                 ]);
 
-            return $this->success(data: $expenses->values()->all());
+            return $this->success(data: $expenses->all(), meta: ['pagination' => [
+                'total' => $page->total(),
+                'per_page' => $page->perPage(),
+                'current_page' => $page->currentPage(),
+                'total_pages' => $page->lastPage(),
+            ]]);
         } catch (\Throwable $e) {
             $this->logger->error('Operations - GetPendingExpenses failed: ' . $e->getMessage(), ['exception' => $e]);
 

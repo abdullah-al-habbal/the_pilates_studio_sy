@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Admin\Operations;
 
-use App\Handlers\Admin\Operations\ListTestimonialsHandler;
+use App\Records\Screen;
 
 /** The rows selected on one page. */
 final class BulkTestimonialsRequest extends TestimonialRequest
@@ -12,7 +12,7 @@ final class BulkTestimonialsRequest extends TestimonialRequest
     public function rules(): array
     {
         return [
-            'ids' => ['required', 'array', 'max:' . ListTestimonialsHandler::PER_PAGE],
+            'ids' => ['required', 'array', 'max:' . max(Screen::PAGE_SIZES)],
             'ids.*' => ['integer', 'distinct'],
         ];
     }

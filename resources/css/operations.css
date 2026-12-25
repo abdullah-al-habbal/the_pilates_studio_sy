@@ -4,6 +4,7 @@
 @source '../views/admin/operations';
 @source '../views/layouts/operations.blade.php';
 @source '../views/layouts/operations-guest.blade.php';
+@source '../views/components/operations';
 @source '../../public/js/operations';
 
 /* The hub toggles `.dark` on <html> (public/js/operations/modules/theme.js), not prefers-color-scheme. */
@@ -18,7 +19,7 @@
     --color-primary-300: #7dd3fc;
     --color-primary-400: #38bdf8;
     --color-primary-500: #0ea5e9;
-    --color-primary-600: #0284c7;
+    --color-primary-600: #0277b5; /* dark enough for white text on it and for links on white (4.5:1) */
     --color-primary-700: #0369a1;
     --color-primary-800: #075985;
     --color-primary-900: #0c4a6e;
@@ -65,7 +66,7 @@
     border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-/* Native modal dialogs (quick rate modal). Scroll containment: no page scroll behind the modal. */
+/* Native modal dialogs. Scroll containment: no page scroll behind the modal. */
 dialog.rate-dialog {
     margin: auto;
     max-height: 90vh;
@@ -148,6 +149,253 @@ dialog.rate-dialog::backdrop {
     }
 }
 
+/* Menu beside the content on large screens. Narrow (sidebar.js): icons only, names stay for screen readers. */
+.ops-shell {
+    display: grid;
+    gap: 1rem 1.5rem;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.ops-nav-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.75rem;
+    text-align: start;
+}
+
+.ops-nav-item:hover {
+    background: var(--color-slate-100);
+}
+
+.dark .ops-nav-item:hover {
+    background: var(--color-slate-800);
+}
+
+.ops-nav-item[aria-current='page'] {
+    background: var(--color-primary-700);
+    color: white;
+}
+
+.ops-nav-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 2.5rem;
+    margin-block-start: 0.5rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-align: start;
+    color: var(--color-slate-600);
+}
+
+.dark .ops-nav-heading {
+    color: var(--color-slate-300);
+}
+
+.ops-nav-heading:hover {
+    background: var(--color-slate-100);
+}
+
+.dark .ops-nav-heading:hover {
+    background: var(--color-slate-800);
+}
+
+.ops-nav-heading svg {
+    transition: rotate 150ms;
+}
+
+.ops-nav-heading[aria-expanded='false'] svg {
+    rotate: -90deg;
+}
+
+[dir='rtl'] .ops-nav-heading[aria-expanded='false'] svg {
+    rotate: 90deg;
+}
+
+/* The section of the current page. */
+[data-nav-section][data-current] .ops-nav-heading {
+    color: var(--color-primary-700);
+}
+
+.dark [data-nav-section][data-current] .ops-nav-heading {
+    color: var(--color-primary-300);
+}
+
+.ops-nav-item:focus-visible,
+.ops-nav-heading:focus-visible {
+    outline: 3px solid var(--color-primary-400);
+    outline-offset: -3px;
+}
+
+@media (min-width: 64rem) {
+    .ops-shell {
+        grid-template-columns: 17rem minmax(0, 1fr);
+        align-items: start;
+    }
+
+    .ops-nav {
+        position: sticky;
+        inset-block-start: 5.5rem;
+        max-height: calc(100dvh - 6.5rem);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    html[data-menu='narrow'] .ops-shell {
+        grid-template-columns: 4.75rem minmax(0, 1fr);
+    }
+
+    html[data-menu='narrow'] .ops-nav [data-nav-label],
+    html[data-menu='narrow'] .ops-nav [data-nav-badge] {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    html[data-menu='narrow'] .ops-nav-item,
+    html[data-menu='narrow'] .ops-nav-heading {
+        position: relative;
+        justify-content: center;
+        padding-inline: 0;
+    }
+
+    html[data-menu='narrow'] .ops-nav-heading {
+        min-height: 1.75rem;
+        border-block-start: 1px solid var(--color-slate-300);
+        border-radius: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ops-nav-heading svg {
+        transition: none;
+    }
+}
+
+@media (forced-colors: active) {
+    .ops-nav-item[aria-current='page'] {
+        border: 2px solid Highlight;
+    }
+}
+
+/* The header stays on top: what is scrolled to must not end under it. */
+#tab-content-container,
+#tab-content-container [id] {
+    scroll-margin-top: 6rem;
+}
+
+#tab-content-container:focus {
+    outline: none;
+}
+
+/* Tables: rows become cards when their box is narrow. Each cell repeats its heading from data-label. */
+.ops-table-box {
+    container-type: inline-size;
+}
+
+.ops-table {
+    width: 100%;
+    text-align: start;
+    font-size: 0.9375rem;
+}
+
+.ops-table th {
+    padding: 0.75rem 1rem;
+    text-align: start;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--color-slate-600);
+    background: color-mix(in oklab, var(--color-slate-100) 70%, transparent);
+}
+
+.dark .ops-table th {
+    color: var(--color-slate-300);
+    background: color-mix(in oklab, var(--color-slate-800) 60%, transparent);
+}
+
+.ops-table td {
+    padding: 0.75rem 1rem;
+    vertical-align: middle;
+}
+
+.ops-table tbody tr + tr {
+    border-block-start: 1px solid var(--color-slate-200);
+}
+
+.dark .ops-table tbody tr + tr {
+    border-color: var(--color-slate-800);
+}
+
+.ops-table .ops-end {
+    text-align: end;
+}
+
+@container (width < 44rem) {
+    .ops-table,
+    .ops-table tbody,
+    .ops-table tr {
+        display: block;
+    }
+
+    .ops-table td {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.25rem 1rem;
+        padding: 0.375rem 1rem;
+        text-align: end;
+    }
+
+    .ops-table td[colspan] {
+        display: block;
+        text-align: center;
+    }
+
+    /* Column titles are read with each cell instead. */
+    .ops-table thead {
+        display: none;
+    }
+
+    .ops-table td[data-label]::before {
+        content: attr(data-label);
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--color-slate-600);
+    }
+
+    .dark .ops-table td[data-label]::before {
+        color: var(--color-slate-300);
+    }
+
+    /* Buttons, and the menus that open from them, start from the end side as in the table. */
+    .ops-table .ops-end {
+        justify-content: flex-end;
+    }
+
+    .ops-table tr {
+        padding-block: 0.625rem;
+    }
+
+    /* The first cell names the row. */
+    .ops-table .ops-name {
+        justify-content: flex-start;
+        text-align: start;
+        font-size: 1.0625rem;
+    }
+}
+
 .gradient-bg {
     background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
 }
@@ -197,6 +445,12 @@ dialog.rate-dialog::backdrop {
 
 #tab-content-container {
     min-width: 0;
+}
+
+/* Inside a dialog the field gets a wrapper: it keeps the field's width. */
+.flatpickr-wrapper {
+    display: block;
+    width: 100%;
 }
 
 .flatpickr-calendar {
@@ -261,7 +515,6 @@ select { color-scheme: light; font-family: inherit; }
 .dark select { color-scheme: dark; }
 .dark select option { background-color: #0f172a; color: #f8fafc; }
 select option:checked, select option:hover { background-color: #0284c7; color: #fff; }
-html[dir="rtl"] [data-combo-clear] { right: auto !important; left: .5rem; }
 
 @keyframes spin {
     to {

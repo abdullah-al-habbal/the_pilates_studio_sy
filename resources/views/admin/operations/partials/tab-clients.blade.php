@@ -1,61 +1,38 @@
-{{-- resources/views/admin/operations/partials/tab-clients.blade.php --}}
-<div class="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-    <div class="flex flex-wrap justify-between items-end gap-4">
-        <div class="flex-1 space-y-1 min-w-0">
-            <h2 class="text-2xl font-bold tracking-tight">{{ __('dashboard.operations_ui.clients.title') }}</h2>
-            <p class="text-slate-500">{{ __('dashboard.operations_ui.clients.description') }}</p>
+{{-- resources/views/admin/operations/partials/tab-clients.blade.php: filled by public/js/operations/modules/clients.js --}}
+@php($t = fn (string $key) => __("dashboard.operations_ui.clients.{$key}"))
+@php($common = fn (string $key) => __("dashboard.operations_ui.records.{$key}"))
+<div class="space-y-4">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+        <div class="min-w-0 space-y-1">
+            <h2 class="text-2xl font-bold tracking-tight">{{ $t('title') }}</h2>
+            <p class="text-slate-600 dark:text-slate-300">{{ $t('description') }}</p>
         </div>
-        <div class="flex items-center gap-3 w-full max-w-xl">
-            <button type="button" onclick="window.showCreateClient()"
-                class="shrink-0 bg-primary-600 text-white px-5 py-3 rounded-xl font-bold text-sm hover:bg-primary-700 transition-colors">
-                + {{ __('dashboard.operations_ui.clients.add_client_button') }}
-            </button>
-            <div class="relative flex-1">
-            <input type="text" id="client-search" placeholder="{{ __('dashboard.operations_ui.clients.search_placeholder') }}"
-                class="w-full pl-10 pr-4 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none shadow-sm transition-all">
-            <svg class="w-5 h-5 absolute left-3 top-3.5 text-slate-400" fill="none" stroke="currentColor"
-                viewBox="0 0 24 24">
-                <path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-            </div>
-        </div>
+        <button type="button" onclick="window.showCreateClient()" class="inline-flex min-h-11 items-center justify-center rounded-xl px-4 py-2 text-sm font-bold bg-primary-600 text-white hover:bg-primary-700 max-sm:w-full"><span aria-hidden="true">+</span>&nbsp;{{ $t('add_client_button') }}</button>
     </div>
-    <div class="flex flex-wrap gap-2" id="client-filter-pills">
-        <button data-filter="best_user" onclick="applyClientFilter(this)"
-            class="filter-pill px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-primary-100 dark:hover:bg-primary-900/30 transition-colors">
-            🏆 {{ __('dashboard.operations_ui.clients.stats_best_user') }}
-        </button>
-        <button data-filter="most_active_booking" onclick="applyClientFilter(this)"
-            class="filter-pill px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-primary-100 dark:hover:bg-primary-900/30 transition-colors">
-            📦 {{ __('dashboard.operations_ui.clients.stats_most_active_booking') }}
-        </button>
-        <button data-filter="best_seller" onclick="applyClientFilter(this)"
-            class="filter-pill px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-primary-100 dark:hover:bg-primary-900/30 transition-colors">
-            💰 {{ __('dashboard.operations_ui.clients.stats_best_seller') }}
-        </button>
-        <button data-filter="most_attended" onclick="applyClientFilter(this)"
-            class="filter-pill px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-primary-100 dark:hover:bg-primary-900/30 transition-colors">
-            ✅ {{ __('dashboard.operations_ui.clients.stats_most_attended') }}
-        </button>
+    <search class="block w-full sm:max-w-md">
+        <label for="client-search" class="mb-1 block text-sm font-semibold">{{ $common('search') }}</label>
+        <input id="client-search" type="search" enterkeyhint="search" autocomplete="off" maxlength="100" dir="auto" placeholder="{{ $t('search_placeholder') }}"
+            class="w-full min-h-11 rounded-xl border border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2 text-base">
+    </search>
+    <div id="client-filter-pills" role="group" aria-label="{{ $common('filters') }}" class="flex flex-wrap gap-2">
+        @foreach (['best_user', 'most_active_booking', 'best_seller', 'most_attended'] as $filter)
+            <button type="button" data-filter="{{ $filter }}" aria-pressed="false" class="inline-flex min-h-11 items-center justify-center rounded-xl px-4 py-2 text-sm font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 aria-pressed:bg-primary-600 aria-pressed:text-white">{{ $t("stats_{$filter}") }}</button>
+        @endforeach
     </div>
-    <div class="glass-card rounded-2xl overflow-hidden shadow-sm">
-        <table class="w-full text-left">
+    <p id="client-summary" role="status" class="text-sm text-slate-600 dark:text-slate-300"></p>
+    <div class="glass-card ops-table-box rounded-2xl">
+        <table class="ops-table">
+            <caption class="sr-only">{{ $t('title') }}</caption>
             <thead>
-                <tr class="bg-slate-50/50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
-                    <th class="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">{{ __('dashboard.operations_ui.clients.table_client') }}</th>
-                    <th class="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">{{ __('dashboard.operations_ui.clients.table_phone') }}</th>
-                    <th class="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">{{ __('dashboard.operations_ui.clients.table_status') }}</th>
-                    <th class="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">{{ __('dashboard.operations_ui.clients.table_current_package') }}</th>
-                    <th class="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">{{ __('dashboard.operations_ui.clients.table_sessions') }}</th>
-                    <th class="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-right">{{ __('dashboard.operations_ui.clients.table_actions') }}
-                    </th>
+                <tr>
+                    @foreach (['client', 'phone', 'status', 'current_package', 'sessions'] as $column)
+                        <th scope="col">{{ $t("table_{$column}") }}</th>
+                    @endforeach
+                    <th scope="col" class="ops-end">{{ $t('table_actions') }}</th>
                 </tr>
             </thead>
-            <tbody id="client-table-body">
-            </tbody>
+            <tbody id="client-table-body" class="aria-busy:opacity-60"></tbody>
         </table>
-        <div id="client-pagination"
-            class="px-6 py-4 bg-slate-50/30 dark:bg-slate-800/30 border-t border-slate-200 dark:border-slate-800 flex justify-between items-center">
-        </div>
     </div>
+    <nav id="client-pagination" aria-label="{{ $common('pages') }}" class="flex flex-wrap items-center justify-center gap-3"></nav>
 </div>
