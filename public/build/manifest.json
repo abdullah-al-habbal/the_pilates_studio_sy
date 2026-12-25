@@ -1,6 +1,6 @@
 {
   "resources/css/app.css": {
-    "file": "assets/app-XFlzXOKA.css",
+    "file": "assets/app-BV4TDtb1.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -9,13 +9,21 @@
     ]
   },
   "resources/css/operations.css": {
-    "file": "assets/operations-BX7Smlgp.css",
+    "file": "assets/operations-CwhnydJm.css",
     "src": "resources/css/operations.css",
     "isEntry": true,
     "name": "operations",
     "names": [
       "operations.css"
     ]
+  },
+  "resources/fonts/outfit/outfit-latin-ext-wght-normal.woff2": {
+    "file": "assets/outfit-latin-ext-wght-normal-DdQaqQDo.woff2",
+    "src": "resources/fonts/outfit/outfit-latin-ext-wght-normal.woff2"
+  },
+  "resources/fonts/outfit/outfit-latin-wght-normal.woff2": {
+    "file": "assets/outfit-latin-wght-normal-Bc-8i84L.woff2",
+    "src": "resources/fonts/outfit/outfit-latin-wght-normal.woff2"
   },
   "resources/js/app.js": {
     "file": "assets/app-BuG9aa18.js",

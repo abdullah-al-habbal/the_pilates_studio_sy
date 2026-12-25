@@ -4,6 +4,7 @@
  * Operation Panel. A page is built from these parts and Tailwind's layout utilities; it needs no CSS of its own.
  * What each part is for: docs/operations-panel/13-design-system.md.
  */
+@import './operations/fonts.css';
 @import './operations/tokens.css';
 @import './operations/base.css' layer(base);
 @import './operations/controls.css' layer(components);
@@ -11,7 +12,8 @@
 @import './operations/overlays.css' layer(components);
 @import './operations/tables.css' layer(components);
 @import './operations/shell.css' layer(components);
-/* Outside every layer: they correct the date picker's own stylesheet, which has none. */
+/* Outside every layer: the date picker's own stylesheet has none, and pickers.css corrects it. */
+@import './vendor/flatpickr.css';
 @import './operations/pickers.css';
 
 @source '../views/admin/operations';
