@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\Waitlist\WaitlistVacancyModeEnum;
 use App\Models\AppNotification;
 use App\Models\Booking;
 use App\Models\BookingSession;
@@ -22,6 +23,7 @@ use App\Models\RecurrencePattern;
 use App\Models\StaticPage;
 use App\Models\User;
 use App\Models\WaitlistEntry;
+use App\Models\WaitlistVacancy;
 use App\Notifications\UrgentVacancyNotification;
 use App\Support\Time\StudioTime;
 use Carbon\CarbonImmutable;
@@ -140,6 +142,7 @@ $lesson = function (string $en, string $ar, CarbonImmutable $day, string $start,
     return $session;
 };
 $lesson('Flow Now', 'تدفق الآن', $now, max('00:00:00', $now->hour ? $now->subMinutes(10)->toTimeString() : '00:00:00'), '23:59:59', 4, ['Seat One', 'Seat Two']);
+$lesson('Long Now', 'حصة طويلة', $now, $now->hour ? $now->subMinutes(5)->toTimeString() : '00:00:00', '23:59:59', 9, array_map(fn (string $letter) => "Long Guest {$letter}", range('A', 'H')));
 $full = $lesson('Full Tower', 'البرج الممتلئ', $now->addDay(), '09:00:00', '10:00:00', 1, ['Tower Guest']);
 $beside = $lesson('Beside Tower', 'بجانب البرج', $now->addDay(), '09:30:00', '10:30:00', 1, ['Beside Guest']);
 foreach ([[$full, 'Waiting Without', 0], [$full, 'Waiting First', 4], [$full, 'Waiting Second', 4], [$beside, 'Overlap Client', 4]] as $order => [$session, $name, $credits]) {
@@ -154,6 +157,7 @@ $vacant = $lesson('Spot Open', 'مقعد شاغر', $now->addDays(2), '12:00:00'
 foreach ([[$queued, 'Queue Waiting'], [$vacant, 'Spot Waiting']] as [$session, $name]) {
     WaitlistEntry::factory()->create(['class_session_id' => $session->id, 'user_id' => $person($name)->id, 'joined_at' => now()->subHour()]);
 }
+WaitlistVacancy::factory()->create(['class_session_id' => $vacant->id, 'mode' => WaitlistVacancyModeEnum::URGENT->value]);
 $lesson('Cancelled Barre', 'بار ملغى', $now->addDay(), '12:00:00', '13:00:00', 5)->update(['status' => 'cancelled']);
 
 echo "seeded\n"; // run.sh waits for it

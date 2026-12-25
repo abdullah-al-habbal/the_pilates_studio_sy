@@ -15,6 +15,7 @@ use App\Models\Language;
 use App\Models\User;
 use App\Services\BookingSession\BookingSessionService;
 use App\Support\Time\StudioTime;
+use Illuminate\Database\DeadlockException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Waitlist\WaitlistFixtures;
@@ -192,6 +193,20 @@ final class ScheduleTest extends TestCase
         $only = $this->postJson(self::URL . "/{$session->id}/walk-ins", ['user_ids' => [$blocked->id]])->assertUnprocessable();
         $this->assertStringContainsString($blocked->fullname, $only->json('errors.user_ids.0'));
         $this->assertStringNotContainsString('SQLSTATE', $only->content());
+    }
+
+    #[Test]
+    public function after_a_deadlock_nobody_is_reported_as_added(): void
+    {
+        $session = $this->classSessionAt(5);
+        [$first, $second] = [$this->client(), $this->client()];
+        $this->partialMock(BookingSessionService::class, function ($mock) use ($first, $second): void {
+            $mock->shouldReceive('oneTimeAttend')->withArgs(fn (int $id) => $id === $first->id)->andReturnNull();
+            $mock->shouldReceive('oneTimeAttend')->withArgs(fn (int $id) => $id === $second->id)->andThrow(new DeadlockException('Deadlock found'));
+        });
+
+        $this->postJson(self::URL . "/{$session->id}/walk-ins", ['user_ids' => [$first->id, $second->id]])
+            ->assertInternalServerError()->assertJsonMissingPath('data.added')->assertDontSee('Deadlock');
     }
 
     #[Test]

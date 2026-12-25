@@ -23,7 +23,7 @@ export CHROME
 # ─── All scripts: build once, then start this file once per script ─────
 if [ -z "${BROWSER_SCRIPT:-}" ]; then
     trap 'rm -rf "$TMP"' EXIT
-    [ $# -gt 0 ] || set -- schedule:en schedule:ar settings records screens:en screens:ar lists testimonials auth classes flows edges density design:en design:ar \
+    [ $# -gt 0 ] || set -- schedule:en schedule:ar schedule-desk:en schedule-desk:ar settings records screens:en screens:ar lists testimonials auth classes flows edges density design:en design:ar \
         links:en-desktop links:en-phone links:ar-desktop links:ar-phone \
         links:en-desktop-records links:en-phone-records links:ar-desktop-records links:ar-phone-records
     export BUILD="$TMP/build" LOGS="${LOGS:-$TMP/logs}"
