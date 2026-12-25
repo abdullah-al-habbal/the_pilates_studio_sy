@@ -23,7 +23,7 @@ final readonly class GetPackagesAction
     {
         try {
             return $this->paginated(
-                $this->handler->handle($request->search(), $request->page(), $request->perPage()),
+                $this->handler->handle($request->search(), $request->page(), $request->perPage(), $request->onlyId()),
                 PackageResource::class,
                 message: 'Packages retrieved successfully.',
             );

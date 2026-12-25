@@ -28,7 +28,7 @@ final readonly class GetPendingExpensesAction
     public function __invoke(ListPendingExpensesRequest $request): JsonResponse
     {
         try {
-            $page = $this->handler->handle($request->search(), $request->page(), $request->perPage());
+            $page = $this->handler->handle($request->search(), $request->page(), $request->perPage(), $request->onlyId());
             $expenses = collect($page->items())
                 ->map(fn (ClubExpense $e): array => [
                     'id' => $e->id,

@@ -12,11 +12,12 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 /** Expenses waiting for the main admin, newest first. */
 final readonly class GetPendingExpensesHandler
 {
-    public function handle(string $search, int $page, int $perPage): LengthAwarePaginator
+    public function handle(string $search, int $page, int $perPage, ?int $onlyId = null): LengthAwarePaginator
     {
         $query = ClubExpense::query()
             ->with(['category', 'recordedBy', 'currency', 'paymentEntries' => fn ($entries) => $entries->orderBy('id')])
             ->where('status', ClubExpenseStatusEnum::PENDING)
+            ->when($onlyId, fn ($rows) => $rows->whereKey($onlyId))
             ->orderByDesc('created_at')
             ->orderByDesc('id');
         DatabaseSearch::apply($query, ['category.name', 'recordedBy.fullname', 'notes'], $search);

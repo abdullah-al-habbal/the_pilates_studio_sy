@@ -23,6 +23,7 @@ class ListPageRequest extends FormRequest
     {
         return [
             'search' => ['nullable', 'string', 'max:100'],
+            'id' => ['nullable', 'integer', 'min:1'],
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:' . self::MAX_PER_PAGE],
             ...$this->filterRules(),
@@ -38,6 +39,12 @@ class ListPageRequest extends FormRequest
     public function search(): string
     {
         return trim((string) $this->validated('search'));
+    }
+
+    /** The one row a link points to, when it is not on the page that is shown. */
+    public function onlyId(): ?int
+    {
+        return $this->validated('id') === null ? null : (int) $this->validated('id');
     }
 
     public function page(): int

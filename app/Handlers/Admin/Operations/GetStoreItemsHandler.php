@@ -11,9 +11,11 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 /** Items of the shop, one page at a time. */
 final readonly class GetStoreItemsHandler
 {
-    public function handle(string $search, int $page, int $perPage): LengthAwarePaginator
+    public function handle(string $search, int $page, int $perPage, ?int $onlyId = null): LengthAwarePaginator
     {
-        $query = CenterMerchandise::query()->with(['category', 'prices'])->orderBy('id');
+        $query = CenterMerchandise::query()->with(['category', 'prices'])
+            ->when($onlyId, fn ($rows) => $rows->whereKey($onlyId))
+            ->orderBy('id');
         DatabaseSearch::apply($query, ['name', 'category.name'], $search);
 
         return $query->paginate($perPage, page: $page);

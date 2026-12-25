@@ -23,7 +23,7 @@ final readonly class GetStoreItemsAction
     {
         try {
             return $this->paginated(
-                $this->handler->handle($request->search(), $request->page(), $request->perPage()),
+                $this->handler->handle($request->search(), $request->page(), $request->perPage(), $request->onlyId()),
                 MerchandiseResource::class,
                 message: 'Store items retrieved successfully.',
             );
