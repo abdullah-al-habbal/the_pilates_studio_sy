@@ -15,8 +15,8 @@ Route::get('/sitemap.xml', function () {
 })->name('sitemap');
 
 require __DIR__ . '/auth.php';
-require __DIR__ . '/scheduler/index.php';
 require __DIR__ . '/operations/index.php';
+require __DIR__ . '/operations/old-scheduler.php';
 require __DIR__ . '/locale.php';
 require __DIR__ . '/static-pages.php';
 require __DIR__ . '/debug.php';

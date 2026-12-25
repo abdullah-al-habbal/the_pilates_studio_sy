@@ -16,7 +16,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 /**
- * Category + instructor filters in the scheduler and the operations class list.
+ * Category + instructor filters in the schedule and the operations class list.
  */
 final class ClassFilteringTest extends TestCase
 {
@@ -80,13 +80,13 @@ final class ClassFilteringTest extends TestCase
     }
 
     #[Test]
-    public function the_scheduler_lists_everything_without_filters(): void
+    public function the_schedule_lists_everything_without_filters(): void
     {
         $this->assertCount(2, $this->sessions());
     }
 
     #[Test]
-    public function the_scheduler_filters_by_category(): void
+    public function the_schedule_filters_by_category(): void
     {
         $ids = $this->sessions('&category_id=' . $this->catA->id);
 
@@ -110,12 +110,12 @@ final class ClassFilteringTest extends TestCase
     }
 
     #[Test]
-    public function the_scheduler_exposes_a_category_list(): void
+    public function the_filters_offer_every_category(): void
     {
         $this->actingAs($this->admin)
-            ->getJson('/admin/scheduler/categories')
+            ->getJson('/admin/operations/classes/options')
             ->assertOk()
-            ->assertJsonCount(2, 'data');
+            ->assertJsonCount(2, 'data.categories');
     }
 
     #[Test]

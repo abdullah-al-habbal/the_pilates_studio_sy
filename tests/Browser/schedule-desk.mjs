@@ -123,4 +123,12 @@ await page.click(`${M} a[href*='#schedule/']`);
 await page.waitForSelector(`${M} [data-session] ol`);
 check((await page.innerText(M)).includes("Waiting First") && (await page.innerText(M)).includes(NAMES.full), `${locale}: a client's waitlist leads to the queue of that class`);
 
+for (const [old, place] of [[`?date=${today}&session=${flow}`, `schedule/date=${today}/${flow}`], [`?date=${dayAfter(2)}&session=${spot}&tab=waitlist`, `schedule/date=${dayAfter(2)}/${spot}/tab=waitlist`], [`?date=${today}&session=${flow}&tab=walkin`, `schedule/date=${today}/${flow}/walkin`], ["", `schedule/date=${today}`]]) {
+    await page.goto("about:blank");
+    await page.goto(`${BASE}/admin/scheduler${old}`);
+    await page.waitForFunction((hash) => location.hash === `#${hash}`, place).catch(() => {});
+    await page.waitForSelector(old ? `${M} h2, ${M} h1, ${M} [data-session], ${M} form` : "#schedule-list [data-do=open]");
+    check(page.url().endsWith(`/admin/operations#${place}`), `${locale}: the old address ${old || "/"} leads to ${page.url().split("#")[1]}`);
+}
+
 await finish();

@@ -18,6 +18,7 @@ use App\Support\Time\StudioTime;
 use Illuminate\Database\DeadlockException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Feature\Waitlist\WaitlistFixtures;
 use Tests\TestCase;
 
@@ -250,6 +251,30 @@ final class ScheduleTest extends TestCase
         $message = $this->withSession(['locale' => 'ar'])->postJson(self::URL . "/{$session->id}/attendance/{$seat->id}", ['status' => 'attended'])->assertUnprocessable()->json('message');
 
         $this->assertSame(__('dashboard.operations_ui.schedule.errors.check_in_not_open', locale: 'ar'), $message);
+    }
+
+    #[Test]
+    #[TestWith(['', '#schedule'])]
+    #[TestWith(['?date=2026-12-25&page=2&instructor_id=3&category_id=4', '#schedule/date=2026-12-25&page=2&instructor_id=3&category_id=4'])]
+    #[TestWith(['?date=2026-12-25&session=7', '#schedule/date=2026-12-25/7'])]
+    #[TestWith(['?date=2026-12-25&session=7&tab=waitlist', '#schedule/date=2026-12-25/7/tab=waitlist'])]
+    #[TestWith(['?session=7&tab=walkin', '#schedule/7/walkin'])]
+    #[TestWith(['?session=7&tab=attendees', '#schedule/7'])]
+    #[TestWith(['/sessions/7', '#schedule/7'])]
+    #[TestWith(['/sessions', '#schedule'])]
+    #[TestWith(['?date=2026-02-31&session=0&page[]=1&tab=waitlist', '#schedule'])]
+    #[TestWith(['?date=//evil.example&session=7/../x', '#schedule'])]
+    public function an_address_of_the_old_panel_leads_to_the_same_place(string $old, string $new): void
+    {
+        $this->get('/admin/scheduler' . $old)->assertRedirect('/admin/operations' . $new);
+    }
+
+    #[Test]
+    public function an_old_address_is_for_admins_too(): void
+    {
+        $this->actingAs($this->client())->get('/admin/scheduler?session=7')->assertForbidden();
+        auth()->logout();
+        $this->get('/admin/scheduler?session=7')->assertRedirect('/admin/login');
     }
 
     #[Test]

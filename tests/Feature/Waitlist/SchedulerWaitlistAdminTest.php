@@ -11,7 +11,6 @@ use App\Enums\Waitlist\WaitlistVacancyModeEnum;
 use App\Models\User;
 use App\Models\WaitlistEntry;
 use App\Models\WaitlistVacancy;
-use App\Support\Assets\VersionedAsset;
 use App\Support\Time\StudioTime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
@@ -239,15 +238,5 @@ final class SchedulerWaitlistAdminTest extends TestCase
             'user_id' => $client->id,
             'status' => WaitlistEntryStatusEnum::WAITING->value,
         ]);
-    }
-
-    #[Test]
-    public function the_scheduler_page_loads_the_versioned_waitlist_script_and_its_strings(): void
-    {
-        $html = $this->get('/admin/scheduler')->assertOk()->getContent();
-
-        $this->assertStringContainsString(VersionedAsset::url('js/scheduler/waitlist.js'), $html);
-        $this->assertStringContainsString('tab-btn-waitlist', $html);
-        $this->assertStringContainsString('waitlist_ui.urgent_badge', $html);
     }
 }

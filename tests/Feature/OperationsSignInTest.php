@@ -164,7 +164,7 @@ final class OperationsSignInTest extends TestCase
     }
 
     #[Test]
-    public function the_two_panels_link_to_each_other(): void
+    public function the_menu_and_the_header_lead_to_the_schedule(): void
     {
         $this->actingAs($this->admin());
 
@@ -173,7 +173,7 @@ final class OperationsSignInTest extends TestCase
             ->assertSee('href="' . route('admin.operations.index') . '#schedule"', false)
             ->assertSee(route('admin.profile'), false)
             ->assertSee(route('admin.logout'), false);
-        $this->get('/admin/scheduler')->assertOk()->assertSee('href="' . route('admin.operations.index') . '"', false);
+        $this->get('/admin/scheduler')->assertRedirect('/admin/operations#schedule');
     }
 
     #[Test]
