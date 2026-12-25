@@ -8,7 +8,7 @@
 import { Dialog } from "./shared/dialog.js";
 import { fieldHtml, formActions, formAlert, setError, showProblems } from "./shared/form.js";
 import { dateTimeText, grouped, latinDigits, plainRate } from "./shared/format.js";
-import { empty, loading, showFailed } from "./shared/parts.js";
+import { empty } from "./shared/parts.js";
 import { toast } from "./shared/toast.js";
 import { common, esc, problemText, translator } from "./shared/text.js";
 
@@ -16,19 +16,15 @@ const t = translator("rates");
 const PREFIX = "rate";
 const dialog = new Dialog("rate-dialog");
 
-export async function openRateModal() {
-    dialog.show(t("title"), loading());
-    const { version } = dialog;
-
-    try {
-        const [rates, history] = await Promise.all([OperationsAPI.getPaymentRates(), OperationsAPI.getRateHistory().catch(() => ({ data: {} }))]);
-        if (version === dialog.version) show(rates.data, history.data);
-    } catch (error) {
-        if (version === dialog.version) showFailed(dialog.body, error, openRateModal, t("load_failed"));
-    }
+/** The place "rates"; `page` is the one of the history. */
+export async function openRates(place) {
+    const [rates, history] = await dialog.load(place, t("title"), () => Promise.all([
+        OperationsAPI.getPaymentRates(), OperationsAPI.getRateHistory(Number(place.params.page) || 1).catch(() => ({ data: {} })),
+    ]), { text: t("load_failed") });
+    show(place, rates.data, history.data);
 }
 
-function show(config, history) {
+function show(place, config, history) {
     const base = config.currencies.find((currency) => currency.is_base)?.code ?? "";
     const others = config.currencies.filter((currency) => !currency.is_base);
     const decimals = Number(config.rate_max_decimals ?? 4);
@@ -50,8 +46,16 @@ function show(config, history) {
     const body = dialog.show(t("title"), `<div class="space-y-6">
         ${others.length ? `<p class="text-muted">${esc(t("intro"))}</p>
             <form novalidate class="space-y-5">${formAlert()}${fields}${formActions({ save: t("save") })}</form>` : empty(t("no_currencies"))}
-        <section data-history aria-labelledby="rate-history" class="border-t border-line pt-4"></section></div>`);
+        <section data-history aria-labelledby="rate-history" class="border-t border-line pt-4"></section></div>`, { place });
     drawHistory(history);
+    place.onParams = ({ page }) => turn(place, page ?? 1);
+    body.querySelector("[data-history]").addEventListener("click", ({ target }) => {
+        const { historyPage: page } = target.dataset;
+        if (!page) return;
+        place.set({ page: page === "1" ? "" : page }, { push: true });
+        turn(place, page);
+    });
+    place.opens({});
 
     const form = body.querySelector("form");
     if (!form) return;
@@ -129,16 +133,19 @@ function drawHistory({ recent_changes: changes = [], recent_changes_meta: meta =
         ${pages > 1 ? `<nav aria-label="${esc(t("history_nav"))}" class="pager mt-3">${button("previous", page - 1, page <= 1)}
             <span class="tabular-nums">${esc(common("page_of", { page, total: pages }))}</span>${button("next", page + 1, page >= pages)}</nav>` : ""}`;
 
-    holder.querySelectorAll("[data-history-page]").forEach((control) => control.addEventListener("click", () => turn(holder, control.dataset.historyPage)));
     if (pressed) (holder.querySelector(`[data-way="${pressed}"]:not(:disabled)`) ?? holder.querySelector("[data-way]:not(:disabled)"))?.focus();
 }
 
-async function turn(holder, page) {
-    if (holder.getAttribute("aria-busy") === "true") return;
+/** Only the newest press may turn it. */
+async function turn(place, page) {
+    const holder = dialog.body.querySelector("[data-history]");
+    const isStale = () => !holder.isConnected || (place.params.page ?? "1") !== String(page);
     holder.setAttribute("aria-busy", "true");
     try {
-        drawHistory((await OperationsAPI.getRateHistory(page)).data);
+        const { data } = await OperationsAPI.getRateHistory(page);
+        if (!isStale()) drawHistory(data);
     } catch (error) {
+        if (isStale()) return;
         toast(problemText(error, t("load_failed")), "error");
     }
     holder.removeAttribute("aria-busy");

@@ -8,7 +8,7 @@
     </x-operations.head>
 </head>
 
-<body class="min-h-screen antialiased">
+<body data-user="{{ auth()->id() }}" class="min-h-screen antialiased">
     <x-operations.header :href="route('admin.operations.index')">
         <x-slot:links>
             <a href="{{ route('admin.scheduler.index') }}" class="btn">
@@ -24,7 +24,7 @@
         <x-operations.menu :label="auth()->user()->fullname" icon="account" panel="w-56">
             <p class="truncate border-b border-line px-4 py-3 text-muted" dir="auto">{{ auth()->user()->email }}</p>
             <a href="{{ route('admin.profile') }}" class="menu-item">{{ __('dashboard.operations_ui.profile.title') }}</a>
-            <form method="POST" action="{{ route('admin.logout') }}">
+            <form method="POST" action="{{ route('admin.logout') }}" data-sign-out>
                 @csrf
                 <button type="submit" class="menu-item" data-danger>{{ __('dashboard.operations_ui.auth.sign_out') }}</button>
             </form>

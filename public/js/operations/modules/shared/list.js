@@ -3,23 +3,12 @@
 // Every list the server searches, filters, sorts and pages. Its markup is <x-operations.list> (or listHtml() in a
 // dialog): ids that begin with the list's name. Its state is in the address, so refresh and Back bring it back.
 
-import { writeAddress } from "./address.js";
 import { keepFocus } from "./focus.js";
 import { empty, failed, skeleton } from "./parts.js";
 import { common, esc } from "./text.js";
+import { toast } from "./toast.js";
 
 const PAGE_SIZES = [10, 20, 50, 100];
-
-/** The list whose state is in the address: one per screen. */
-let current = null;
-
-/** Back and Forward within one screen. False when that screen has no list. */
-export function restoreList(params) {
-    if (!current?.isShown()) return false;
-    current.restore(params);
-
-    return true;
-}
 
 /**
  * The same markup as <x-operations.search> and <x-operations.list>, for a list that script draws. `filters` and
@@ -49,21 +38,23 @@ export class List {
     meta = null;
     selected = new Set();
     #request = 0;
+    /** The newest request, until it is answered. */
+    #loading = null;
     #timer = null;
 
     /**
      * source(params)    asks the server; answers { data, meta: { pagination } }
      * item(row, list)   the markup inside one <li>, or the <tr> of a table when `columns` says how many it has
-     * address           the screen's name, when its state belongs in the address; `params` is what the address said
+     * place             the place it is on (place.js): its state is kept in the address of that place
      * defaults          filters and sorting that are on without choosing: they stay out of the address
      * folded            names of the filters in the panel that a button unfolds
      * bulk(list)        what can be done with several: [{ key, label, tone }], and onBulk(key, ids, button)
      */
     constructor(name, options) {
-        Object.assign(this, { name, layout: "space-y-3", itemClass: "card", sizes: PAGE_SIZES, size: 20, columns: 0, address: null, defaults: {}, folded: [], bulk: () => [], onBulk: () => {}, emptyText: common("empty"), failedText: common("load_failed"), summary: null, drawn: () => {} }, options);
+        Object.assign(this, { name, layout: "space-y-3", itemClass: "card", sizes: PAGE_SIZES, size: 20, columns: 0, place: null, defaults: {}, folded: [], bulk: () => [], onBulk: () => {}, emptyText: common("empty"), failedText: common("load_failed"), summary: null, drawn: () => {} }, options);
         this.root = this.#part("list").closest("[data-list-root]") ?? this.#part("list").parentElement;
-        this.params = this.#clean(options.params ?? {});
-        if (this.address) current = this;
+        this.params = this.#clean(this.place?.params ?? {});
+        if (this.place) this.place.onParams = (params) => this.isShown() && this.restore(params);
         this.#wire();
         this.#syncControls();
         this.#holder.innerHTML = this.columns ? `<tr><td colspan="${this.columns}">${skeleton(6)}</td></tr>` : skeleton().repeat(3);
@@ -81,6 +72,37 @@ export class List {
         return this.root.isConnected;
     }
 
+    /** Once it has been loaded: what the server says about the list. Null when that failed. */
+    async ready() {
+        await (this.#loading ?? this.load());
+
+        return this.meta;
+    }
+
+    /** The row a link points to: on the page that is shown, or asked for by itself. Undefined when there is none. */
+    async row(id) {
+        await (this.#loading ?? this.load());
+        const shown = this.rows.find((row) => row.id === id);
+        if (shown) return shown;
+        const { data } = await this.source({ ...this.defaults, id, page: 1, per_page: 1 });
+
+        return data.find((row) => row.id === id);
+    }
+
+    /**
+     * Selects the rows a link names ("4,7") and answers their ids: only ones that can be seen, so that nothing is done
+     * to a record nobody has looked at.
+     */
+    async select(names) {
+        await (this.#loading ?? this.load());
+        const ids = names.split(",").map(Number);
+        this.selected = new Set(this.rows.map((row) => row.id).filter((id) => ids.includes(id)));
+        this.#holder.querySelectorAll("[data-select]").forEach((box) => { box.checked = this.selected.has(Number(box.dataset.select)); });
+        this.#drawBulk();
+
+        return [...this.selected];
+    }
+
     /** What a control shows: what was chosen, or its default. */
     value(name) {
         return this.params[name] ?? this.defaults[name] ?? "";
@@ -91,7 +113,7 @@ export class List {
     }
 
     /** Without empty values and defaults: that is what the address holds. */
-    #clean(params) {
+    #clean({ folds, ...params }) {
         const defaults = { page: "1", per_page: String(this.size), ...this.defaults };
 
         return Object.fromEntries(Object.entries(params).map(([name, value]) => [name, String(value ?? "")]).filter(([name, value]) =>
@@ -102,7 +124,7 @@ export class List {
     set(changes, { push = true } = {}) {
         this.params = this.#clean({ ...this.params, ...("page" in changes ? {} : { page: 1 }), ...changes });
         this.selected.clear();
-        if (this.address) writeAddress(this.address, this.params, { push });
+        this.place?.replace(this.params, { push });
         this.synced?.(this);
 
         return this.load();
@@ -120,14 +142,22 @@ export class List {
 
     restore(params) {
         clearTimeout(this.#timer);
+        const before = JSON.stringify(this.params);
         this.params = this.#clean(params);
+        if (JSON.stringify(this.params) === before) return;
         this.selected.clear();
         this.#syncControls();
         this.load();
     }
 
     /** Only the newest request may change the page. The previous rows stay, dimmed, until its answer arrives. */
-    async load() {
+    load() {
+        this.#loading = this.#load();
+
+        return this.#loading;
+    }
+
+    async #load() {
         if (!this.isShown()) return;
         const request = ++this.#request;
         const holder = this.#holder;
@@ -145,6 +175,13 @@ export class List {
             this.#draw();
         } catch (error) {
             if (isStale()) return;
+            // A link with a filter or a page that does not exist: the list without them.
+            if (error.status === 422 && Object.keys(this.params).length) {
+                toast(common("link_adjusted"), "info");
+                this.params = {};
+                this.#syncControls();
+                return this.set({}, { push: false });
+            }
             console.error("List failed:", error);
             this.rows = [];
             this.#message(failed(error, this.failedText));

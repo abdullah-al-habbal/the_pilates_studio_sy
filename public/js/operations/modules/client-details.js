@@ -1,6 +1,6 @@
 // public/js/operations/modules/client-details.js
 //
-// Everything about one client, in the shared dialog. What can be done from here opens in its place, and comes back.
+// Everything about one client, in the shared dialog. What can be done from here opens in the same dialog, and comes back.
 
 import { openBookingDates, openBookingSessions } from "./booking-sessions.js";
 import { openClientWaitlists } from "./client-waitlists.js";
@@ -9,7 +9,7 @@ import { openRefund } from "./refund-modal.js";
 import { confirm, modal } from "./shared/dialog.js";
 import { dateText, dateTimeText, daysText, money, moneyIn } from "./shared/format.js";
 import { fold, folds, seeAll } from "./shared/fold.js";
-import { avatar, badge, loading, notice, onPress, showFailed, table, tiles } from "./shared/parts.js";
+import { avatar, badge, notice, onPress, table, tiles } from "./shared/parts.js";
 import { common, esc, joined, translator } from "./shared/text.js";
 import { toast } from "./shared/toast.js";
 import { refreshSnapshot } from "./snapshot.js";
@@ -20,52 +20,58 @@ const store = translator("store");
 const packages = translator("packages");
 
 /** `onChanged` runs when something about the client was changed: the list behind shows it too. */
-export async function openClient(id, onChanged = () => {}) {
-    modal.show(t("modal_title"), loading());
-    const { version } = modal;
-
-    try {
-        const { data } = await OperationsAPI.getClientDetails(id);
-        if (version === modal.version) show(data, onChanged);
-    } catch (error) {
-        if (version === modal.version) showFailed(modal.body, error, () => openClient(id, onChanged), t("client_details_failed"));
-    }
+export async function openClient(place, id, onChanged = () => {}) {
+    const { data } = await modal.load(place, t("modal_title"), () => OperationsAPI.getClientDetails(id), { text: t("client_details_failed") });
+    show(place, data, onChanged);
 }
 
-function show(client, onChanged) {
-    const reopen = () => openClient(client.id, onChanged);
+function show(place, client, onChanged) {
     /** Given to everything that opens from here. */
     const context = {
         client: { id: client.id, name: client.fullname ?? "" },
-        back: { label: t("back_to_client"), run: reopen },
+        back: { label: t("back_to_client") },
         done: () => {
             onChanged();
             refreshSnapshot();
-            reopen();
+            place.refresh();
         },
     };
-    const booking = (button) => client.packages.find((item) => item.id === Number(button.dataset.id));
+    const { active_package: active, frozen_package: frozen, pending_package: pending } = client;
+    /** One of the packages listed here. An older one has its own page among the bookings. */
+    const withBooking = (open) => (at, id) => {
+        const booking = client.packages.find((item) => item.id === id);
+        booking ? open(at, booking, context) : at.fail();
+    };
 
-    const body = modal.show(t("modal_title"), detailsHtml(client));
-    body.addEventListener("click", ({ target }) => target.closest("[data-see-all]") && modal.close());
+    const body = modal.show(t("modal_title"), detailsHtml(client), { place });
+    const go = (name) => () => place.go(name);
+    const goTo = (name) => ({ dataset }) => place.go(`${name}:${dataset.id}`);
     onPress(body, {
-        order: () => chooseItem(context),
-        waitlists: () => openClientWaitlists(context),
-        assign: () => choosePackage(context),
-        freeze: () => ask("freeze", () => OperationsAPI.freezeBooking(client.active_package.id), context),
-        unfreeze: () => ask("unfreeze", () => OperationsAPI.unfreezeBooking(client.frozen_package.id), context),
-        "cancel-pending": () => ask("cancel_pending", () => OperationsAPI.cancelPendingPurchase(client.pending_package.id), context),
-        refund: () => openRefund("booking", client.active_package.id, context),
-        "refund-order": ({ dataset }) => openRefund("merchandise", Number(dataset.id), context),
-        sessions: (button) => openBookingSessions(booking(button), context),
-        dates: (button) => openBookingDates(booking(button), context),
+        order: go("order"), waitlists: go("waitlists"), assign: go("assign"), freeze: go("freeze"), unfreeze: go("unfreeze"), "cancel-pending": go("cancel-pending"),
+        refund: go("refund"), "refund-order": goTo("refund-order"), sessions: goTo("sessions"), dates: goTo("dates"),
+    });
+    // Only what is possible for this client now: an old link to anything else says so.
+    place.opens({
+        order: (at) => chooseItem(at, context),
+        waitlists: (at) => openClientWaitlists(at, context),
+        ...((!frozen && !client.blocking_package) || pending ? { assign: (at) => choosePackage(at, context) } : {}),
+        ...(!frozen && active?.remaining_credits > 0 ? { freeze: (at) => ask(at, "freeze", () => OperationsAPI.freezeBooking(active.id), context) } : {}),
+        ...(frozen ? { unfreeze: (at) => ask(at, "unfreeze", () => OperationsAPI.unfreezeBooking(frozen.id), context) } : {}),
+        ...(pending ? { "cancel-pending": (at) => ask(at, "cancel_pending", () => OperationsAPI.cancelPendingPurchase(pending.id), context) } : {}),
+        ...(window.OperationsCanRefund ? { "refund-order": (at, id) => openRefund(at, "merchandise", id, context) } : {}),
+        ...(window.OperationsCanRefund && !frozen && active?.remaining_credits > 0 && isRefundable(active) ? { refund: (at) => openRefund(at, "booking", active.id, context) } : {}),
+        sessions: withBooking(openBookingSessions),
+        dates: withBooking((at, item) => (item.can_edit ? openBookingDates(at, item, context) : at.fail())),
     });
 }
 
+/** Several currencies leave paid_amount empty, so whether there is something to refund comes from the ledger. */
+const isRefundable = (item) => item.has_recorded_payment || item.payment_origin === "free";
+
 /** freeze, unfreeze and cancel_pending: the same question with other words. */
-async function ask(action, run, { done }) {
+async function ask(place, action, run, { done }) {
     const answer = await confirm({
-        title: packages(`${action}_title`), text: packages(`${action}_text`), action: packages(`confirm_${action}`), danger: action === "cancel_pending", run,
+        place, title: packages(`${action}_title`), text: packages(`${action}_text`), action: packages(`confirm_${action}`), danger: action === "cancel_pending", run,
     });
     if (!answer) return;
     toast(packages(`${action}_done`), "success");
@@ -145,8 +151,7 @@ function currentPackageHtml(client) {
     if (!current) return `<section class="card space-y-4">${title}<div class="empty"><p>${esc(t("no_active_package"))}</p><p class="hint">${esc(t("client_needs_subscription"))}</p></div></section>`;
 
     const days = current.remaining_days;
-    // Several currencies leave paid_amount empty, so whether there is something to refund comes from the ledger.
-    const canRefund = current.has_recorded_payment || current.payment_origin === "free";
+    const canRefund = isRefundable(current);
 
     return `<section class="card space-y-4">
         <div class="flex items-start justify-between gap-3">${title}${frozen ? badge(t("statuses.frozen"), "info") : ""}</div>

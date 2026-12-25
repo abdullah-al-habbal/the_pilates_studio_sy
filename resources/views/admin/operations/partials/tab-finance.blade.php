@@ -7,14 +7,14 @@
     <div class="toolbar">
         <div data-filter-field>
             <label for="balance-date" class="label">{{ __('dashboard.operations_ui.classes.date') }}</label>
-            <input type="text" data-operations-picker="date" id="balance-date" value="{{ $today }}" class="input">
+            <input type="text" data-operations-picker="date" data-param="date" id="balance-date" value="{{ $today }}" class="input">
         </div>
         <fieldset id="currency-filters">
             <legend class="label">{{ $t('show_label') }}</legend>
             <div class="flex flex-wrap gap-2">
                 @foreach (app(\App\Services\Currency\CurrencyService::class)->getReportCurrencies() as $currency)
                     <label class="btn has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-(--focus)">
-                        <input type="checkbox" name="currency" value="{{ $currency->code }}" @checked($loop->first) class="sr-only">
+                        <input type="checkbox" data-param="currencies" name="currency" value="{{ $currency->code }}" @checked($loop->first) class="sr-only">
                         {{ $currency->code }} {{ $currency->symbol }}
                     </label>
                 @endforeach
@@ -22,7 +22,7 @@
             </div>
         </fieldset>
         <label class="check-row">
-            <input type="checkbox" id="convert-to-base" class="check">
+            <input type="checkbox" data-param="convert" value="1" id="convert-to-base" class="check">
             {{ $t('convert_to_base') }} ({{ $defaultCurrency->code }})
         </label>
     </div>

@@ -5,7 +5,7 @@
 @section('content')
     <div class="card mx-auto w-full max-w-md space-y-6 p-6! sm:p-8!">
         <x-operations.page-header :title="__('dashboard.operations_ui.auth.sign_in')" :description="__('dashboard.operations_ui.auth.intro')" />
-        <form id="login-form" method="POST" action="{{ route('admin.login') }}" class="space-y-4">
+        <form id="login-form" data-keep-place method="POST" action="{{ route('admin.login') }}" class="space-y-4">
             @csrf
             <x-operations.field name="email" :label="__('dashboard.operations_ui.auth.email')" type="email" autocomplete="username" />
             <x-operations.field name="password" :label="__('dashboard.operations_ui.auth.password')" type="password" autocomplete="current-password" />

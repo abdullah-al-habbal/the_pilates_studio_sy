@@ -1,5 +1,7 @@
 // public/js/operations/modules/finance.js
 
+import { Draft } from "./shared/draft.js";
+import { filtersInPlace } from "./shared/filters.js";
 import { missingFields, sendForm, showProblems } from "./shared/form.js";
 import { money } from "./shared/format.js";
 import { fold } from "./shared/fold.js";
@@ -13,21 +15,26 @@ const t = translator("finance");
 const element = (id) => document.getElementById(id);
 
 let payment = null;
+/** An expense that is not saved yet outlives a refresh. */
+let draft = null;
 
-export function initFinanceTab() {
+export function initFinanceTab(place) {
     const date = element("balance-date");
     const currencies = element("currency-filters");
     const form = element("expense-form");
 
-    date.addEventListener("change", () => {
-        loadDay();
-        refreshSnapshot(date.value);
-    });
-    currencies.addEventListener("change", loadBalance);
-    element("convert-to-base").addEventListener("change", loadBalance);
-    currencies.querySelector("[data-all-currencies]").addEventListener("click", () => {
+    currencies.querySelector("[data-all-currencies]").addEventListener("click", ({ target }) => {
         currencies.querySelectorAll("[name=currency]").forEach((box) => { box.checked = true; });
+        target.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    // The snapshot above the page shows today by itself.
+    let day = date.value;
+    let hasBreakdown = false;
+    filtersInPlace(place, currencies.closest(".toolbar"), () => {
         loadBalance();
+        if (date.value !== day) refreshSnapshot(date.value);
+        if (date.value !== day || !hasBreakdown) loadBreakdown();
+        [day, hasBreakdown] = [date.value, true];
     });
     form.addEventListener("submit", (event) => {
         event.preventDefault();
@@ -35,8 +42,11 @@ export function initFinanceTab() {
     });
 
     suggestCategories();
+    draft = new Draft(form, place);
     startPayment();
-    loadDay();
+    // Once the calendar of pickers.js has written its date.
+    Promise.resolve().then(() => draft.restore());
+    place.opens({});
 }
 
 function loadDay() {
@@ -116,7 +126,7 @@ function suggestCategories() {
 
 function startPayment() {
     payment = null;
-    mountPayment(element("expense-payment"), { purpose: "expense", noTarget: true, onChange: (editor) => { payment = editor; } });
+    mountPayment(element("expense-payment"), { purpose: "expense", noTarget: true, draft, onChange: (editor) => { payment = editor; } });
 }
 
 function saveExpense(form) {
@@ -132,6 +142,7 @@ function saveExpense(form) {
         // The date stays: several expenses of one day are often entered one after another.
         ["category_name", "notes"].forEach((name) => { fields[name].value = ""; });
         fields.category_name.focus();
+        draft.drop();
         startPayment();
         loadDay();
         refreshSnapshot(element("balance-date").value);

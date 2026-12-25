@@ -5,14 +5,15 @@
 
 import { openRecord, openRecordForm, showAction } from "./record-dialog.js";
 import { lookupSource } from "./record-fields.js";
-import { writeAddress } from "./shared/address.js";
-import { optionsHtml } from "./shared/form.js";
+import { optionsHtml, whileBusy } from "./shared/form.js";
 import { List, listParts, selectBox } from "./shared/list.js";
 import { lookupHtml, wireLookup } from "./shared/lookup.js";
 import { badge, loading, onPress, showFailed } from "./shared/parts.js";
 import { common, esc } from "./shared/text.js";
+import { toast } from "./shared/toast.js";
 
-export async function initRecordsScreen({ tab: screen, id, params }) {
+export async function initRecordsScreen(place) {
+    const screen = place.name;
     const root = document.getElementById("records-root");
     const source = ({ page, per_page, search = "", sort = "", ...filters }) => {
         const query = new URLSearchParams({ page, per_page, search, sort });
@@ -24,11 +25,18 @@ export async function initRecordsScreen({ tab: screen, id, params }) {
     // The first answer also says which filters and sorting the screen has.
     let first;
     try {
-        first = await source({ page: 1, per_page: 20, ...params });
+        const { folds, ...params } = place.params;
+        first = await source({ page: 1, per_page: 20, ...params }).catch((error) => {
+            // A link with a filter that does not exist: the list without it.
+            if (error.status !== 422 || !Object.keys(params).length) throw error;
+            if (place.isOpen) place.replace({});
+            toast(common("link_adjusted"), "info");
+            return source({ page: 1, per_page: 20 });
+        });
     } catch (error) {
         if (root.isConnected) showFailed(root, error, () => {
             root.innerHTML = loading();
-            initRecordsScreen({ tab: screen, id, params });
+            initRecordsScreen(place);
         });
         return;
     }
@@ -44,8 +52,7 @@ export async function initRecordsScreen({ tab: screen, id, params }) {
     };
     const changed = { onSaved: reload, onFailed: reload };
     const list = new List("records", {
-        address: screen,
-        params,
+        place,
         source: async (asked) => {
             const answer = first ?? await source(asked);
             first = null;
@@ -58,22 +65,27 @@ export async function initRecordsScreen({ tab: screen, id, params }) {
         drawn: ({ meta: { filters } }) => filters.filter((filter) => filter.lookup).forEach((filter) =>
             root.querySelector(`[data-control="${filter.key}"]`).dispatchEvent(new CustomEvent("synced", { detail: filter.selected?.label ?? "" }))),
         bulk: () => meta.bulk,
-        onBulk: (key, ids) => showAction(screen, meta.bulk.find((action) => action.key === key), { ids, onSaved: reload }),
+        onBulk: (key, ids) => place.go(`bulk-${key}`, { ids }),
     });
     meta.filters.filter((filter) => filter.lookup).forEach((filter) =>
         wireLookup(document.getElementById(`records-${filter.key}`).closest("[data-lookup]"), lookupSource(screen, filter.lookup)));
     onPress(root, {
-        add: () => openRecordForm(screen, null, changed),
-        view: ({ dataset }) => openRecord(screen, Number(dataset.id), changed),
-        edit: ({ dataset }) => openRecordForm(screen, Number(dataset.id), changed),
+        add: (button) => whileBusy(button, () => place.go("new")),
+        view: (button) => whileBusy(button, () => place.go(button.dataset.id)),
+        edit: (button) => whileBusy(button, () => place.go(`edit:${button.dataset.id}`)),
     });
 
     await list.load();
-    if (id && root.isConnected) {
-        // The address goes back to the plain screen, so closing the details leaves no trace.
-        writeAddress(screen);
-        openRecord(screen, id, changed);
-    }
+    if (!place.isOpen) return;
+    place.opens({
+        id: (at, id) => openRecord(at, screen, id, changed),
+        edit: (at, id) => openRecordForm(at, screen, id, changed),
+        ...(meta.can_create ? { new: (at) => openRecordForm(at, screen, null, changed) } : {}),
+        ...Object.fromEntries(meta.bulk.map((action) => [`bulk-${action.key}`, async (at) => {
+            const ids = await list.select(at.params.ids ?? "");
+            ids.length ? showAction(at, screen, action, { ids, onSaved: reload }) : at.fail();
+        }])),
+    });
 }
 
 function filterHtml(filter) {

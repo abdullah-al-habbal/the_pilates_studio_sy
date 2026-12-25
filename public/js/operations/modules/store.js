@@ -8,10 +8,9 @@ import { canSell, priceText, sellItem, stockHtml } from "./store-sale.js";
 
 const t = translator("store");
 
-export function initStoreTab({ params }) {
+export function initStoreTab(place) {
     const list = new List("store", {
-        address: "store",
-        params,
+        place,
         layout: "grid gap-4 @lg:grid-cols-2 @4xl:grid-cols-3",
         itemClass: "card flex flex-col gap-4",
         source: OperationsAPI.getStoreItems,
@@ -19,15 +18,20 @@ export function initStoreTab({ params }) {
         emptyText: t("no_merchandise"),
         failedText: t("load_failed"),
     });
-    onPress(list.root, {
-        sell: ({ dataset }) => sellItem(list.rows.find((item) => item.id === Number(dataset.id)), {
-            done: () => {
-                list.load();
-                refreshSnapshot();
-            },
-        }),
-    });
+    onPress(list.root, { sell: ({ dataset }) => place.go(`sell:${dataset.id}`) });
     list.load();
+    place.opens({
+        sell: async (at, id) => {
+            const item = await at.load(() => list.row(id));
+            if (!item || !canSell(item)) return at.fail();
+            sellItem(at, item, {
+                done: () => {
+                    list.load();
+                    refreshSnapshot();
+                },
+            });
+        },
+    });
 }
 
 const itemHtml = (item) => `<div class="flex items-start justify-between gap-3">

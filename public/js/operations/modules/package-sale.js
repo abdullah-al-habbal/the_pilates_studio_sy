@@ -16,11 +16,12 @@ import { mountPayment } from "./split-payment.js";
 const t = translator("packages");
 
 /** context = { client, back, done }: see client-details.js. */
-export function choosePackage(context) {
+export function choosePackage(place, context) {
     const body = modal.show(`${t("assign_modal_title")}: ${context.client.name}`, listHtml("packages", {
         action: `<button type="button" data-do="add" class="btn">${esc(t("new_package_button"))}</button>`,
-    }), { back: context.back });
+    }), { place, back: context.back });
     const list = new List("packages", {
+        place,
         source: OperationsAPI.getPackages,
         size: 10,
         failedText: t("load_failed"),
@@ -35,27 +36,36 @@ export function choosePackage(context) {
     const changed = { onSaved: () => list.load(), onFailed: () => list.load() };
 
     onPress(body, {
-        add: () => openRecordForm("packages", null, changed),
-        edit: ({ dataset }) => openRecordForm("packages", Number(dataset.id), changed),
-        choose: ({ dataset }) => sell(list.rows.find((item) => item.id === Number(dataset.id)), context),
+        add: () => place.go("new-package"),
+        edit: ({ dataset }) => place.go(`edit-package:${dataset.id}`),
+        choose: ({ dataset }) => place.go(`package:${dataset.id}`),
     });
     list.load();
+    place.opens({
+        "new-package": (at) => openRecordForm(at, "packages", null, changed),
+        "edit-package": (at, id) => openRecordForm(at, "packages", id, changed),
+        package: async (at, id) => {
+            const item = await at.load(() => list.row(id));
+            if (item && packagePrice(item)) sell(at, item, context);
+            else at.fail();
+        },
+    });
 }
 
-function sell(item, context) {
-    const back = { label: t("change_package"), run: () => choosePackage(context) };
+function sell(place, item, context) {
     let payment = null;
     const body = modal.show(`${t("assign_modal_title")}: ${context.client.name}`, `<form novalidate class="space-y-5">
         ${formAlert()}
         ${packageHtml(item)}
         <button type="button" data-past class="link link-onward">${esc(translator("historical_backfill")("trigger_button"))}</button>
         <div data-payment></div>
-        ${formActions({ save: t("assign_button") })}</form>`, { back });
+        ${formActions({ save: t("assign_button") })}</form>`, { place, back: { label: t("change_package") } });
     const form = body.querySelector("form");
     const button = form.querySelector("[type=submit]");
     button.disabled = true;
 
     mountPayment(form.querySelector("[data-payment]"), {
+        draft: modal.keep(form),
         purpose: "package",
         params: () => ({ package_id: item.id }),
         targetName: translator("split_payment")("price"),
@@ -64,7 +74,8 @@ function sell(item, context) {
             button.disabled = !editor.isValid();
         },
     });
-    form.querySelector("[data-past]").addEventListener("click", () => openPastPurchase(item, { ...context, back: { label: t("sell_now"), run: () => sell(item, context) } }));
+    form.querySelector("[data-past]").addEventListener("click", () => place.go("past"));
+    place.opens({ past: (at) => openPastPurchase(at, item, { ...context, back: { label: t("sell_now") } }) });
     form.addEventListener("submit", (event) => {
         event.preventDefault();
         modal.submit(form, async () => {

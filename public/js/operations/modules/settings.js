@@ -6,10 +6,9 @@
 // Saving sends only the fields that were changed, each with the version that was on screen. The server keeps
 // everything else and answers 409 with the names of the fields another admin changed meanwhile.
 
-import { writeAddress } from "./shared/address.js";
 import { Dialog } from "./shared/dialog.js";
 import { keepFocus } from "./shared/focus.js";
-import { attempt, bilingualHtml, checkHtml, controlHtml, errorHtml, fieldHtml, formActions, formAlert, setAlert, showProblems, switchHtml } from "./shared/form.js";
+import { bilingualHtml, checkHtml, controlHtml, errorHtml, fieldHtml, formActions, formAlert, setAlert, showProblems, switchHtml, whileBusy } from "./shared/form.js";
 import { fold, folds } from "./shared/fold.js";
 import { dateTimeText, grouped, latinDigits } from "./shared/format.js";
 import { badge, colorHtml, empty, facts, failed, loading, notice, onPress, picture } from "./shared/parts.js";
@@ -25,10 +24,10 @@ const dialog = new Dialog("settings-dialog", { onClosed: () => freePicture() });
 // ─── List ────────────────────────────────────────────────────────────────
 
 /** Not a List of shared/list.js: the settings are few, in groups, and never paged. */
-export function initSettingsTab({ params }) {
+export function initSettingsTab(place) {
     const part = (name) => document.getElementById(`settings-${name}`);
     const [search, list, groups] = [part("search"), part("list"), part("groups")];
-    const state = { items: [], groups: [], group: params.group ?? "", search: params.search ?? "" };
+    const state = { items: [], groups: [], group: place.params.group ?? "", search: place.params.search ?? "" };
     let timer = null;
     let request = 0;
 
@@ -52,13 +51,21 @@ export function initSettingsTab({ params }) {
             part("status").textContent = state.search ? common("results", { count: meta.total }) : "";
         } catch (error) {
             if (mine !== request) return;
+            // A link to a group that does not exist: the first one.
+            if (error.status === 422 && (state.group || state.search)) {
+                Object.assign(state, { group: "", search: "" });
+                search.value = "";
+                remember(false);
+                toast(common("link_adjusted"), "info");
+                return load();
+            }
             list.innerHTML = failed(error);
             list.querySelector("[data-retry]").addEventListener("click", load);
         } finally {
             if (mine === request) list.removeAttribute("aria-busy");
         }
     };
-    const remember = (push) => writeAddress("settings", state.search ? { search: state.search } : { group: state.group }, { push });
+    const remember = (push) => place.replace(state.search ? { search: state.search } : { group: state.group }, { push });
     const schedule = () => {
         clearTimeout(timer);
         timer = setTimeout(() => {
@@ -74,6 +81,13 @@ export function initSettingsTab({ params }) {
     search.addEventListener("compositionend", schedule);
     search.addEventListener("input", (event) => event.isComposing || schedule());
     search.value = state.search;
+    place.onParams = ({ group = "", search: text = "" }) => {
+        if (group === state.group && text === state.search) return;
+        clearTimeout(timer);
+        Object.assign(state, { group, search: text });
+        search.value = text;
+        load();
+    };
 
     groups.addEventListener("click", async (event) => {
         const button = event.target.closest("[data-settings-group]");
@@ -92,14 +106,17 @@ export function initSettingsTab({ params }) {
         draw();
         if (state.search) load();
     };
-    const open = (show) => (button) => attempt(button, async () => {
-        const { data } = await OperationsAPI.getSetting(button.dataset.id);
-        if (!list.isConnected) return;
-        changed(data);
-        show(data, changed);
-    });
-    onPress(list, { view: open(showDetail), edit: open((item, onChanged) => (item.editable ? showForm : showDetail)(item, onChanged)) });
+    /** Always what is stored now. */
+    const open = (show) => async (at, id) => {
+        const item = await at.load(() => OperationsAPI.getSetting(id).then(({ data }) => data));
+        if (!item) return;
+        changed(item);
+        show(at, item, changed);
+    };
+    const go = (name) => (button) => whileBusy(button, () => place.go(name + button.dataset.id));
+    onPress(list, { view: go(""), edit: go("edit:") });
     load();
+    place.opens({ id: open(showDetail), edit: open((at, item, onChanged) => (item.editable ? showForm(at, item, onChanged) : at.fail())) });
 }
 
 const rowHtml = (item) => `<li class="grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-center sm:px-5">
@@ -140,7 +157,7 @@ function valueHtml(item, isFull = false) {
 
 // ─── Details ─────────────────────────────────────────────────────────────
 
-function showDetail(item, onChanged) {
+function showDetail(place, item, onChanged) {
     const body = dialog.show(item.name, `<div class="space-y-5">
         ${facts([
             ...(item.description ? [[t("purpose"), esc(item.description), true]] : []),
@@ -150,20 +167,27 @@ function showDetail(item, onChanged) {
         ])}
         ${item.warning ? notice(item.warning) : ""}
         ${folds([
-            ...(item.editable ? [`<div data-history>${fold("", esc(t("history")), '<ol class="space-y-3"></ol><div></div>')}</div>`] : []),
+            ...(item.editable ? [`<div data-history>${fold("settings.history", esc(t("history")), '<ol class="space-y-3"></ol><div></div>')}</div>`] : []),
             fold("settings.technical", esc(t("technical")), facts([[t("technical_key"), `<code dir="ltr" class="select-all">${esc(item.key)}</code>`], [t("technical_type"), `<code dir="ltr">${esc(item.type)}</code>`], [common("created_at"), esc(dateTimeText(item.created_at))]])),
         ])}
         <div class="actions"><button type="button" data-close class="btn">${esc(common("close"))}</button>
-            ${item.editable ? `<button type="button" data-do="start" autofocus class="btn btn-primary">${esc(common("edit"))}</button>` : ""}</div></div>`);
+            ${item.editable ? `<button type="button" data-do="start" autofocus class="btn btn-primary">${esc(common("edit"))}</button>` : ""}</div></div>`, { place });
 
     onPress(body, {
-        start: () => showForm(item, onChanged),
-        older: (button) => loadHistory(item, body, Number(button.dataset.next)),
+        start: () => place.go("edit"),
+        older: ({ dataset: { next } }) => {
+            place.set({ older: next });
+            loadHistory(item, body, Number(next));
+        },
     });
-    body.querySelector("[data-history] details")?.addEventListener("toggle", () => loadHistory(item, body, 1), { once: true });
+    body.querySelector("[data-history] details")?.addEventListener("toggle", async () => {
+        const pages = Number(place.params.older) || 1;
+        for (let page = 1; page <= pages && body.isConnected; page++) if (!(await loadHistory(item, body, page))) break;
+    }, { once: true });
+    place.opens(item.editable ? { edit: (at) => showForm(at, item, onChanged) } : {});
 }
 
-/** One page of past changes, newest first; older ones are added below. */
+/** One page of past changes, newest first; older ones are added below. Answers whether there are more. */
 async function loadHistory(item, body, page) {
     const [list, after] = body.querySelectorAll("[data-history] ol, [data-history] ol + div");
     after.innerHTML = loading();
@@ -172,6 +196,7 @@ async function loadHistory(item, body, page) {
         list.insertAdjacentHTML("beforeend", data.map(historyHtml).join(""));
         after.innerHTML = page < meta.pagination.total_pages ? `<button type="button" data-do="older" data-next="${page + 1}" class="btn mt-3">${esc(t("history_more"))}</button>`
             : data.length || page > 1 ? "" : `<p class="text-muted">${esc(t("history_empty"))}</p>`;
+        return page < meta.pagination.total_pages;
     } catch (error) {
         after.innerHTML = failed(error);
         after.querySelector("[data-retry]").addEventListener("click", () => loadHistory(item, body, page));
@@ -215,7 +240,7 @@ function valueField(item) {
     }
 }
 
-function showForm(item, onChanged) {
+function showForm(place, item, onChanged) {
     freePicture();
     const form = dialog.show(item.name, `<form novalidate class="space-y-5">
         ${formAlert()}
@@ -225,7 +250,7 @@ function showForm(item, onChanged) {
         ${item.warning ? notice(item.warning) : ""}
         ${item.needs_confirmation ? `<div>${checkHtml({ name: "confirm", label: t("confirm"), attributes: `data-name="confirm" aria-describedby="${PREFIX}-error-confirm"` })}${errorHtml(PREFIX, "confirm")}</div>` : ""}
         <div data-help-text>${fold("settings.help", esc(t("help_text")), bilingualHtml({ prefix: PREFIX, name: "description", label: t("help_text"), value: item.descriptions, type: "textarea", rows: 2, max: 255, hint: t("help_text_hint") }))}</div>
-        ${formActions()}</form>`).querySelector("form");
+        ${formActions()}</form>`, { place }).querySelector("form");
 
     const picker = form.querySelector("[data-color-picker]");
     const controls = [...form.querySelectorAll("[data-name]:not([data-name=confirm])")];
@@ -245,7 +270,8 @@ function showForm(item, onChanged) {
         if (isInvalid(item) && (target === picker || target.name === "value")) initial.delete(form.elements.value);
         if (item.kind === "toggle" && target.name === "value") showState();
     });
-    dialog.watch(form, () => changedControls().length > 0);
+    const draft = dialog.watch(form, { isChanged: () => changedControls().length > 0, stamp: JSON.stringify(item.versions) });
+    place.opens({});
     form.querySelector("[data-name]").focus();
 
     /** Takes the other admin's text for the fields in conflict; everything else typed here stays. */
@@ -264,6 +290,7 @@ function showForm(item, onChanged) {
             }
             initial.set(control, stateOf(control));
         });
+        draft.save();
         setAlert(form, t("theirs_loaded"));
         controls[0].focus();
     };

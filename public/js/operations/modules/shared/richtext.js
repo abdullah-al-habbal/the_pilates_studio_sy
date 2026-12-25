@@ -4,6 +4,7 @@
 
 import { confirm } from "./dialog.js";
 import { fieldHtml } from "./form.js";
+import { openPlaces, topPlace } from "./place.js";
 import { common, esc } from "./text.js";
 
 /** Plain text from before formatting keeps its line breaks. */
@@ -26,39 +27,57 @@ export function richHtml({ prefix, name, key = name, label, value = "", dir = "a
     </div>`;
 }
 
+/** The editor a link is for, and the words that were selected in it. */
+let selection = null;
+
 export function wireRich(root) {
     root.addEventListener("input", (event) => {
         const editor = event.target.closest("[data-rich] [contenteditable]");
         if (editor) editor.closest("[data-rich]").querySelector("textarea").value = editor.textContent.trim() || editor.querySelector("img, li") ? editor.innerHTML : "";
     });
+    // draft.js has put back what was typed.
+    root.querySelectorAll("[data-rich] textarea").forEach((area) => area.addEventListener("synced", () => {
+        area.closest("[data-rich]").querySelector("[contenteditable]").innerHTML = markup(area.value);
+    }));
     // A press on the toolbar must not take the focus: the selected words would be forgotten.
     root.addEventListener("mousedown", (event) => {
         if (event.target.closest("[data-command]")) event.preventDefault();
     });
-    root.addEventListener("click", async (event) => {
+    root.addEventListener("click", (event) => {
         const button = event.target.closest("[data-command]");
         if (!button) return;
         const editor = button.closest("[data-rich]").querySelector("[contenteditable]");
         const { command } = button.dataset;
         editor.focus();
-        let argument = button.dataset.argument || null;
-
-        if (command === "createLink") {
-            const range = getSelection().rangeCount ? getSelection().getRangeAt(0).cloneRange() : null;
-            argument = await askForLink();
-            if (!argument) return;
-            editor.focus();
-            if (range) {
-                getSelection().removeAllRanges();
-                getSelection().addRange(range);
-            }
-        }
-        document.execCommand(command, false, argument);
-        editor.dispatchEvent(new Event("input", { bubbles: true }));
+        if (command !== "createLink") return run(editor, command, button.dataset.argument || null);
+        selection = { editor, range: getSelection().rangeCount ? getSelection().getRangeAt(0).cloneRange() : null };
+        topPlace().go(`link:${editorsOf(topPlace()).indexOf(editor)}`);
     });
 }
 
-const askForLink = () => confirm({
+const editorsOf = (place) => [...(place.dialog?.body.querySelectorAll("[data-rich] [contenteditable]") ?? [])];
+
+function run(editor, command, argument) {
+    document.execCommand(command, false, argument);
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+/** The place "link:0": a link for the first editor of the form below. */
+export async function askForLink(place, index) {
+    const editor = editorsOf(openPlaces().at(-2))[index];
+    if (!editor) return place.fail();
+    const address = await linkAddress(place);
+    if (!address) return;
+    editor.focus();
+    if (selection?.editor === editor && selection.range) {
+        getSelection().removeAllRanges();
+        getSelection().addRange(selection.range);
+    }
+    run(editor, "createLink", address);
+}
+
+const linkAddress = (place) => confirm({
+    place,
     title: common("link"),
     action: common("add_row"),
     danger: false,

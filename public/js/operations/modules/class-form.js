@@ -1,16 +1,16 @@
 // public/js/operations/modules/class-form.js
 //
 // Adding a class or changing one, in five steps of one form. The server says before saving what will happen to the
-// sessions (POST /classes/preview): nothing, new ones, all replaced, or that it is not possible.
+// sessions (POST /classes/preview): nothing, new ones, all replaced, or that it is not possible. The step is in the address.
 
 import { openRecordForm } from "./record-dialog.js";
 import { modal } from "./shared/dialog.js";
 import { bilingualHtml, choiceHtml, errorHtml, fieldHtml, formActions, formAlert, missingFields, showFormError, showProblems, whileBusy } from "./shared/form.js";
 import { dateRange, dateText, dayValue, timeRange } from "./shared/format.js";
 import { classOptionSource, lookupHtml, wireLookup } from "./shared/lookup.js";
-import { loading, notice, tiles } from "./shared/parts.js";
+import { notice, tiles } from "./shared/parts.js";
 import { richHtml, wireRich } from "./shared/richtext.js";
-import { common, esc, joined, localized, problemText, translator } from "./shared/text.js";
+import { common, esc, joined, localized, translator } from "./shared/text.js";
 import { toast } from "./shared/toast.js";
 
 const t = translator("classes");
@@ -18,24 +18,19 @@ const PREFIX = "class";
 const STEPS = ["information", "schedule", "datetime", "capacity", "review"];
 const LAST = STEPS.length - 1;
 
-/** `record` is a class as GET /classes/{id} answers it; null adds one. */
-export async function openClassForm(record, onSaved) {
-    const title = record ? `${common("edit")}: ${localized(record.title)}` : t("create");
-    modal.show(title, loading());
-    const { version } = modal;
+/** The first step goes without saying. */
+const stepName = (index) => (index ? STEPS[index] : "");
 
-    try {
-        const { data: options } = await OperationsAPI.getClassOptions();
-        if (version === modal.version) show(title, record, options, onSaved);
-    } catch (error) {
-        if (version !== modal.version) return;
-        modal.close();
-        toast(problemText(error, common("load_failed")), "error");
-    }
+/** Without an id: adds one. */
+export async function openClassForm(place, id, onSaved) {
+    const [record, options] = await modal.load(place, id ? common("edit") : t("create"), () => Promise.all([
+        id ? OperationsAPI.getClass(id).then(({ data }) => data) : null, OperationsAPI.getClassOptions().then(({ data }) => data),
+    ]));
+    record?.trashed ? place.fail() : show(place, record, options, onSaved);
 }
 
-function show(title, record, options, onSaved) {
-    const form = modal.show(title, formHtml(record, options)).querySelector("form");
+function show(place, record, options, onSaved) {
+    const form = modal.show(record ? `${common("edit")}: ${localized(record.title)}` : t("create"), formHtml(record, options), { place }).querySelector("form");
     const { elements } = form;
     const next = form.querySelector("[type=submit]");
     const nextText = next.textContent;
@@ -54,8 +49,10 @@ function show(title, record, options, onSaved) {
         ...(mode() === "weekdays" ? { weekdays: days() } : { recurrence_pattern_id: elements.recurrence_pattern_id.value }),
     });
 
-    const showStep = (index) => {
+    /** Each step is one for Back; `push: false` when the browser itself, or a link, led here. */
+    const showStep = (index, push = true) => {
         step = index;
+        place.set({ step: stepName(index) }, { push });
         STEPS.forEach((_, position) => { section(position).hidden = position !== index; });
         form.querySelectorAll("[data-go]").forEach((button) => (Number(button.dataset.go) === index ? button.setAttribute("aria-current", "step") : button.removeAttribute("aria-current")));
         form.querySelector("[data-previous]").hidden = index === 0;
@@ -66,25 +63,26 @@ function show(title, record, options, onSaved) {
         form.querySelector(`[data-go="${index}"]`).focus();
     };
     /** Opens the step the first marked field is in. */
-    const showErrors = () => {
+    const showErrors = (push = true) => {
         const marked = form.querySelector("[aria-invalid=true], .field-error:not(:empty)")?.closest("[data-step]");
-        if (marked && Number(marked.dataset.step) !== step) showStep(Number(marked.dataset.step));
+        if (marked && Number(marked.dataset.step) !== step) showStep(Number(marked.dataset.step), push);
         marked?.querySelector("[aria-invalid=true]:not([type=hidden])")?.focus();
     };
-    const check = (until) => {
+    const check = (until, push) => {
         const problems = Object.fromEntries(Object.entries(missingFields(form)).filter(([name]) => Number(form.querySelector(`[data-name="${CSS.escape(name)}"]`).closest("[data-step]").dataset.step) < until));
         if (until > 1 && mode() === "weekdays" && !days().length) problems.weekdays = common("errors.choose");
         if (mode() === "weekdays") delete problems.recurrence_pattern_id;
         const spots = Number(elements.total_spots.value);
         if (until > 3 && !(Number.isInteger(spots) && spots >= 1 && spots <= 999)) problems.total_spots = `1 – 999`;
         const isRight = showProblems(form, problems);
-        if (!isRight) showErrors();
+        if (!isRight) showErrors(push);
 
         return isRight;
     };
-    const go = (target) => {
-        if (target <= step) return showStep(target);
-        if (!check(target)) return;
+    const go = (target, push = true) => {
+        if (target < step && push) return place.back({ step: stepName(target) });
+        if (target <= step) return showStep(target, push);
+        if (!check(target, push)) return;
 
         return whileBusy(next, async () => {
             // Past the dates the server is asked; for an edit it compares with this class's own sessions.
@@ -93,10 +91,10 @@ function show(title, record, options, onSaved) {
                     preview = (await OperationsAPI.previewClass({ ...payload(), ...(record ? { class_id: record.id } : {}) })).data;
                 } catch (error) {
                     showFormError(form, error);
-                    return showErrors();
+                    return showErrors(push);
                 }
             }
-            if (form.isConnected) showStep(target);
+            if (form.isConnected) showStep(target, push);
         });
     };
 
@@ -108,7 +106,7 @@ function show(title, record, options, onSaved) {
     form.addEventListener("click", ({ target }) => {
         const button = target.closest("[data-go], [data-previous], [data-add-instructor]");
         if (!button) return;
-        if ("addInstructor" in button.dataset) openRecordForm("instructors", null, { onSaved: ({ id }) => choose(elements.instructor_id, id) });
+        if ("addInstructor" in button.dataset) place.go("new-instructor");
         else go(button.dataset.go ? Number(button.dataset.go) : step - 1);
     });
     form.addEventListener("submit", (event) => {
@@ -125,7 +123,19 @@ function show(title, record, options, onSaved) {
             return true;
         });
     });
-    modal.watch(form);
+    const draft = modal.watch(form, { stamp: record?.updated_at });
+    place.opens({ "new-instructor": (at) => openRecordForm(at, "instructors", null, { onSaved: ({ id }) => choose(elements.instructor_id, id) }) });
+
+    /** The step the address names, or the last one before it that still misses something. */
+    const follow = async () => {
+        const { step: name = "" } = place.params;
+        await go(Math.max(0, STEPS.indexOf(name)), false);
+        if (!form.isConnected || stepName(step) === name) return;
+        place.set({ step: stepName(step) });
+        toast(common("place_incomplete"), "info");
+    };
+    place.onParams = follow;
+    draft.restored.then(() => place.params.step && follow());
 }
 
 /** Puts a record that was just added into its picker. */

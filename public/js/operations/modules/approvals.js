@@ -11,10 +11,9 @@ import { toast } from "./shared/toast.js";
 const t = translator("approvals");
 let list = null;
 
-export function initApprovalsTab({ params }) {
+export function initApprovalsTab(place) {
     list = new List("approvals", {
-        address: "approvals",
-        params,
+        place,
         source: OperationsAPI.getPendingExpenses,
         item: rowHtml,
         emptyText: t("all_reviewed"),
@@ -22,9 +21,15 @@ export function initApprovalsTab({ params }) {
     });
     onPress(list.root, {
         approve: (button) => approve(button),
-        reject: (button) => reject(expenseOf(button)),
+        reject: (button) => place.go(`reject:${button.dataset.id}`),
     });
     list.load();
+    place.opens({
+        reject: async (at, id) => {
+            const expense = await at.load(() => list.row(id));
+            expense ? reject(at, expense) : at.fail();
+        },
+    });
 }
 
 const expenseOf = (button) => list.rows.find((expense) => expense.id === Number(button.dataset.id));
@@ -55,8 +60,9 @@ async function approve(button) {
     else list.load(); // Someone else may have decided it meanwhile.
 }
 
-async function reject(expense) {
+async function reject(place, expense) {
     const done = await confirm({
+        place,
         title: `${t("reject")}: ${nameOf(expense)}`,
         action: t("confirm_rejection"),
         fields: fieldHtml({ prefix: "reject", name: "reason", type: "textarea", label: t("rejection_label"), required: true, rows: 3, max: 2000 }),

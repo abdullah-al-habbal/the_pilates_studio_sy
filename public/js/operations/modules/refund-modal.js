@@ -8,7 +8,7 @@ import { modal } from "./shared/dialog.js";
 import { checkHtml, fieldHtml, formActions, formAlert, showProblems } from "./shared/form.js";
 import { money, plainRate, wholeNumber } from "./shared/format.js";
 import { fold } from "./shared/fold.js";
-import { loading, notice, showFailed, tiles } from "./shared/parts.js";
+import { notice, tiles } from "./shared/parts.js";
 import { esc, translator } from "./shared/text.js";
 import { toast } from "./shared/toast.js";
 import { SplitPayment, loadPaymentConfig } from "./split-payment.js";
@@ -17,31 +17,29 @@ const t = translator("refund");
 const PREFIX = "refund";
 
 /** kind: booking or merchandise. context = { back, done }: see client-details.js. */
-export async function openRefund(kind, id, context) {
-    modal.show(t("title"), loading(), { back: context.back });
-    const { version } = modal;
-
-    try {
-        const [config, { data }] = await Promise.all([loadPaymentConfig(), kind === "booking" ? OperationsAPI.getRefundPreview(id) : OperationsAPI.getMerchandiseRefundPreview(id)]);
-        if (version !== modal.version) return;
-        // Free: nothing to pay out. Legacy: the rate of a payment is unknown, so each currency is refunded by itself.
-        const mode = data.is_free ? free : data.mode === "legacy_same_currency" ? perCurrency : byValue;
-        mode({ kind, id, data, config: { ...config, rates_token: data.rates_token }, context });
-    } catch (error) {
-        if (version === modal.version) showFailed(modal.body, error, () => openRefund(kind, id, context));
-    }
+export async function openRefund(place, kind, id, context) {
+    const [config, { data }] = await modal.load(place, t("title"), () => Promise.all([
+        loadPaymentConfig(), kind === "booking" ? OperationsAPI.getRefundPreview(id) : OperationsAPI.getMerchandiseRefundPreview(id),
+    ]), { back: context.back });
+    // Free: nothing to pay out. Legacy: the rate of a payment is unknown, so each currency is refunded by itself.
+    const mode = data.is_free ? free : data.mode === "legacy_same_currency" ? perCurrency : byValue;
+    mode({ place, kind, id, data, config: { ...config, rates_token: data.rates_token }, context });
+    place.opens({});
 }
 
 /** What every refund has: a reason, what happens to the package, and one key for all tries of this refund. */
 function show(refund, html) {
-    const { kind, id, context } = refund;
-    const key = crypto.randomUUID();
+    const { place, kind, id, context } = refund;
     const form = modal.show(t("title"), `<form novalidate class="space-y-5">
         ${formAlert()}
         ${html}
         ${fieldHtml({ prefix: PREFIX, name: "reason", label: t("reason_label"), required: false, max: 1000 })}
         ${kind === "booking" ? `<div>${checkHtml({ name: "close_booking", label: t("close_booking"), checked: true })}<p class="hint">${esc(t("close_booking_hint"))}</p></div>` : notice(t("warning_merchandise"))}
-        ${formActions({ save: t("confirm"), danger: true })}</form>`, { back: context.back }).querySelector("form");
+        ${formActions({ save: t("confirm"), danger: true })}</form>`, { place, back: context.back }).querySelector("form");
+    const draft = modal.keep(form);
+    let key = crypto.randomUUID();
+    // Also after a refresh in the middle of it: the same key is the same refund.
+    key = draft.part("key", () => key) ?? key;
 
     const send = (body, idempotencyKey = key) => {
         const { reason, close_booking: close } = form.elements;
@@ -53,6 +51,7 @@ function show(refund, html) {
     const onSubmit = (request, problems = () => ({})) => form.addEventListener("submit", (event) => {
         event.preventDefault();
         if (!showProblems(form, problems())) return;
+        draft.save(); // The key, before it is used.
         modal.submit(form, async () => {
             await request(send);
             toast(t("success"), "success");
@@ -60,7 +59,7 @@ function show(refund, html) {
         });
     });
 
-    return { form, onSubmit };
+    return { form, onSubmit, draft };
 }
 
 function free(refund) {
@@ -98,7 +97,7 @@ function byValue(refund) {
     const isSuggested = kind === "booking" && suggestion.available && suggestion.mode === "whole_base";
     const start = kind === "booking" ? (isSuggested ? suggestion.suggested_base_amount : "") : Math.floor(Number(data.remaining_refundable ?? 0)) || "";
 
-    const { form, onSubmit } = show(refund, `
+    const { form, onSubmit, draft } = show(refund, `
         ${tiles(kind === "booking" ? [
             [t("total_sessions"), suggestion.total_sessions ?? "—"], [t("consumed_sessions"), suggestion.consumed_sessions ?? "—"],
             [t("remaining_sessions"), suggestion.remaining_sessions ?? "—", "success"], [t("value_paid"), inBase(data.value_paid)], [t("value_per_session"), inBase(suggestion.value_per_session)],
@@ -117,6 +116,7 @@ function byValue(refund) {
         originalRates: data.original_rates ?? {},
         targetName: t("payout_target"),
         targetLabel: t("payout_lines_hint"),
+        draft,
         onChange: (editor) => { button.disabled = !(isAsked() && editor.isValid()); },
     });
     payment.mount(form.querySelector("[data-payment]"));

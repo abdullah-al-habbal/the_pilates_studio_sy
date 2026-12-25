@@ -63,7 +63,7 @@ const gallery = (field, value) => ((value ?? []).length ? `<div class="mb-3 flex
     ${checkHtml({ name: `${field.name}_remove[]`, value: photo.id, label: common("remove_photo") })}</div>`).join("")}</div>` : "");
 
 function repeaterRow(field, index, row = {}) {
-    return `<div data-row class="well"><div class="grid gap-3 sm:grid-cols-2">${field.fields.map((sub) => {
+    return `<div data-row="${index}" class="well"><div class="grid gap-3 sm:grid-cols-2">${field.fields.map((sub) => {
         const key = `${field.name}.${index}.${sub.name}`;
 
         return `<div class="min-w-0"><label for="${PREFIX}-${key}" class="sublabel">${esc(sub.label)}</label>
@@ -97,9 +97,27 @@ export function recordFieldHtml(field, value, limits) {
     return fieldHtml({ prefix: PREFIX, name, label: field.label, hint: field.hint ?? "", required: field.required, disabled: field.disabled, control: control(field, { prefix: PREFIX, name, label: field.label, value: value ?? "" }) });
 }
 
+/** The rows of every list of rows, for draft.js: { social_links: ["0", "1000"] }. */
+export const rowNames = (form) => Object.fromEntries([...form.querySelectorAll("[data-repeater]")].map((holder) =>
+    [holder.dataset.repeater, [...holder.querySelectorAll("[data-row]")].map((row) => row.dataset.row)]));
+
+/** Makes the rows the same as they were left; draft.js then fills them. */
+export function restoreRows(form, { screen, fields }, names) {
+    form.querySelectorAll("[data-repeater]").forEach((holder) => {
+        const kept = names[holder.dataset.repeater] ?? [];
+        const rows = holder.querySelector("[data-rows]");
+        const field = fields.find(({ name }) => name === holder.dataset.repeater);
+        [...rows.children].filter((row) => !kept.includes(row.dataset.row)).forEach((row) => row.remove());
+        kept.filter((index) => !rows.querySelector(`:scope > [data-row="${CSS.escape(index)}"]`))
+            .forEach((index) => rows.insertAdjacentHTML("beforeend", repeaterRow(field, Number(index))));
+        wireLookups(rows, screen);
+    });
+}
+
 /** Makes the fields of a form work. Answers a function that frees its pictures. */
 export function wireFields(form, { screen, fields, limits }) {
-    let nextRow = 1000; // Above every row that is already there.
+    /** Above every row that is already there. */
+    const nextRow = (rows) => Math.max(999, ...[...rows.children].map((row) => Number(row.dataset.row))) + 1;
 
     wireLookups(form, screen);
     wireRich(form);
@@ -109,7 +127,7 @@ export function wireFields(form, { screen, fields, limits }) {
         const rows = holder.querySelector("[data-rows]");
 
         if (event.target.closest("[data-row-add]")) {
-            rows.insertAdjacentHTML("beforeend", repeaterRow(fields.find((field) => field.name === holder.dataset.repeater), nextRow++));
+            rows.insertAdjacentHTML("beforeend", repeaterRow(fields.find((field) => field.name === holder.dataset.repeater), nextRow(rows)));
             wireLookups(rows.lastElementChild, screen);
             rows.lastElementChild.querySelector("input:not([type=hidden]), select, textarea")?.focus();
         } else if (event.target.closest("[data-row-remove]")) {

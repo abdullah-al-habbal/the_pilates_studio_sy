@@ -1,6 +1,7 @@
 // public/js/operations/modules/insights.js
 // The overview and the reports: the server renders the figures, this asks for them.
 
+import { filtersInPlace } from "./shared/filters.js";
 import { restoreFolds } from "./shared/fold.js";
 import { showFailed } from "./shared/parts.js";
 import { translator } from "./shared/text.js";
@@ -23,11 +24,12 @@ async function load(body, path, signal) {
     body.removeAttribute("aria-busy");
 }
 
-export function initOverviewTab() {
+export function initOverviewTab(place) {
     const body = document.getElementById("overview-body");
     const refresh = () => load(body, "overview");
     document.querySelector("[data-refresh]").addEventListener("click", refresh);
     refresh();
+    place.opens({});
 
     clearInterval(timer);
     timer = setInterval(() => {
@@ -36,17 +38,18 @@ export function initOverviewTab() {
     }, 30_000);
 }
 
-export function initReportsTab() {
+export function initReportsTab(place) {
     const form = document.getElementById("report-filters");
     const body = document.getElementById("report-body");
     const boxes = [...form.querySelectorAll('[name="currencies[]"]')];
     let request = null;
 
+    /** No currency ticked means all of them, so say so by ticking them. */
+    const tickAll = () => boxes.some((box) => box.checked) || boxes.forEach((box) => { box.checked = true; });
     const run = () => {
         const { from, to, period } = form.elements;
         form.querySelectorAll("[data-period]").forEach((field) => { field.hidden = field.dataset.period !== period.value; });
-        // No currency ticked means all of them, so say so by ticking them.
-        if (!boxes.some((box) => box.checked)) boxes.forEach((box) => { box.checked = true; });
+        tickAll();
         // Each end of a range limits the other, so it cannot be chosen backwards.
         to._flatpickr?.set("minDate", from.value || null);
         from._flatpickr?.set("maxDate", to.value || from.dataset.maxDate);
@@ -56,7 +59,8 @@ export function initReportsTab() {
         load(body, `report?${new URLSearchParams([...new FormData(form)].filter(([, value]) => value !== ""))}`, request.signal);
     };
 
-    form.addEventListener("change", run);
+    form.addEventListener("change", tickAll);
     form.addEventListener("submit", (event) => event.preventDefault());
-    run();
+    filtersInPlace(place, form, run);
+    place.opens({});
 }

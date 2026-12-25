@@ -5,7 +5,7 @@
 
 import { confirm, modal } from "./shared/dialog.js";
 import { dateText, dateTimeText, timeRange } from "./shared/format.js";
-import { badge, loading, onPress, showFailed } from "./shared/parts.js";
+import { badge, onPress } from "./shared/parts.js";
 import { esc, translator } from "./shared/text.js";
 import { toast } from "./shared/toast.js";
 
@@ -13,33 +13,34 @@ const t = translator("clients");
 const TONES = { waiting: "warning", offered: "info", booked: "success", booked_by_admin: "success", booked_directly: "success" };
 
 /** context = { client, back }: see client-details.js. */
-export async function openClientWaitlists(context) {
-    const title = `${t("waitlist_title")}: ${context.client.name}`;
-    if (!modal.body.querySelector("[data-waitlists]")) modal.show(title, loading(), { back: context.back });
-    const { version } = modal;
-
-    try {
-        const { data } = await OperationsAPI.getClientWaitlists(context.client.id);
-        if (version !== modal.version) return;
-        const body = modal.show(title, `<div data-waitlists class="space-y-6">
-            ${sectionHtml("waitlist_live", data.live, "waitlist_empty")}
-            ${data.history.length ? sectionHtml("waitlist_history", data.history) : ""}</div>`, { back: context.back });
-        onPress(body, { remove: ({ dataset }) => remove(data.live.find((entry) => entry.id === Number(dataset.id)), context) });
-    } catch (error) {
-        if (version === modal.version) showFailed(modal.body, error, () => openClientWaitlists(context), t("waitlist_failed"));
-    }
+export async function openClientWaitlists(place, context) {
+    const { back, client } = context;
+    const title = `${t("waitlist_title")}: ${client.name}`;
+    const { data } = await modal.load(place, title, () => OperationsAPI.getClientWaitlists(client.id), {
+        back, text: t("waitlist_failed"), isQuiet: Boolean(modal.isOpen && modal.body.querySelector("[data-waitlists]")),
+    });
+    const body = modal.show(title, `<div data-waitlists class="space-y-6">
+        ${sectionHtml("waitlist_live", data.live, "waitlist_empty")}
+        ${data.history.length ? sectionHtml("waitlist_history", data.history) : ""}</div>`, { place, back });
+    onPress(body, { remove: ({ dataset }) => place.go(`remove:${dataset.id}`) });
+    place.opens({
+        remove: (at, id) => {
+            const entry = data.live.find((item) => item.id === id && item.actions.includes("remove"));
+            entry ? remove(at, entry, () => openClientWaitlists(place, context)) : at.fail();
+        },
+    });
 }
 
-async function remove(entry, context) {
+async function remove(place, entry, reload) {
     const done = await confirm({
-        title: t("waitlist_remove"),
+        place, title: t("waitlist_remove"),
         text: `${entry.class_title ?? "—"}, ${dateText(entry.session_date)}`,
         action: t("waitlist_remove"),
         run: () => OperationsAPI.removeFromWaitlist(entry.session_id, entry.id),
     });
     if (done) toast(t("waitlist_removed"), "success");
     // Also when it was refused: the entry may have been closed meanwhile.
-    openClientWaitlists(context);
+    reload();
 }
 
 const sectionHtml = (title, entries, emptyText) => `<section class="space-y-3"><h2 class="section-title">${esc(t(title))} (${entries.length})</h2>

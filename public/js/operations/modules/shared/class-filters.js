@@ -24,15 +24,24 @@ export const classFiltersHtml = (prefix, { date = "", from = "", until = "" } = 
         <select id="${prefix}-${name}" data-class-filter="${name}" class="input"><option value="">${esc(t(`all_${name === "category" ? "categories" : "instructors"}`))}</option></select></div>`).join("")}
 </div>`;
 
-/** Fills the dropdowns and tells every change: onChange({ date, instructor, category }). Runs once at the start. */
-export function wireClassFilters(root, onChange) {
+/**
+ * Fills the dropdowns and tells every change: onChange({ date, instructor, category }). Runs once at the start. With a
+ * `place`, what is chosen is in its address; `date` is the day that goes without saying.
+ */
+export function wireClassFilters(root, onChange, { place = null, date = "" } = {}) {
     const holder = root.querySelector("[data-class-filters]");
     const controls = [...holder.querySelectorAll("[data-class-filter]")];
-    const tell = () => onChange(Object.fromEntries(controls.map((control) => [control.dataset.classFilter, control.value || null])));
+    const chosen = () => Object.fromEntries(controls.map((control) => [control.dataset.classFilter, control.value || null]));
+    const tell = () => onChange(chosen());
 
     holder.addEventListener("change", (event) => {
         event.stopPropagation();
+        place?.set({ ...chosen(), ...(chosen().date === date ? { date: "" } : {}) });
         tell();
+    });
+    // The dropdowns are empty until their options are here; what the address says is known at once.
+    controls.filter((control) => control.localName === "select" && place?.params[control.dataset.classFilter]).forEach((select) => {
+        select.append(new Option("…", place.params[select.dataset.classFilter], true, true));
     });
     classOptions().then((options) => controls.filter((control) => control.localName === "select").forEach((select) => {
         select.innerHTML = optionsHtml(options[select.dataset.classFilter], select.value);

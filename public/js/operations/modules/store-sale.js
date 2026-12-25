@@ -22,9 +22,10 @@ export const stockHtml = (item) => (item.stock_quantity <= 0 ? esc(t("out_of_sto
     : `${esc(t("in_stock_prefix"))} <b class="tabular-nums ${item.stock_quantity <= 5 ? "text-warning" : ""}">${item.stock_quantity}</b>`);
 
 /** context = { client, back, done }: see client-details.js. */
-export function chooseItem(context) {
-    const body = modal.show(`${t("quick_order_for")} ${context.client.name}`, listHtml("items", { search: t("search_items_placeholder") }), { back: context.back });
+export function chooseItem(place, context) {
+    const body = modal.show(`${t("quick_order_for")} ${context.client.name}`, listHtml("items", { search: t("search_items_placeholder") }), { place, back: context.back });
     const list = new List("items", {
+        place,
         source: OperationsAPI.getStoreItems, // Always asked again: stock changes with every sale.
         size: 10,
         emptyText: t("no_merchandise"),
@@ -35,17 +36,20 @@ export function chooseItem(context) {
             <div class="flex items-center gap-3"><bdi class="font-bold tabular-nums">${esc(priceText(item))}</bdi>
                 <button type="button" data-do="choose" data-id="${item.id}" aria-label="${esc(`${common("select")}: ${item.name}`)}" class="btn" ${canSell(item) ? "" : "disabled"}>${esc(common("select"))}</button></div></div>`,
     });
-    onPress(body, {
-        choose: ({ dataset }) => sellItem(list.rows.find((item) => item.id === Number(dataset.id)), {
-            ...context, back: { label: t("change_item"), run: () => chooseItem(context) },
-        }),
-    });
+    onPress(body, { choose: ({ dataset }) => place.go(`item:${dataset.id}`) });
     list.load();
     document.getElementById("items-search").focus();
+    place.opens({
+        item: async (at, id) => {
+            const item = await at.load(() => list.row(id));
+            if (item && canSell(item)) sellItem(at, item, { ...context, back: { label: t("change_item") } });
+            else at.fail();
+        },
+    });
 }
 
 /** Without `client`: somebody from the list, or a visitor who is added now. */
-export function sellItem(item, { client = null, back = null, done = () => {} }) {
+export function sellItem(place, item, { client = null, back = null, done = () => {} }) {
     let payment = null;
     const field = (options) => fieldHtml({ prefix: PREFIX, ...options });
     const form = modal.show(`${t("sale_prefix")}${item.name}`, `<form novalidate class="space-y-5">
@@ -66,7 +70,7 @@ export function sellItem(item, { client = null, back = null, done = () => {} }) 
         </div>
         <div data-payment></div>
         <p class="hint">${esc(t("pay_note"))}</p>
-        ${formActions({ save: t("pay_now") })}</form>`, { back }).querySelector("form");
+        ${formActions({ save: t("pay_now") })}</form>`, { place, back }).querySelector("form");
     const { elements } = form;
     const button = form.querySelector("[type=submit]");
     const quantity = () => Number(elements.quantity.value);
@@ -74,7 +78,9 @@ export function sellItem(item, { client = null, back = null, done = () => {} }) 
     button.disabled = true;
 
     if (!client) wireLookup(form.querySelector("[data-lookup]"), clientSource);
+    const draft = modal.watch(form);
     mountPayment(form.querySelector("[data-payment]"), {
+        draft,
         purpose: "merchandise",
         params: () => ({ merchandise_id: item.id, quantity: Math.max(1, Math.trunc(quantity()) || 1) }),
         targetName: translator("split_payment")("total"),
@@ -105,10 +111,10 @@ export function sellItem(item, { client = null, back = null, done = () => {} }) 
             await payment.send((paid) => (isWalkIn()
                 ? OperationsAPI.placeWalkInOrder({ ...sale, fullname: elements.fullname.value.trim(), phone_number: elements.phone_number.value.trim(), email: elements.email.value.trim() || null }, paid)
                 : OperationsAPI.placeOrder({ ...sale, customerId: client?.id ?? Number(elements.customer_id.value), orderedAt: elements.ordered_at.value || null }, paid)));
-            modal.close();
+            if (!client) modal.close(); // Else what is behind it is shown again, by done().
             toast(t("sale_success"), "success");
             done();
         });
     });
-    modal.watch(form);
+    place.opens({});
 }

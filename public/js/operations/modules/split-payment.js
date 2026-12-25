@@ -10,8 +10,8 @@
 import { optionsHtml } from "./shared/form.js";
 import { grouped, plainRate, wholeNumber, money } from "./shared/format.js";
 import { loading, onPress, showFailed } from "./shared/parts.js";
+import { topPlace } from "./shared/place.js";
 import { common, esc, problemText, translator } from "./shared/text.js";
-import { openRateModal } from "./rate-modal.js";
 
 const t = translator("split_payment");
 const editors = new Set();
@@ -56,11 +56,14 @@ export class SplitPayment {
      * targetName     name of the amount the lines must add up to; targetLabel says more about it
      * originalRates  of a refund: the rate each currency was paid at, by currency id
      * allowEmpty     a free purchase needs no lines; noTarget: any amount will do
+     * draft          the Draft of the form around it: the lines and the key outlive a refresh, so it cannot pay twice
      * onChange       runs before and after each check
      */
-    constructor(config, { purpose, params = () => ({}), targetName = t("required"), targetLabel = "", originalRates = {}, allowEmpty = false, noTarget = false, onChange = () => {} }) {
+    constructor(config, { purpose, params = () => ({}), targetName = t("required"), targetLabel = "", originalRates = {}, allowEmpty = false, noTarget = false, draft = null, onChange = () => {} }) {
         this.id = `payment-${++serial}`;
-        Object.assign(this, { config, ratesToken: config.rates_token, options: { purpose, params, targetName, targetLabel, originalRates, allowEmpty, noTarget, onChange } });
+        Object.assign(this, { config, ratesToken: config.rates_token, options: { purpose, params, targetName, targetLabel, originalRates, allowEmpty, noTarget, draft, onChange } });
+        const kept = draft?.part("payment", () => ({ lines: this.lines, idempotencyKey: this.idempotencyKey }));
+        if (kept) Object.assign(this, { lines: kept.lines.filter(({ currencyId }) => this.#currencies.some(({ id }) => Number(id) === currencyId)), idempotencyKey: kept.idempotencyKey });
     }
 
     mount(holder) {
@@ -81,7 +84,7 @@ export class SplitPayment {
         onPress(this.#root, {
             add: () => this.#add(),
             remove: (button) => this.#remove(Number(button.closest("[data-row]").dataset.row)),
-            rates: () => openRateModal(),
+            rates: () => topPlace().go("rates"),
             retry: () => this.check(0),
             close: ({ dataset }) => this.#closeWith(Number(dataset.currencyId), Number(dataset.amount)),
         });
@@ -180,6 +183,7 @@ export class SplitPayment {
     check(delay = 300) {
         clearTimeout(this.#timer);
         this.isLoading = true;
+        this.options.draft?.save();
         this.#renderResult();
         this.options.onChange(this);
         this.#timer = setTimeout(() => this.#ask(), delay);

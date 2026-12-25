@@ -7,41 +7,34 @@ import { modal } from "./shared/dialog.js";
 import { checkHtml, fieldHtml, formActions, formAlert, optionsHtml, requireFilled, setAlert } from "./shared/form.js";
 import { dateText, dayValue, timeText } from "./shared/format.js";
 import { fold, folds } from "./shared/fold.js";
-import { badge, loading, onPress, showFailed, table } from "./shared/parts.js";
+import { badge, onPress, showFailed, table } from "./shared/parts.js";
 import { common, esc, translator } from "./shared/text.js";
 import { toast } from "./shared/toast.js";
 
 const t = translator("clients");
 
 /** context = { client, back, done }: see client-details.js. */
-export async function openBookingSessions(booking, context) {
+export async function openBookingSessions(place, booking, context) {
     const title = `${t("sessions_modal_title")}: ${booking.package_name ?? ""}`;
-    modal.show(title, loading(), { back: context.back });
-    const { version } = modal;
-
-    try {
-        const { data } = await OperationsAPI.getBookingSessions(booking.id);
-        if (version === modal.version) show(booking, title, data, context);
-    } catch (error) {
-        if (version === modal.version) showFailed(modal.body, error, () => openBookingSessions(booking, context), t("sessions_load_failed"));
-    }
+    const { data } = await modal.load(place, title, () => OperationsAPI.getBookingSessions(booking.id), { back: context.back, text: t("sessions_load_failed") });
+    show(place, booking, title, data, context);
 }
 
-function show(booking, title, rows, context) {
+function show(place, booking, title, rows, context) {
     /** Classes found for adding, and the ones already chosen. */
     let found = [];
-    const added = [];
+    let added = [];
     let request = 0;
 
     const body = modal.show(title, `<form novalidate class="space-y-5">
         ${formAlert()}
         ${rows.length ? table(t("sessions_modal_title"), ["class", "when", "status", "change"].map((column) => t(`sessions_col_${column}`)), rows.map(rowCells), { first: 8 }) : `<p class="card empty">${esc(t("sessions_empty"))}</p>`}
         ${folds([fold("sessions.add", esc(t("add_title")), `<div class="space-y-4">
-            ${classFiltersHtml("add", { date: dayValue() })}
+            ${classFiltersHtml("add", { date: place.params.date ?? dayValue() })}
             <div data-found data-list class="max-h-72 space-y-2 overflow-y-auto"></div>
             </div>`, { isOpen: !rows.length })])}
         <ul data-added class="space-y-2 empty:hidden"></ul>
-        ${formActions()}</form>`, { back: context.back });
+        ${formActions()}</form>`, { place, back: context.back });
     const form = body.querySelector("form");
     const foundHolder = form.querySelector("[data-found]");
 
@@ -73,18 +66,27 @@ function show(booking, title, rows, context) {
             if (added.some((other) => other.id === item.id)) return;
             added.push({ id: item.id, label: item.label, status: form.querySelector(`[data-add-status="${item.id}"]`).value });
             drawAdded();
+            draft.save();
         },
         "take-back": ({ dataset }) => {
             added.splice(Number(dataset.index), 1);
             drawAdded();
+            draft.save();
         },
     });
     form.addEventListener("change", ({ target }) => {
         const override = form.querySelector(`[data-override="${target.dataset.change}"]`);
         if (override) override.hidden = target.value !== "cancelled";
     });
-    wireClassFilters(body, search);
-    modal.watch(form);
+    wireClassFilters(body, search, { place, date: dayValue() });
+    const draft = modal.watch(form);
+    const chosen = draft.part("added", () => added);
+    // Once the form is known as it was: chosen classes are a change.
+    draft.restored.then(() => {
+        added = chosen ?? added;
+        drawAdded();
+    });
+    place.opens({});
 
     form.addEventListener("submit", (event) => {
         event.preventDefault();
@@ -141,13 +143,13 @@ const foundHtml = (item) => `<div class="well flex flex-wrap items-center justif
         <button type="button" data-do="add" data-id="${item.id}" aria-label="${esc(`${common("add_row")}: ${item.label}`)}" class="btn">${esc(common("add_row"))}</button></div></div>`;
 
 /** When the package was bought and when it ends. */
-export function openBookingDates(booking, context) {
+export function openBookingDates(place, booking, context) {
     const field = (name, more = {}) => fieldHtml({ prefix: "booking", name, type: "date", label: t(`edit_${name}`), value: booking[name] ?? "", ...more });
     const form = modal.show(`${t("edit_modal_title")}: ${booking.package_name ?? ""}`, `<form novalidate class="space-y-5">
         ${formAlert()}
         <p class="text-muted">${esc(t("edit_hint"))}</p>
         <div class="grid gap-4 md:grid-cols-2">${field("purchased_at", { required: true })}${field("expires_at")}</div>
-        ${formActions()}</form>`, { back: context.back }).querySelector("form");
+        ${formActions()}</form>`, { place, back: context.back }).querySelector("form");
 
     modal.watch(form);
     form.addEventListener("submit", (event) => {

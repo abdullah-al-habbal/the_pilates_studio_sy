@@ -1,5 +1,6 @@
 // public/js/operations/modules/notifications.js
 
+import { Draft } from "./shared/draft.js";
 import { missingFields, sendForm, showProblems } from "./shared/form.js";
 import { timeText } from "./shared/format.js";
 import { clientSource, lookupHtml, wireLookup } from "./shared/lookup.js";
@@ -9,12 +10,13 @@ import { toast } from "./shared/toast.js";
 
 const t = translator("notifications");
 
-export function initNotificationsTab() {
+export function initNotificationsTab(place) {
     const form = document.getElementById("notification-form");
     const picker = document.getElementById("notif-user-picker");
     const chosenList = document.getElementById("notif-selected-users");
     /** The clients chosen: id → name. */
-    const chosen = new Map();
+    const draft = new Draft(form, place);
+    const chosen = new Map(draft.part("recipients", () => [...chosen]));
 
     const drawChosen = () => {
         chosenList.innerHTML = chosen.size ? [...chosen].map(([id, name]) => `<span class="badge inline-flex max-w-full items-center gap-1 pe-0!" data-tone="info">
@@ -33,6 +35,7 @@ export function initNotificationsTab() {
             showProblems(form, {});
             form.querySelector('[data-error-for="user_ids"]').textContent = "";
             drawChosen();
+            draft.save();
         },
     });
     chosenList.addEventListener("click", (event) => {
@@ -40,6 +43,7 @@ export function initNotificationsTab() {
         if (!button) return;
         chosen.delete(Number(button.dataset.removeUser));
         drawChosen();
+        draft.save();
         document.getElementById("notif-user-search").focus();
     });
     drawChosen();
@@ -57,12 +61,15 @@ export function initNotificationsTab() {
 
         sendForm(form, async () => {
             const { data } = await OperationsAPI.sendNotification(payload);
+            draft.drop();
             showResult(payload, data ?? {});
         }, (error) => {
             document.getElementById("notif-results-panel").innerHTML = notice(`${t("dispatch_failed")}. ${problemText(error, "")}`, "danger");
             return false; // The form says it too, beside the field when there is one.
         });
     });
+    draft.restore();
+    place.opens({});
 }
 
 function showResult(payload, { dispatched = 0, total_users: found = 0, failed = 0, reason = "" }) {

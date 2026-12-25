@@ -15,11 +15,10 @@ const t = translator("clients");
 const COLUMNS = ["client", "phone", "status", "current_package", "sessions", ""].map((column) => column && t(`table_${column}`));
 const TONES = { active: "success", frozen: "info", deactivated: "muted" };
 
-export function initClientsTab({ params }) {
+export function initClientsTab(place) {
     const ranking = document.getElementById("clients-ranking");
     const list = new List("clients", {
-        address: "clients",
-        params,
+        place,
         columns: COLUMNS.length,
         source: OperationsAPI.getClients,
         item: rowHtml,
@@ -34,8 +33,12 @@ export function initClientsTab({ params }) {
         if (filter) list.set({ filter: list.value("filter") === filter ? "" : filter });
     });
     const onChanged = () => list.load();
-    onPress(list.root, { open: ({ dataset }) => openClient(Number(dataset.id), onChanged) });
-    document.querySelector("[data-client-add]").addEventListener("click", () => openNewClient(onChanged));
+    onPress(list.root, { open: ({ dataset }) => place.go(dataset.id) });
+    document.querySelector("[data-client-add]").addEventListener("click", () => place.go("new"));
+    place.opens({
+        id: (at, id) => openClient(at, id, onChanged),
+        new: (at) => openNewClient(at, onChanged),
+    });
     list.load();
 }
 
@@ -54,7 +57,7 @@ function rowHtml(client) {
     ]);
 }
 
-function openNewClient(onChanged) {
+function openNewClient(place, onChanged) {
     const field = (name, options = {}) => fieldHtml({ prefix: "client", name, label: t(`field_${name}`), ...options });
     const form = modal.show(t("add_client_title"), `<form novalidate class="space-y-5">
         ${formAlert()}
@@ -65,7 +68,7 @@ function openNewClient(onChanged) {
             ${field("date_of_birth", { type: "date", attributes: `data-max-date="${dayValue()}"` })}
         </div>
         ${field("password", { dir: "ltr", hint: t("password_hint") })}
-        ${formActions({ save: t("create_client") })}</form>`).querySelector("form");
+        ${formActions({ save: t("create_client") })}</form>`, { place }).querySelector("form");
 
     modal.watch(form);
     form.addEventListener("submit", (event) => {
