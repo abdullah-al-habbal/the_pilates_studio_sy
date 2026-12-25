@@ -23,6 +23,8 @@ use App\Models\StaticPage;
 use App\Models\User;
 use App\Models\WaitlistEntry;
 use App\Notifications\UrgentVacancyNotification;
+use App\Support\Time\StudioTime;
+use Carbon\CarbonImmutable;
 use Database\Seeders\AppSettingSeeder;
 use Database\Seeders\TestimonialSeeder;
 use Illuminate\Contracts\Console\Kernel;
@@ -61,7 +63,7 @@ AppNotification::query()->create(['user_id' => User::factory()->create(['fullnam
 User::factory()->mainAdmin()->create(['fullname' => 'Browser Main', 'email' => 'main@example.test', 'password' => 'password']);
 $staff = User::factory()->admin()->create(['fullname' => 'Browser Admin', 'email' => 'browser@example.test', 'password' => 'password']);
 foreach (['Reformer Foundations', '<b>Tower</b>'] as $title) {
-    $staff->notify(new UrgentVacancyNotification('Urgent: a spot opened close to class time', "{$title} on Dec 25, 2026 at 6:00 PM has a free spot and 2 client(s) waiting.", '/admin/scheduler', 'Open scheduler'));
+    $staff->notify(new UrgentVacancyNotification('Urgent: a spot opened close to class time', "{$title} on Dec 25, 2026 at 6:00 PM has a free spot and 2 client(s) waiting.", '/admin/operations#schedule', 'Open the schedule'));
 }
 
 // Studio and sales records, long names included so that wrapping is really tested.
@@ -117,3 +119,41 @@ Booking::factory()->frozen()->create([...$base, 'user_id' => User::factory()->cr
 Booking::factory()->create(['user_id' => User::factory()->create(['fullname' => 'Pending Client'])->id, 'package_id' => $package->id, 'status' => 'pending_payment', 'paid_amount' => null, 'currency_id' => null, 'purchased_at' => now()]);
 ClubExpense::factory()->create(['currency_id' => $base['currency_id'], 'category_id' => ClubExpenseCategory::factory(), 'recorded_by' => $staff->id]);
 Classes::withoutEvents(fn () => Classes::factory()->create(['title' => ['en' => 'Deleted Class', 'ar' => 'حصة محذوفة'], 'status' => 'inactive', 'instructor_id' => $class->instructor_id, 'class_category_id' => $class->class_category_id]))->delete();
+
+// schedule.mjs: a class that has begun, a full one with a queue tomorrow and one beside it, a day with a second page.
+$now = StudioTime::now();
+$person = function (string $name, int $credits = 4) use ($package): User {
+    $user = User::factory()->create(['fullname' => $name]);
+    if ($credits > 0) {
+        Booking::factory()->create(['user_id' => $user->id, 'package_id' => $package->id, 'status' => 'active', 'remaining_credits' => $credits, 'expires_at' => now()->addYear()]);
+    }
+
+    return $user;
+};
+$lesson = function (string $en, string $ar, CarbonImmutable $day, string $start, string $end, int $spots, array $seats = []) use ($person): ClassSession {
+    $class = Classes::withoutEvents(fn () => Classes::factory()->create(['instructor_id' => Instructor::query()->value('id'), 'class_category_id' => ClassCategory::query()->value('id'), 'title' => ['en' => $en, 'ar' => $ar], 'total_spots' => $spots]));
+    $session = ClassSession::factory()->create(['class_id' => $class->id, 'date' => $day->toDateString(), 'start_time' => $start, 'end_time' => $end, 'total_spots' => $spots]);
+    foreach ($seats as $name) {
+        BookingSession::factory()->create(['booking_id' => $person($name)->bookings()->value('id'), 'class_session_id' => $session->id, 'status' => 'reserved']);
+    }
+
+    return $session;
+};
+$lesson('Flow Now', 'تدفق الآن', $now, max('00:00:00', $now->hour ? $now->subMinutes(10)->toTimeString() : '00:00:00'), '23:59:59', 4, ['Seat One', 'Seat Two']);
+$full = $lesson('Full Tower', 'البرج الممتلئ', $now->addDay(), '09:00:00', '10:00:00', 1, ['Tower Guest']);
+$beside = $lesson('Beside Tower', 'بجانب البرج', $now->addDay(), '09:30:00', '10:30:00', 1, ['Beside Guest']);
+foreach ([[$full, 'Waiting Without', 0], [$full, 'Waiting First', 4], [$full, 'Waiting Second', 4], [$beside, 'Overlap Client', 4]] as $order => [$session, $name, $credits]) {
+    WaitlistEntry::factory()->create(['class_session_id' => $session->id, 'user_id' => $person($name, $credits)->id, 'joined_at' => now()->subHours(9 - $order)]);
+}
+foreach (range(1, 12) as $number) {
+    ClassSession::factory()->create(['class_id' => $full->class_id, 'date' => $now->addDays(3)->toDateString(), 'start_time' => sprintf('%02d:00:00', 7 + $number), 'end_time' => sprintf('%02d:50:00', 7 + $number), 'total_spots' => 8]);
+}
+// links.mjs: a queue with a place, and a spot that somebody waiting can take.
+$queued = $lesson('Queue Open', 'قائمة مفتوحة', $now->addDays(2), '09:00:00', '10:00:00', 2, ['Queue Guest', 'Second Guest']);
+$vacant = $lesson('Spot Open', 'مقعد شاغر', $now->addDays(2), '12:00:00', '13:00:00', 3, ['Spot Guest']);
+foreach ([[$queued, 'Queue Waiting'], [$vacant, 'Spot Waiting']] as [$session, $name]) {
+    WaitlistEntry::factory()->create(['class_session_id' => $session->id, 'user_id' => $person($name)->id, 'joined_at' => now()->subHour()]);
+}
+$lesson('Cancelled Barre', 'بار ملغى', $now->addDay(), '12:00:00', '13:00:00', 5)->update(['status' => 'cancelled']);
+
+echo "seeded\n"; // run.sh waits for it

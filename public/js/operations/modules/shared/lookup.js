@@ -193,6 +193,13 @@ export async function clientSource(search, _page, cursor) {
     };
 }
 
+/** Clients who can be added to a class of the schedule: `purpose` is walkin or waitlist. `skip()` answers ids to leave out. */
+export const peopleSource = (sessionId, purpose, skip = () => []) => async (search, page) => {
+    const { data, meta: { pagination } } = await OperationsAPI.findSchedulePeople(sessionId, { for: purpose, search, page, except: skip().join(",") || null });
+
+    return { items: data.map((user) => ({ value: user.id, label: user.fullname ?? "—", hint: user.phone_number })), more: pagination.current_page < pagination.total_pages };
+};
+
 /** `instructor` or `category` of a class. */
 export const classOptionSource = (type) => async (search, page) => {
     const { data, meta: { pagination } } = await OperationsAPI.searchClassOptions(type, { search, page });

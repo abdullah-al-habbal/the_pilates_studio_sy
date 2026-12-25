@@ -21,6 +21,9 @@ const written = (value, options) => {
 /** 25 Dec 2026 */
 export const dateText = (value) => written(value, { day: "numeric", month: "short", year: "numeric" });
 
+/** Friday, 25 December 2026 */
+export const longDateText = (value) => written(value, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
 /** 25 Dec 2026, 9:05 AM */
 export const dateTimeText = (value) => {
     const date = value ? parse(value) : null;

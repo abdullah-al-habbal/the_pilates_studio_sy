@@ -11,6 +11,7 @@ import { initFinanceTab } from './finance.js';
 import { initOverviewTab, initReportsTab } from './insights.js';
 import { initNotificationsTab } from './notifications.js';
 import { initRecordsScreen } from './records.js';
+import { initScheduleTab } from './schedule.js';
 import { initSettingsTab } from './settings.js';
 import { startPlaces, topPlace, visit } from './shared/place.js';
 import { markCurrent } from './sidebar.js';
@@ -26,6 +27,7 @@ const SCREENS = {
     notifications: initNotificationsTab,
     overview: initOverviewTab,
     reports: initReportsTab,
+    schedule: initScheduleTab,
     settings: initSettingsTab,
     store: initStoreTab,
     testimonials: initTestimonialsTab,

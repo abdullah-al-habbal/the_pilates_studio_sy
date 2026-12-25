@@ -88,13 +88,14 @@ for (const locale of ["ar", "en"]) {
     }
 }
 await page.keyboard.press("Escape");
-await page.click("#nav-panel a[href$='/admin/scheduler']");
-await page.waitForURL("**/admin/scheduler**");
-check(true, "the menu leads to the scheduler");
-await shot("scheduler");
-await page.click("header a[href$='/admin/operations']");
-await page.waitForURL("**/admin/operations**");
-check(true, "and the scheduler leads back");
+await page.click("#nav-panel [data-tab=schedule]");
+await page.waitForURL("**#schedule/date=**");
+check(true, "the menu leads to the schedule");
+await page.goBack();
+await page.click("header a[href$='#schedule']");
+await page.waitForURL("**#schedule/date=**");
+check(true, "and so does the header");
+await shot("schedule");
 
 // ─── Own account, signing out ─────────────────────────────────────────
 await page.locator("header details[data-menu] summary").last().click();

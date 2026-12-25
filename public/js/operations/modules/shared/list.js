@@ -47,11 +47,12 @@ export class List {
      * item(row, list)   the markup inside one <li>, or the <tr> of a table when `columns` says how many it has
      * place             the place it is on (place.js): its state is kept in the address of that place
      * defaults          filters and sorting that are on without choosing: they stay out of the address
+     * fixed             names of what is always chosen (the day of a schedule): not a filter, and "Reset" keeps it
      * folded            names of the filters in the panel that a button unfolds
      * bulk(list)        what can be done with several: [{ key, label, tone }], and onBulk(key, ids, button)
      */
     constructor(name, options) {
-        Object.assign(this, { name, layout: "space-y-3", itemClass: "card", sizes: PAGE_SIZES, size: 20, columns: 0, place: null, defaults: {}, folded: [], bulk: () => [], onBulk: () => {}, emptyText: common("empty"), failedText: common("load_failed"), summary: null, drawn: () => {} }, options);
+        Object.assign(this, { name, layout: "space-y-3", itemClass: "card", sizes: PAGE_SIZES, size: 20, columns: 0, place: null, defaults: {}, fixed: [], folded: [], bulk: () => [], onBulk: () => {}, emptyText: common("empty"), failedText: common("load_failed"), summary: null, drawn: () => {} }, options);
         this.root = this.#part("list").closest("[data-list-root]") ?? this.#part("list").parentElement;
         this.params = this.#clean(this.place?.params ?? {});
         if (this.place) this.place.onParams = (params) => this.isShown() && this.restore(params);
@@ -109,7 +110,7 @@ export class List {
     }
 
     isFiltered() {
-        return Object.keys(this.params).some((name) => !["page", "per_page", "sort"].includes(name));
+        return Object.keys(this.params).some((name) => !["page", "per_page", "sort", ...this.fixed].includes(name));
     }
 
     /** Without empty values and defaults: that is what the address holds. */
@@ -133,8 +134,9 @@ export class List {
     reset() {
         clearTimeout(this.#timer);
         const { sort, per_page } = this.params;
+        const fixed = Object.fromEntries(this.fixed.map((name) => [name, this.params[name]]));
         this.params = {};
-        const loaded = this.set({ sort: sort ?? this.defaults.sort ?? "", per_page: per_page ?? this.size });
+        const loaded = this.set({ ...fixed, sort: sort ?? this.defaults.sort ?? "", per_page: per_page ?? this.size });
         this.#syncControls();
 
         return loaded;
@@ -172,13 +174,20 @@ export class List {
             // The last row of the last page is gone.
             if (!data.length && pagination.current_page > 1 && pagination.total) return this.set({ page: pagination.total_pages }, { push: false });
             Object.assign(this, { rows: data, meta });
+            // What was left open and the server has chosen (today): from now on the address says it too.
+            if (meta.chosen) {
+                this.params = this.#clean({ ...this.params, ...meta.chosen });
+                this.place?.replace(this.params);
+                this.#syncControls();
+            }
             this.#draw();
         } catch (error) {
             if (isStale()) return;
             // A link with a filter or a page that does not exist: the list without them.
             if (error.status === 422 && Object.keys(this.params).length) {
                 toast(common("link_adjusted"), "info");
-                this.params = {};
+                const wrong = Object.keys(error.errors ?? {}).filter((name) => name in this.params);
+                this.params = wrong.length ? Object.fromEntries(Object.entries(this.params).filter(([name]) => !wrong.includes(name))) : {};
                 this.#syncControls();
                 return this.set({}, { push: false });
             }

@@ -106,7 +106,7 @@ await shot("menu");
 
 // ─── Phones, Arabic ───────────────────────────────────────────────────
 await page.setViewportSize({ width: 375, height: 800 });
-for (const tab of ["clients", "store", "classes", "approvals", "finance", "notifications"]) {
+for (const tab of ["schedule", "clients", "store", "classes", "approvals", "finance", "notifications"]) {
     await open(tab, "ar");
     check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `ar ${tab}: fits a phone`);
     await shot(`ar-phone-${tab}`);

@@ -27,6 +27,10 @@ export function showFailed(holder, error, again, text) {
 export const skeleton = (lines = 3) => `<div aria-hidden="true" class="card space-y-3">${Array.from({ length: lines }, (_, line) =>
     `<div class="skeleton" style="inline-size: ${[40, 85, 60][line % 3]}%"></div>`).join("")}</div>`;
 
+/** How much of something is taken, in percent. The words beside the bar say it. */
+export const meter = (percent, text) => `<span class="block font-semibold tabular-nums">${esc(text)}</span>
+    <span aria-hidden="true" class="meter" data-tone="${percent >= 100 ? "danger" : percent >= 75 ? "warning" : "success"}"><span style="inline-size: ${Number(percent)}%"></span></span>`;
+
 /** Figures with their names: [name, value, tone?]. */
 export const tiles = (figures) => `<dl class="tiles">${figures.map(([name, value, tone]) =>
     `<div class="tile well"><dt>${esc(name)}</dt><dd ${tone ? `class="text-${tone}"` : ""}><bdi>${esc(value)}</bdi></dd></div>`).join("")}</dl>`;

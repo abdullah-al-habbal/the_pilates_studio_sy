@@ -27,8 +27,7 @@
                 </h2>
                 <ul id="nav-{{ $group }}" class="space-y-1">
                     @if ($group === 'main')
-                        {{-- A page of its own, not a [data-tab] (tabs.js would route it). --}}
-                        <x-operations.nav-item key="scheduler" :label="$nav('scheduler_panel')" :href="route('admin.scheduler.index')" :badge="$sessionsToday > 0 ? $sessionsToday : null" :badge-title="$nav('sessions_today')" tone="info" />
+                        <x-operations.nav-item key="schedule" :label="$title('schedule')" :badge="$sessionsToday > 0 ? $sessionsToday : null" :badge-title="$nav('sessions_today')" tone="info" />
                         <x-operations.nav-item key="overview" :label="__('dashboard.operations_ui.insights.overview')" />
                         @can('finance.view-reports')
                             <x-operations.nav-item key="reports" :label="__('dashboard.operations_ui.insights.reports')" :badge="rescue(fn () => app(\App\Services\Reports\BusinessReportService::class)->todayBadge(), '—')" :badge-title="__('dashboard.operations_ui.insights.today_revenue')" tone="success" />

@@ -61,6 +61,6 @@ function entryHtml(entry) {
             ${badge(entry.status_label, TONES[entry.status])}</div>
         <ul class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">${details.map((text) => `<li>${esc(text)}</li>`).join("")}</ul>
         <div class="flex flex-wrap items-center justify-between gap-3">
-            ${entry.session_date ? `<a href="/admin/scheduler?date=${encodeURIComponent(entry.session_date)}&session=${entry.session_id}&tab=waitlist" target="_blank" rel="noopener" class="link">${esc(t("waitlist_open_scheduler"))}</a>` : ""}
+            ${entry.session_date ? `<a href="/admin/operations#schedule/date=${encodeURIComponent(entry.session_date)}/${entry.session_id}/tab=waitlist" class="link link-onward">${esc(t("waitlist_open_scheduler"))}</a>` : ""}
             ${entry.actions.includes("remove") ? `<button type="button" data-do="remove" data-id="${entry.id}" class="btn btn-danger">${esc(t("waitlist_remove"))}</button>` : `<span class="hint">${esc(t("waitlist_no_actions"))}</span>`}</div></li>`;
 }

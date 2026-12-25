@@ -146,6 +146,7 @@ if (part === "records") await records();
 else {
     await clientPlaces();
     await otherPlaces();
+    await schedulePlaces();
     await classPlaces();
     await oddLinks();
 }
@@ -255,6 +256,45 @@ async function otherPlaces() {
     await step("setting: edit from the list", "#settings-list [data-do=edit]");
 }
 
+// ─── The schedule ─────────────────────────────────────────────────────
+
+async function schedulePlaces() {
+    const choose = (count) => () => page.evaluate((value) => document.querySelector("#schedule-date")._flatpickr.setDate(value, true), dayIn(count));
+    const inClass = async (name, tab = "") => {
+        await open(`schedule/date=${dayIn(2)}`);
+        await page.locator("#schedule-list tr", { hasText: name }).locator("[data-do=open]").click();
+        await settled();
+        if (tab) await page.click(`${M} [data-tab-key=${tab}]`);
+        await settled();
+    };
+    const names = locale === "ar" ? ["قائمة مفتوحة", "مقعد شاغر"] : ["Queue Open", "Spot Open"];
+
+    await open("schedule");
+    await step("schedule: a day", choose(3));
+    await step("schedule: page 2", "#schedule-pages [data-way=next]");
+    await step("schedule: instructor", async () => page.selectOption("#schedule-instructor_id", { index: 1 }));
+    await open("schedule");
+    await step("schedule: class", "#schedule-list [data-do=open]");
+    await step("schedule: waitlist", `${M} [data-tab-key=waitlist]`);
+    await page.goBack();
+    await settled();
+    await step("schedule: capacity", `${M} [data-do=capacity]`);
+    await page.goBack();
+    await settled();
+    await step("schedule: walk-ins", `${M} [data-do=walkin]`);
+    await step("schedule: new client", `${M} [data-do=new]`);
+    await inClass(names[0], "waitlist");
+    await step("schedule: join", `${M} [data-do=join]`);
+    await page.goBack();
+    await settled();
+    await step("schedule: remove", `${M} [data-do=remove]`);
+    await inClass(names[1], "waitlist");
+    await step("schedule: assign", `${M} [data-do=assign]`);
+    await page.goBack();
+    await settled();
+    await step("schedule: assign the next", `${M} [data-do=assign-next]`);
+}
+
 // ─── Classes, and the page of one class ───────────────────────────────
 
 async function classPlaces() {
@@ -314,7 +354,7 @@ async function classPlaces() {
 
 async function oddLinks() {
     const says = () => page.waitForSelector(".toast", { timeout: 4000 }).then(() => true, () => false);
-    for (const address of ["clients/999999", "clients/zzz", "nowhere", "clients/1/nothing", "classes/edit:999999", "store/sell:999999", "settings/edit:999999", "approvals/reject:999999", "users/999999", "classes/bulk-delete/ids=999999", "testimonials/bulk-delete", "clients/page=abc"]) {
+    for (const address of ["clients/999999", "clients/zzz", "nowhere", "clients/1/nothing", "classes/edit:999999", "store/sell:999999", "settings/edit:999999", "approvals/reject:999999", "users/999999", "schedule/999999", "schedule/zzz", "classes/bulk-delete/ids=999999", "testimonials/bulk-delete", "clients/page=abc"]) {
         await page.goto("about:blank"); // Else it is the same page, whose address is corrected before it is loaded again.
         await page.goto(`${BASE}/admin/operations#${address}`);
         const isSaid = await says();

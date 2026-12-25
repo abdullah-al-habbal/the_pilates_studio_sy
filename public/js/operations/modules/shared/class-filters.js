@@ -16,6 +16,16 @@ async function classOptions() {
     return { instructor: options(data.instructors, t("all_instructors")), category: options(data.categories, t("all_categories")) };
 }
 
+/** Fills the two dropdowns; `chosen(name)` says what each one shows. */
+export async function fillClassFilters(selects, chosen = (name) => selects[name].value) {
+    try {
+        const options = await classOptions();
+        Object.entries(selects).forEach(([name, select]) => { select.innerHTML = optionsHtml(options[name], chosen(name)); });
+    } catch (error) {
+        toast(problemText(error), "error");
+    }
+}
+
 /** The controls have no `name`: they are not part of the form around them. `from` and `until` limit the day. */
 export const classFiltersHtml = (prefix, { date = "", from = "", until = "" } = {}) => `<div data-class-filters class="toolbar">
     <div data-filter-field><label for="${prefix}-date" class="label">${esc(t("date"))}</label>
@@ -43,8 +53,6 @@ export function wireClassFilters(root, onChange, { place = null, date = "" } = {
     controls.filter((control) => control.localName === "select" && place?.params[control.dataset.classFilter]).forEach((select) => {
         select.append(new Option("…", place.params[select.dataset.classFilter], true, true));
     });
-    classOptions().then((options) => controls.filter((control) => control.localName === "select").forEach((select) => {
-        select.innerHTML = optionsHtml(options[select.dataset.classFilter], select.value);
-    })).catch((error) => toast(problemText(error), "error"));
+    fillClassFilters(Object.fromEntries(controls.filter((control) => control.localName === "select").map((select) => [select.dataset.classFilter, select])));
     tell();
 }

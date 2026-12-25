@@ -56,9 +56,9 @@ const OperationsAPI = (() => {
         getClients: (params = {}) => request(`${BASE}/clients?${query(params)}`),
         getClientsCursor: (search = "", cursor = null) => request(`${BASE}/clients?${query({ search, per_page: 20, pagination: "cursor", cursor })}`),
         createClient: (payload) => request(`${BASE}/clients`, "POST", payload),
+        checkClientContact: (field, value) => request(`${BASE}/clients/contact?${query({ field, value })}`),
         getClientDetails: (userId) => request(`${BASE}/clients/${userId}/details`),
         getClientWaitlists: (userId) => request(`${BASE}/clients/${userId}/waitlists`),
-        removeFromWaitlist: (sessionId, entryId) => request(`/admin/scheduler/sessions/${sessionId}/waitlist/${entryId}`, "DELETE"),
 
         getPackages: (params = {}) => request(`${BASE}/packages?${query(params)}`),
         assignPackage: (userId, packageId, payment) => pay(`${BASE}/packages/${packageId}/assign`, { user_id: userId }, payment),
@@ -126,8 +126,20 @@ const OperationsAPI = (() => {
         setPrimaryClassImage: (classId, imageId) => request(`${BASE}/classes/${classId}/images/${imageId}/primary`, "POST"),
         saveClassSession: (classId, sessionId, payload) => request(`${BASE}/classes/${classId}/sessions${sessionId ? `/${sessionId}` : ""}`, sessionId ? "PUT" : "POST", payload),
         deleteClassSession: (classId, sessionId) => request(`${BASE}/classes/${classId}/sessions/${sessionId}`, "DELETE"),
-        getSchedulerSessions: (date, instructorId = null, categoryId = null) =>
-            request(`/admin/scheduler/sessions?${query({ date, page: 1, per_page: 50, instructor_id: instructorId, category_id: categoryId })}`),
+
+        // ─── The schedule: classes of a day, one class, its waitlist ─────
+        getSchedule: (params = {}) => request(`${BASE}/schedule?${query(params)}`),
+        getScheduledDays: (from, until) => request(`${BASE}/schedule/days?${query({ from, until })}`),
+        getScheduleSession: (sessionId) => request(`${BASE}/schedule/${sessionId}`),
+        findSchedulePeople: (sessionId, params) => request(`${BASE}/schedule/${sessionId}/people?${query(params)}`),
+        markAttendance: (sessionId, seatId, status) => request(`${BASE}/schedule/${sessionId}/attendance/${seatId}`, "POST", { status }),
+        changeSessionCapacity: (sessionId, payload) => request(`${BASE}/schedule/${sessionId}/capacity`, "POST", payload),
+        addWalkIns: (sessionId, userIds) => request(`${BASE}/schedule/${sessionId}/walk-ins`, "POST", { user_ids: userIds }),
+        addNewWalkIn: (sessionId, payload) => request(`${BASE}/schedule/${sessionId}/walk-ins/new`, "POST", payload),
+        getSessionWaitlist: (sessionId) => request(`${BASE}/schedule/${sessionId}/waitlist`),
+        addToWaitlist: (sessionId, payload) => request(`${BASE}/schedule/${sessionId}/waitlist`, "POST", payload),
+        assignWaitlistSeat: (sessionId, entryId = null) => request(`${BASE}/schedule/${sessionId}/waitlist/assign`, "POST", { entry_id: entryId }),
+        removeFromWaitlist: (sessionId, entryId) => request(`${BASE}/schedule/${sessionId}/waitlist/${entryId}`, "DELETE"),
 
         // ─── Records screens: `path` is the screen, "/12", "/12/action"… ─
         records: (path, method = "GET", body = null) => request(`${BASE}/records/${path}`, method, body),

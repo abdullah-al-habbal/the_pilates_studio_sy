@@ -19,7 +19,7 @@
 
     {{-- modules/tabs.js shows one of these. A screen the admin may not open has no template. --}}
     @foreach ([
-        'clients' => null, 'store' => null, 'finance' => null, 'classes' => null, 'notifications' => null, 'overview' => null, 'records' => null,
+        'schedule' => null, 'clients' => null, 'store' => null, 'finance' => null, 'classes' => null, 'notifications' => null, 'overview' => null, 'records' => null,
         'approvals' => 'finance.approve-expenses', 'reports' => 'finance.view-reports', 'settings' => 'settings.manage', 'testimonials' => 'testimonials.manage',
     ] as $tab => $gate)
         @if ($gate === null || Gate::allows($gate))

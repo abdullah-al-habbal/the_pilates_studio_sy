@@ -134,6 +134,47 @@ function initializePickers(root = document) {
     inputs.forEach(initializePicker);
 }
 
+/**
+ * Marks days in the calendar of one field. load(from, until) answers the marked days (Y-m-d) of what the calendar shows;
+ * `label` says to screen readers what the mark means. Any day can be chosen, also while the marks are loading or when
+ * they could not be loaded: then the calendar says so. Answers { forget }: for "Refresh".
+ */
+export function markDays(input, load, { label, failedText }) {
+    initializePicker(input);
+    const picker = input._flatpickr;
+    if (!picker) return { forget: () => {} };
+
+    const answers = new Map();
+    let newest = 0;
+    const word = document.createElement('p');
+    word.setAttribute('role', 'status');
+    word.className = 'hint empty:hidden px-3 pb-2 text-danger';
+    picker.calendarContainer.append(word);
+
+    const mark = async () => {
+        const days = [...picker.days.children];
+        const dayOf = ({ dateObj }) => picker.formatDate(dateObj, 'Y-m-d');
+        const [from, until] = [dayOf(days[0]), dayOf(days.at(-1))];
+        const request = ++newest;
+        word.textContent = '';
+        if (!answers.has(from)) answers.set(from, load(from, until));
+        try {
+            const marked = await answers.get(from);
+            // The calendar draws its days anew with every month and choice.
+            if (request === newest) [...picker.days.children].filter((day) => marked.includes(dayOf(day)) && !('marked' in day.dataset)).forEach((day) => {
+                day.dataset.marked = '';
+                day.setAttribute('aria-label', `${day.getAttribute('aria-label')}, ${label}`);
+            });
+        } catch {
+            answers.delete(from);
+            if (request === newest) word.textContent = failedText;
+        }
+    };
+    ['onOpen', 'onMonthChange', 'onYearChange', 'onValueUpdate'].forEach((event) => picker.config[event].push(mark));
+
+    return { forget: () => answers.clear() };
+}
+
 let observer = null;
 
 export function observePickers() {

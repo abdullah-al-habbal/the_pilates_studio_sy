@@ -63,7 +63,7 @@ final readonly class WaitlistAdminAlertService
                     'time' => StudioTime::clock($session->start_time),
                     'waiting' => $vacancy->waiting_count_at_open,
                 ]),
-                url: '/admin/scheduler?date=' . ($session->date?->format('Y-m-d') ?? '') . '&session=' . $session->id,
+                url: "/admin/operations#schedule/date={$session->date?->toDateString()}/{$session->id}/tab=waitlist",
                 urlLabel: __('waitlist.admin.open_scheduler'),
             )));
 

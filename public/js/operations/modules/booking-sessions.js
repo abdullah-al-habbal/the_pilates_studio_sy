@@ -50,7 +50,7 @@ function show(place, booking, title, rows, context) {
         const day = date ?? dayValue();
         foundHolder.setAttribute("aria-busy", "true");
         try {
-            const { data } = await OperationsAPI.getSchedulerSessions(day, instructor, category);
+            const { data } = await OperationsAPI.getSchedule({ date: day, instructor_id: instructor, category_id: category, per_page: 100 });
             if (isStale()) return;
             found = data.map((item) => ({ ...item, label: `${item.title}, ${dateText(day)}, ${timeText(item.start_time)}` }));
             foundHolder.innerHTML = found.map(foundHtml).join("") || `<p class="empty">${esc(t("add_none"))}</p>`;

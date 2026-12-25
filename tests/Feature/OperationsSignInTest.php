@@ -169,8 +169,8 @@ final class OperationsSignInTest extends TestCase
         $this->actingAs($this->admin());
 
         $this->get('/admin/operations')->assertOk()
-            ->assertSee('Scheduler panel')
-            ->assertSee('href="' . route('admin.scheduler.index') . '"', false)
+            ->assertSee('data-tab="schedule"', false)
+            ->assertSee('href="' . route('admin.operations.index') . '#schedule"', false)
             ->assertSee(route('admin.profile'), false)
             ->assertSee(route('admin.logout'), false);
         $this->get('/admin/scheduler')->assertOk()->assertSee('href="' . route('admin.operations.index') . '"', false);

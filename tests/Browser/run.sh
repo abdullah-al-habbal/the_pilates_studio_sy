@@ -23,7 +23,7 @@ export CHROME
 # ─── All scripts: build once, then start this file once per script ─────
 if [ -z "${BROWSER_SCRIPT:-}" ]; then
     trap 'rm -rf "$TMP"' EXIT
-    [ $# -gt 0 ] || set -- settings records screens:en screens:ar lists testimonials auth classes flows edges density design:en design:ar \
+    [ $# -gt 0 ] || set -- schedule:en schedule:ar settings records screens:en screens:ar lists testimonials auth classes flows edges density design:en design:ar \
         links:en-desktop links:en-phone links:ar-desktop links:ar-phone \
         links:en-desktop-records links:en-phone-records links:ar-desktop-records links:ar-phone-records
     export BUILD="$TMP/build" LOGS="${LOGS:-$TMP/logs}"
@@ -65,7 +65,9 @@ PHP=(php -d variables_order=EGPCS)
 
 sql "CREATE DATABASE \`$DB\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
 "${PHP[@]}" artisan migrate --force --quiet
-"${PHP[@]}" tests/Browser/seed.php "$DB"
+# The last line it prints: an exception does not always end PHP with an error code.
+SEEDED=$("${PHP[@]}" tests/Browser/seed.php "$DB") || true
+[ "$(tail -n 1 <<<"$SEEDED")" = seeded ] || { echo "Error: the data for the browser tests could not be written."; echo "$SEEDED"; exit 1; }
 
 # Several workers, so that parallel saves really run at the same time.
 (cd public && export PHP_CLI_SERVER_WORKERS=4 && exec "${PHP[@]}" -S "127.0.0.1:$PORT" "$ROOT/vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php") >"$TMP/server.log" 2>&1 &

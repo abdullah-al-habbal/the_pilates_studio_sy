@@ -26,6 +26,7 @@ final readonly class FindPeopleHandler
         $people = $query->isForWaitlist
             ? $this->users->eligibleForWaitlist($query->sessionId, $this->settings->joinRequiresCredits(), $this->settings->maxActivePerUser())
             : $this->users->withoutSeat($query->sessionId);
+        $people->whereKeyNot($query->except);
         DatabaseSearch::apply($people, ['fullname', 'phone_number'], $query->search);
 
         return $people->paginate($query->perPage, ['id', 'fullname', 'phone_number'], 'page', $query->page);

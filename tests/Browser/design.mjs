@@ -68,9 +68,10 @@ const dialog = async (what, opener) => {
 
 await signIn();
 await page.goto(`${BASE}/locale/${locale}`);
-const screens = ["overview", "reports", "clients", "store", "finance", "classes", "notifications", "approvals", "testimonials", "settings"];
+const screens = ["schedule", "overview", "reports", "clients", "store", "finance", "classes", "notifications", "approvals", "testimonials", "settings"];
 const first = (css) => page.locator(css).first();
 const dialogs = {
+    schedule: () => [["session", first("#schedule-list [data-do=open]")]],
     clients: () => [["new client", first("[data-client-add]")], ["client", first("#clients-list [data-do=open]")]],
     store: () => [["sale", first("#store-list [data-do=sell]:not(:disabled)")]],
     finance: () => [["rates", first("[data-action=update-rates]")]],

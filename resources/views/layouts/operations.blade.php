@@ -11,9 +11,9 @@
 <body data-user="{{ auth()->id() }}" class="min-h-screen antialiased">
     <x-operations.header :href="route('admin.operations.index')">
         <x-slot:links>
-            <a href="{{ route('admin.scheduler.index') }}" class="btn">
-                <x-operations.icon name="scheduler" />
-                <span class="whitespace-nowrap max-[399px]:sr-only">{{ __('dashboard.navigation.scheduler') }}</span>
+            <a href="{{ route('admin.operations.index') . '#schedule' }}" class="btn">
+                <x-operations.icon name="schedule" />
+                <span class="whitespace-nowrap max-[399px]:sr-only">{{ __('dashboard.operations_ui.schedule.title') }}</span>
             </a>
         </x-slot:links>
         {{-- Shown only while the browser is offline (main.js). --}}
