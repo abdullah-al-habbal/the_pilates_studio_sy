@@ -11,7 +11,7 @@ use App\Services\Waitlist\WaitlistEligibilityService;
 use App\Services\Waitlist\WaitlistService;
 
 /**
- * The scheduler modal's waitlist tab: whether the session takes new clients right now (and the
+ * The waitlist of a class in the schedule: whether the session takes new clients right now (and the
  * message saying why not), the live queue in order, whether each client could take a seat now,
  * and the session's open vacancies.
  */

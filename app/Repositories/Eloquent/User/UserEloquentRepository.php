@@ -13,7 +13,6 @@ use App\Enums\Waitlist\WaitlistEntryStatusEnum;
 use App\Events\User\UserRegisteredEvent;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\DB;
 
 class UserEloquentRepository
@@ -111,14 +110,6 @@ class UserEloquentRepository
             $user->tokens()->delete();
             $user->forceDelete();
         });
-    }
-
-    public function list(array $filters = []): EloquentCollection
-    {
-        return User::query()
-            ->customers()
-            ->orderBy('fullname')
-            ->get();
     }
 
     public function existsByFieldWithoutDeleted(string $field, mixed $value): bool

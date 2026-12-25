@@ -143,7 +143,7 @@ final class WaitlistDirectBookingTest extends TestCase
     }
 
     #[Test]
-    public function a_scheduler_batch_add_closes_the_entry_and_fills_the_vacancy(): void
+    public function a_schedule_batch_add_closes_the_entry_and_fills_the_vacancy(): void
     {
         [$session, $waiter] = $this->sessionWithOpenVacancy();
         $admin = User::factory()->admin()->create();

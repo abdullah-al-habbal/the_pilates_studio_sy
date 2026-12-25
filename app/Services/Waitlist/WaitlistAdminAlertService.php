@@ -64,7 +64,7 @@ final readonly class WaitlistAdminAlertService
                     'waiting' => $vacancy->waiting_count_at_open,
                 ]),
                 url: "/admin/operations#schedule/date={$session->date?->toDateString()}/{$session->id}/tab=waitlist",
-                urlLabel: __('waitlist.admin.open_scheduler'),
+                urlLabel: __('waitlist.admin.open_schedule'),
             )));
 
             $this->logger->info('[Waitlist] Urgent vacancy alert sent', [

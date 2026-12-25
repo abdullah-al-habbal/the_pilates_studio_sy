@@ -72,13 +72,6 @@ class ClassSessionEloquentRepository
             ->paginate($perPage);
     }
 
-    public function getSchedulerQuery(): Builder
-    {
-        return $this->model->newQuery()
-            ->with(['class.instructor', 'class.category', 'bookingSessions'])
-            ->latest('date');
-    }
-
     public function findById(int $id): ?ClassSession
     {
         return $this->model->newQuery()
@@ -89,20 +82,6 @@ class ClassSessionEloquentRepository
             ])
             ->whereHas('class', fn (Builder $query) => $query->where('status', ClassStatusEnum::ACTIVE->value))
             ->find($id);
-    }
-
-    public function getSessionsByDate($date): Collection
-    {
-        return $this->model->newQuery()
-            ->whereDate('date', $date)
-            ->where('status', 'scheduled')
-            ->with([
-                'class.instructor',
-                'class.category',
-                'bookingSessions.booking.user.bookings' => fn ($q) => $q->where('status', 'active')->where('remaining_credits', '>', 0),
-            ])
-            ->orderBy('start_time')
-            ->get();
     }
 
     public function findOrFail(int $id): ClassSession
@@ -119,7 +98,7 @@ class ClassSessionEloquentRepository
     public function paginateDailySessions(string $date, int $perPage, int $page, ?int $instructorId = null, ?int $categoryId = null): LengthAwarePaginator
     {
         return $this->withScheduleFigures()
-            ->with(['class.instructor', 'bookingSessions'])
+            ->with('class.instructor')
             ->when($instructorId, fn ($q, $id) => $q->whereHas('class', fn ($q) => $q->where('instructor_id', $id)))
             ->when($categoryId, fn ($q, $id) => $q->whereHas('class', fn ($q) => $q->where('class_category_id', $id)))
             ->whereDate('date', $date)
@@ -161,16 +140,6 @@ class ClassSessionEloquentRepository
     {
         $query->where('status', ClassSessionStatusEnum::SCHEDULED->value)
             ->whereHas('class', fn (Builder $class) => $class->where('status', ClassStatusEnum::ACTIVE->value));
-    }
-
-    public function findWithDetails(int $id): ClassSession
-    {
-        return $this->model->newQuery()
-            ->with([
-                'class.instructor',
-                'class.category',
-                'bookingSessions.booking.user',
-            ])->findOrFail($id);
     }
 
     public function countReserved(int $id): int

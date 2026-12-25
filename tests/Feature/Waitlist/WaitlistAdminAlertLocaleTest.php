@@ -44,7 +44,8 @@ final class WaitlistAdminAlertLocaleTest extends TestCase
         $this->assertSame(__('waitlist.admin.urgent_title', [], 'en'), $alert->data['title']);
         $this->assertStringContainsString('Reformer Flow', $alert->data['body']);
         $this->assertStringNotContainsString('ريفورمر', $alert->data['body']);
-        $this->assertSame(__('waitlist.admin.open_scheduler', [], 'en'), $alert->data['url_label']);
+        $this->assertSame(__('waitlist.admin.open_schedule', [], 'en'), $alert->data['url_label']);
+        $this->assertMatchesRegularExpression('~^/admin/operations#schedule/date=\d{4}-\d{2}-\d{2}/\d+/tab=waitlist$~', $alert->data['url']);
 
         // The caller's locale is restored afterwards.
         $this->assertSame('ar', app()->getLocale());

@@ -12,7 +12,7 @@ use Tests\Feature\Waitlist\WaitlistFixtures;
 use Tests\TestCase;
 
 /**
- * Backend bounds that mirror the scheduler/operations form limits.
+ * Backend bounds that mirror the schedule and operations form limits.
  */
 final class AdminRequestBoundsTest extends TestCase
 {

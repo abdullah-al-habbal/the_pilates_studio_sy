@@ -69,7 +69,7 @@ class User extends Authenticatable
 
     // ─── Role helpers ─────────────────────────────────────────────────────────
 
-    /** Who may sign in to the operation panel and the scheduler. */
+    /** Who may sign in to the operation panel. */
     public function canAccessOperations(): bool
     {
         return $this->isAdmin() && $this->isActive();

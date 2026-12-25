@@ -21,7 +21,7 @@ return [
     ],
 
     // Whether a session's waitlist takes new clients (WaitlistSessionStateEnum). Shown to clients
-    // (join refused) and to staff (scheduler waitlist tab), so worded for both.
+    // (join refused) and to staff (the waitlist of a class in the schedule), so worded for both.
     'states' => [
         'open' => 'This class is full. Clients can join its waitlist.',
         'free_spots' => '{1} This class still has 1 free spot, so it can be booked directly. The waitlist opens when the class is full.|[2,*] This class still has :count free spots, so it can be booked directly. The waitlist opens when the class is full.',
@@ -81,30 +81,10 @@ return [
         ],
         'urgent_title' => 'Urgent: a spot opened close to class time',
         'urgent_body' => ':class on :date at :time has a free spot and :waiting client(s) waiting. There is not enough time for automatic offers: contact them and book the spot.',
-        'open_scheduler' => 'Open scheduler',
-        'assign_next' => 'Assign seat to next eligible client',
-        'assign_seat' => 'Assign seat',
-        'offer_expires' => 'Offer expires',
-        'tab' => 'Waitlist',
-        'empty' => 'Nobody is waiting for this class.',
-        'add_client' => 'Add client to waitlist',
+        'open_schedule' => 'Open the schedule',
         'remove' => 'Remove',
         'remove_confirm' => 'Remove this client from the waitlist?',
-        'position' => 'Position',
-        'joined' => 'Joined',
-        'credits' => 'Credits',
-        'eligible' => 'Can take a spot',
-        'not_eligible' => 'No active credits',
-        'added_by_staff' => 'Added by staff',
-        'open_spots' => 'Open spots',
-        'urgent_badge' => 'Urgent spot',
-        'search_placeholder' => 'Search client by name or phone',
-        'select_client' => 'Select an available client from the list.',
-        'no_available_clients' => 'No eligible clients are available to add.',
-        'all_clients_queued' => 'All available clients are already on this waitlist.',
-        'replace' => 'Replace and add',
-        'eligibility_hint' => 'Only non-deleted, active, unfrozen customer accounts with an unexpired package and credits appear when required. Clients at the active waitlist limit, already reserved or queued in this session are hidden; overlapping waitlists remain available for replacement.',
-        // Refusals shown to staff in the scheduler, keyed by ErrorCodeEnum.
+        // Refusals shown to staff in the schedule, keyed by ErrorCodeEnum.
         'errors' => [
             'ALREADY_ON_WAITLIST' => 'This client is already on the waitlist for this class.',
             'WAITLIST_LIMIT_REACHED' => 'This client is already on the most waitlists allowed at the same time. The limit is in App Settings.',
@@ -121,10 +101,8 @@ return [
             'WAITLIST_FULL' => 'This class\'s waitlist is full (it holds as many clients as the class has spots).',
             'WAITLIST_TIME_CONFLICT' => 'This client is already on the waitlist for :class (:time), which overlaps this class. Replace that entry?',
         ],
-        'offer_pending' => 'Spot offered',
         'assign_confirm' => 'Book the free spot for this client? One credit is used from their active package.',
         'assigned' => 'The spot was booked for the client.',
         'no_eligible' => 'No client on this waitlist has an active package with credits.',
-        'failed' => 'The waitlist could not be updated. Try again.',
     ],
 ];

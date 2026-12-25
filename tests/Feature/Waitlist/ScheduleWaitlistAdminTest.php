@@ -17,9 +17,9 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 /**
- * Admin scheduler: the session's waitlist tab, adding and removing clients, and the card badges.
+ * Schedule: the session's waitlist tab, adding and removing clients, and the card badges.
  */
-final class SchedulerWaitlistAdminTest extends TestCase
+final class ScheduleWaitlistAdminTest extends TestCase
 {
     use RefreshDatabase;
     use WaitlistFixtures;

@@ -25,9 +25,9 @@ use Tests\TestCase;
 
 /**
  * The waitlist is always on. What decides whether a session takes new clients is its state, which
- * the scheduler's waitlist tab shows (with the reason) and which every add/join enforces.
+ * the schedule's waitlist tab shows (with the reason) and which every add/join enforces.
  */
-final class SchedulerWaitlistStatesTest extends TestCase
+final class ScheduleWaitlistStatesTest extends TestCase
 {
     use RefreshDatabase;
     use WaitlistFixtures;

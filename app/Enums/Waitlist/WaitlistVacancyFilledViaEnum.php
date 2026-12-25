@@ -12,7 +12,7 @@ enum WaitlistVacancyFilledViaEnum: string
     /** A client claimed a waitlist offer (offer engine, waiting on QA). */
     case WAITLIST_CLAIM = 'waitlist_claim';
 
-    /** Staff reserved the seat (operation panel, scheduler batch, walk-in). */
+    /** Staff reserved the seat (operation panel, the schedule, walk-in). */
     case ADMIN_ASSIGN = 'admin_assign';
 
     /** A client booked the seat through the normal booking flow. */

@@ -19,7 +19,7 @@ use Tests\TestCase;
 
 /**
  * Walk-ins are bookings: both the "existing member" and "new member" paths must follow the
- * session lifecycle, and the scheduler must not offer operations on a deactivated class.
+ * session lifecycle, and the schedule must not offer operations on a deactivated class.
  */
 final class ScheduleWalkInTest extends TestCase
 {
