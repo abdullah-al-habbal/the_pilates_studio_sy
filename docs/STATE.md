@@ -89,6 +89,13 @@ the Scheduler ([features/sign-in.md](features/sign-in.md)). Migration `2026_12_2
 bell and cannot be undone; the deploy runs it, not run on Production. `symfony/html-sanitizer` is now a direct
 dependency. Full suite: 882 passed; `tests/Browser/run.sh`: all passed.
 
+## The address says where someone is (2026-12-25)
+On `dev`, not pushed: refresh, Back, Forward and a copied link keep the place in the Operations panel, down to the dialog and
+its step; what is typed stays in the tab until signing out
+([design system](operations-panel/13-design-system.md#every-place-has-an-address)). The font and the calendar are in the
+project: waiting for other servers was why three browser scripts timed out. No migration. All 21 browser scripts pass on
+the same code; full suite: 961 passed.
+
 ## Results (this snapshot)
 ```csv
 Check,Result

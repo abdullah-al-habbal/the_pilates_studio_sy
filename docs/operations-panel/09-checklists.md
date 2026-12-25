@@ -23,6 +23,7 @@ Copy these into the task for each screen and tick them as you go.
 - [ ] One control per kind of value; limits shown before typing.
 - [ ] Texts in English and Arabic; Arabic layout checked.
 - [ ] Unsaved-changes guard: close, Esc, Back, tab change, reload.
+- [ ] Every dialog and step has an address, and a line in `tests/Browser/links.mjs`; a record that is not there answers 404.
 - [ ] Errors placed on fields; typed text kept; 401, 403, 409, 413, 419 handled.
 - [ ] Conflict detection where two admins can edit the same record.
 - [ ] History of changes where staff need to know who changed what.

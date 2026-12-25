@@ -10,6 +10,8 @@ use App\Models\CenterMerchandiseCategory;
 use App\Models\ClassCategory;
 use App\Models\Classes;
 use App\Models\ClassSession;
+use App\Models\ClubExpense;
+use App\Models\ClubExpenseCategory;
 use App\Models\Currency;
 use App\Models\Instructor;
 use App\Models\Language;
@@ -101,3 +103,17 @@ User::factory()->create(['fullname' => '<img src="x" onerror="window.injected = 
 CenterMerchandise::factory()->create(['name' => ['en' => 'Grip Socks', 'ar' => 'جوارب مانعة للانزلاق'], 'stock_quantity' => 9])
     ->prices()->create(['currency_id' => Currency::query()->where('code', strtoupper((string) config('currency.base_currency')))->value('id'), 'amount' => 12]);
 MerchandiseOrder::factory()->create(['customer_id' => $client->id]);
+
+// links.mjs: one client with everything that can be opened, one frozen, one who has asked for a package, an expense to
+// decide on and a deleted class.
+$base = ['currency_id' => $base, 'paid_amount' => 100];
+$linked = User::factory()->create(['fullname' => 'Linked Client']);
+$paid = Booking::factory()->create([...$base, 'user_id' => $linked->id, 'package_id' => $package->id, 'total_credits' => 8, 'remaining_credits' => 6, 'purchased_at' => now()->subWeek(), 'expires_at' => now()->addYear()]);
+$later = ClassSession::factory()->create(['class_id' => $morning->id, 'date' => now()->addDays(9)->toDateString(), 'start_time' => '09:00:00', 'end_time' => '10:00:00', 'total_spots' => 5]);
+BookingSession::factory()->create(['booking_id' => $paid->id, 'class_session_id' => $later->id, 'status' => 'reserved']);
+WaitlistEntry::factory()->create(['class_session_id' => $session->id, 'user_id' => $linked->id]);
+MerchandiseOrder::factory()->create(['customer_id' => $linked->id, 'merchandise_id' => $item->id, 'currency_id' => $base['currency_id']]);
+Booking::factory()->frozen()->create([...$base, 'user_id' => User::factory()->create(['fullname' => 'Frozen Client'])->id, 'package_id' => $package->id, 'remaining_credits' => 3, 'expires_at' => now()->addYear()]);
+Booking::factory()->create(['user_id' => User::factory()->create(['fullname' => 'Pending Client'])->id, 'package_id' => $package->id, 'status' => 'pending_payment', 'paid_amount' => null, 'currency_id' => null, 'purchased_at' => now()]);
+ClubExpense::factory()->create(['currency_id' => $base['currency_id'], 'category_id' => ClubExpenseCategory::factory(), 'recorded_by' => $staff->id]);
+Classes::withoutEvents(fn () => Classes::factory()->create(['title' => ['en' => 'Deleted Class', 'ar' => 'حصة محذوفة'], 'status' => 'inactive', 'instructor_id' => $class->instructor_id, 'class_category_id' => $class->class_category_id]))->delete();

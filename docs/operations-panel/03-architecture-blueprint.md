@@ -6,7 +6,7 @@ resource name.
 ## Request flow
 
 ```
-Sidebar button (data-tab) → tabs.js loads <template id="tpl-…"> → module init()
+Sidebar button (data-tab) → tabs.js loads <template id="tpl-…"> → module init(place)
   → OperationsAPI (fetch, JSON, CSRF) → route in routes/web/operations/<area>.php
     → Action → FormRequest (authorize + rules) → Command → Handler (transaction) → Service → Repository → Model
   ← JsonResource in business terms ← standard JSON success / error
@@ -35,7 +35,7 @@ History,"`app_setting_audits`, `AppSettingAudit`",Append-only table written in t
 Piece,App Settings example,Rule
 Sidebar entry,`resources/views/admin/operations/partials/sidebar.blade.php`,"A `<button data-tab=""…"">` wrapped in `@can`."
 Template,"`partials/tab-settings.blade.php`, included in `index.blade.php` inside `<template id=""tpl-settings"">`","Static frame only: title, help line, search box, empty containers, a `role=""status""` region. Wrapped in `@can` so unauthorised staff never receive it."
-Tab router,`public/js/operations/modules/tabs.js`,"Add the hash to the allowed list and call the module's init in `loadTab`. Unsaved changes in a dialog are asked about by itself (`leaveDialogs`)."
+Tab router,`public/js/operations/modules/tabs.js`,"Add the screen and its init to `SCREENS`. The init gets its `place`: what is open and how it was left is in the address ([design system](13-design-system.md#every-place-has-an-address))."
 Module,`public/js/operations/modules/settings.js`,"Vanilla ES module: `init…Tab()` plus helpers. Renders what the server returns. Ignores stale responses with a request counter. Escapes every value it inserts."
 API client,`public/js/operations/api.js` (`getSettings`, `getSetting`, `getSettingHistory`, `updateSetting`, `updateSettingImage`),"One method per route. Errors carry `status`, `code` and `errors` so the module can place messages on fields."
 Shared UI,"`public/js/operations/modules/shared/`, `resources/css/operations/`, `resources/views/components/operations/`",Everything a screen shows comes from here: [design system](13-design-system.md). No CSS for one screen.
