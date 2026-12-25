@@ -42,7 +42,7 @@ final class SchedulerWaitlistAdminTest extends TestCase
         $second = $this->waiting($session, $this->client(credits: 0));
         WaitlistVacancy::factory()->create(['class_session_id' => $session->id, 'mode' => WaitlistVacancyModeEnum::URGENT->value]);
 
-        $this->getJson("/admin/scheduler/sessions/{$session->id}/waitlist")
+        $this->getJson("/admin/operations/schedule/{$session->id}/waitlist")
             ->assertOk()
             ->assertJsonPath('data.state', 'open')
             ->assertJsonPath('data.can_add', true)
@@ -62,7 +62,7 @@ final class SchedulerWaitlistAdminTest extends TestCase
         $session = $this->fullSession();
         $client = $this->client();
 
-        $this->postJson("/admin/scheduler/sessions/{$session->id}/waitlist", ['user_id' => $client->id])
+        $this->postJson("/admin/operations/schedule/{$session->id}/waitlist", ['user_id' => $client->id])
             ->assertCreated();
 
         $entry = WaitlistEntry::sole();
@@ -75,7 +75,7 @@ final class SchedulerWaitlistAdminTest extends TestCase
     {
         $session = $this->classSessionAt(2);
 
-        $this->postJson("/admin/scheduler/sessions/{$session->id}/waitlist", ['user_id' => $this->client()->id])
+        $this->postJson("/admin/operations/schedule/{$session->id}/waitlist", ['user_id' => $this->client()->id])
             ->assertStatus(422)
             ->assertJsonPath('code', 'WAITLIST_NOT_AVAILABLE')
             ->assertJsonPath('errors.waitlist.0', trans_choice('waitlist.states.free_spots', 2, ['count' => 2]));
@@ -87,7 +87,7 @@ final class SchedulerWaitlistAdminTest extends TestCase
         $session = $this->fullSession();
         $entry = $this->waiting($session);
 
-        $this->deleteJson("/admin/scheduler/sessions/{$session->id}/waitlist/{$entry->id}")->assertOk();
+        $this->deleteJson("/admin/operations/schedule/{$session->id}/waitlist/{$entry->id}")->assertOk();
 
         $entry->refresh();
         $this->assertSame(WaitlistEntryStatusEnum::REMOVED, $entry->status);
@@ -100,7 +100,7 @@ final class SchedulerWaitlistAdminTest extends TestCase
         $entry = $this->waiting($this->fullSession());
         $other = $this->fullSession();
 
-        $this->deleteJson("/admin/scheduler/sessions/{$other->id}/waitlist/{$entry->id}")->assertNotFound();
+        $this->deleteJson("/admin/operations/schedule/{$other->id}/waitlist/{$entry->id}")->assertNotFound();
         $this->assertSame(WaitlistEntryStatusEnum::WAITING, $entry->refresh()->status);
     }
 
@@ -110,7 +110,7 @@ final class SchedulerWaitlistAdminTest extends TestCase
         $session = $this->fullSession();
         $this->actingAs($this->client());
 
-        $this->getJson("/admin/scheduler/sessions/{$session->id}/waitlist")->assertForbidden();
+        $this->getJson("/admin/operations/schedule/{$session->id}/waitlist")->assertForbidden();
     }
 
     #[Test]
@@ -121,7 +121,7 @@ final class SchedulerWaitlistAdminTest extends TestCase
         $this->waiting($session);
         WaitlistVacancy::factory()->create(['class_session_id' => $session->id, 'mode' => WaitlistVacancyModeEnum::URGENT->value]);
 
-        $response = $this->getJson('/admin/scheduler/sessions?date=' . $session->date->format('Y-m-d') . '&page=1&per_page=10')->assertOk();
+        $response = $this->getJson('/admin/operations/schedule?date=' . $session->date->format('Y-m-d') . '&page=1&per_page=10')->assertOk();
 
         $card = collect($response->json('data.items') ?? $response->json('data.data') ?? $response->json('data'))
             ->firstWhere('id', $session->id);
@@ -129,7 +129,7 @@ final class SchedulerWaitlistAdminTest extends TestCase
         $this->assertSame(2, $card['waitlist_count']);
         $this->assertTrue($card['has_urgent_vacancy']);
 
-        $this->getJson("/admin/scheduler/sessions/{$session->id}")
+        $this->getJson("/admin/operations/schedule/{$session->id}")
             ->assertOk()
             ->assertJsonPath('data.waitlist_count', 2);
     }
@@ -137,11 +137,11 @@ final class SchedulerWaitlistAdminTest extends TestCase
     #[Test]
     public function session_details_returns_not_found_for_a_missing_session(): void
     {
-        $this->getJson('/admin/scheduler/sessions/999999')
+        $this->getJson('/admin/operations/schedule/999999')
             ->assertNotFound()
             ->assertJsonPath('success', false)
-            ->assertJsonPath('code', 'NOT_FOUND')
-            ->assertJsonPath('message', __('dashboard.scheduler_ui.modal_errors.session_not_found'));
+            ->assertJsonPath('code', 'RESOURCE_NOT_FOUND')
+            ->assertJsonPath('message', __('dashboard.operations_ui.schedule.errors.gone'));
     }
 
     #[Test]
@@ -149,7 +149,7 @@ final class SchedulerWaitlistAdminTest extends TestCase
     {
         $session = $this->fullSession();
 
-        $this->getJson("/admin/scheduler/sessions/{$session->id}")
+        $this->getJson("/admin/operations/schedule/{$session->id}")
             ->assertOk()
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.id', $session->id);
@@ -174,7 +174,7 @@ final class SchedulerWaitlistAdminTest extends TestCase
         $queued = $this->client();
         $this->waiting($session, $queued);
 
-        $ids = collect($this->getJson("/admin/scheduler/users?session_id={$session->id}&purpose=waitlist")
+        $ids = collect($this->getJson("/admin/operations/schedule/{$session->id}/people?for=waitlist")
             ->assertOk()->json('data'))->pluck('id');
 
         $this->assertTrue($ids->contains($eligible->id));
@@ -199,7 +199,7 @@ final class SchedulerWaitlistAdminTest extends TestCase
         $overlap = $this->client();
         $this->waiting($overlapSession, $overlap);
 
-        $ids = collect($this->getJson("/admin/scheduler/users?session_id={$session->id}&purpose=waitlist")
+        $ids = collect($this->getJson("/admin/operations/schedule/{$session->id}/people?for=waitlist")
             ->assertOk()->json('data'))->pluck('id');
 
         $this->assertFalse($ids->contains($atLimit->id));
@@ -213,7 +213,7 @@ final class SchedulerWaitlistAdminTest extends TestCase
         $session = $this->fullSession();
         $client = $this->client(credits: 0);
 
-        $ids = collect($this->getJson("/admin/scheduler/users?session_id={$session->id}&purpose=waitlist")
+        $ids = collect($this->getJson("/admin/operations/schedule/{$session->id}/people?for=waitlist")
             ->assertOk()->json('data'))->pluck('id');
 
         $this->assertTrue($ids->contains($client->id));
@@ -228,7 +228,7 @@ final class SchedulerWaitlistAdminTest extends TestCase
         $client = $this->client();
         $entry = $this->waiting($overlap, $client);
 
-        $this->postJson("/admin/scheduler/sessions/{$target->id}/waitlist", [
+        $this->postJson("/admin/operations/schedule/{$target->id}/waitlist", [
             'user_id' => $client->id,
             'replace_entry_id' => $entry->id,
         ])->assertCreated();

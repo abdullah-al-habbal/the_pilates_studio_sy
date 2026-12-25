@@ -6,7 +6,9 @@ declare(strict_types=1);
 
 namespace App\Repositories\Eloquent\ClassSession;
 
+use App\Enums\AttendanceStatusEnum;
 use App\Enums\BookingSessionStatusEnum;
+use App\Enums\BookingStatusEnum;
 use App\Enums\ClassSessionStatusEnum;
 use App\Enums\ClassStatusEnum;
 use App\Enums\Waitlist\WaitlistVacancyModeEnum;
@@ -103,29 +105,62 @@ class ClassSessionEloquentRepository
             ->get();
     }
 
+    public function findOrFail(int $id): ClassSession
+    {
+        return $this->model->newQuery()->findOrFail($id);
+    }
+
     public function findOrFailForUpdate(int $id): ClassSession
     {
         return $this->model->newQuery()->lockForUpdate()->findOrFail($id);
     }
 
+    /** The classes that take place on a day: what is cancelled, or belongs to an inactive class, is not among them. */
     public function paginateDailySessions(string $date, int $perPage, int $page, ?int $instructorId = null, ?int $categoryId = null): LengthAwarePaginator
     {
-        return $this->model->newQuery()
-            ->with([
-                'class.instructor',
-                'class.category',
-                'bookingSessions',
-            ])
-            ->withCount(['waitlistEntries as waitlist_count' => fn ($query) => $query->live()])
-            ->withExists(['waitlistVacancies as has_urgent_vacancy' => fn ($query) => $query->open()
-                ->where('mode', WaitlistVacancyModeEnum::URGENT->value)])
+        return $this->withScheduleFigures()
+            ->with(['class.instructor', 'bookingSessions'])
             ->when($instructorId, fn ($q, $id) => $q->whereHas('class', fn ($q) => $q->where('instructor_id', $id)))
             ->when($categoryId, fn ($q, $id) => $q->whereHas('class', fn ($q) => $q->where('class_category_id', $id)))
             ->whereDate('date', $date)
-            ->where('status', 'scheduled')
-            ->whereHas('class', fn (Builder $query) => $query->where('status', ClassStatusEnum::ACTIVE->value))
+            ->tap($this->takingPlace(...))
             ->orderBy('start_time')
+            // Classes at the same time must not move between pages.
+            ->orderBy('id')
             ->paginate($perPage, ['*'], 'page', $page);
+    }
+
+    /** With everyone who holds a seat and the credits they have left. A class or client deleted since keeps its name. */
+    public function findForSchedule(int $id): ClassSession
+    {
+        return $this->withScheduleFigures()
+            ->with([
+                'class' => fn ($query) => $query->withTrashed()->with('instructor'),
+                'bookingSessions' => fn ($query) => $query->where('status', BookingSessionStatusEnum::RESERVED->value)->orderBy('id'),
+                'bookingSessions.booking.user' => fn ($query) => $query->withTrashed()
+                    ->withSum(['bookings as credits' => fn ($bookings) => $bookings->effectiveStatus(BookingStatusEnum::ACTIVE)], 'remaining_credits'),
+            ])
+            ->findOrFail($id);
+    }
+
+    private function withScheduleFigures(): Builder
+    {
+        $reserved = fn (Builder $query) => $query->where('status', BookingSessionStatusEnum::RESERVED->value);
+
+        return $this->model->newQuery()
+            ->withCount([
+                'bookingSessions as reserved_count' => $reserved,
+                'bookingSessions as attended_count' => fn (Builder $query) => $query->tap($reserved)->where('attendance_status', AttendanceStatusEnum::ATTENDED->value),
+                'waitlistEntries as waitlist_count' => fn ($query) => $query->live(),
+            ])
+            ->withExists(['waitlistVacancies as has_urgent_vacancy' => fn ($query) => $query->open()
+                ->where('mode', WaitlistVacancyModeEnum::URGENT->value)]);
+    }
+
+    private function takingPlace(Builder $query): void
+    {
+        $query->where('status', ClassSessionStatusEnum::SCHEDULED->value)
+            ->whereHas('class', fn (Builder $class) => $class->where('status', ClassStatusEnum::ACTIVE->value));
     }
 
     public function findWithDetails(int $id): ClassSession
@@ -181,18 +216,17 @@ class ClassSessionEloquentRepository
             ->count();
     }
 
-    public function getScheduledDatesInMonth(int $year, int $month): array
+    /** @return list<string> days with classes, as Y-m-d */
+    public function scheduledDaysBetween(string $from, string $until): array
     {
         return $this->model->newQuery()
-            ->whereYear('date', $year)
-            ->whereMonth('date', $month)
-            ->where('status', 'scheduled')
-            ->whereHas('class', fn (Builder $query) => $query->where('status', ClassStatusEnum::ACTIVE->value))
+            ->whereBetween('date', [$from, $until])
+            ->tap($this->takingPlace(...))
+            ->distinct()
+            ->orderBy('date')
             ->pluck('date')
-            ->map(fn ($date) => Carbon::parse($date)->format('Y-m-d'))
-            ->unique()
-            ->values()
-            ->toArray();
+            ->map(fn ($date): string => Carbon::parse($date)->toDateString())
+            ->all();
     }
 
     public function getAvailableSpots(int $id): int

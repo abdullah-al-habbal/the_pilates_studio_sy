@@ -32,7 +32,7 @@ final class AdminRequestBoundsTest extends TestCase
     {
         $session = $this->classSessionAt(8);
 
-        $this->postJson("/admin/scheduler/sessions/{$session->id}/capacity", ['capacity' => 501, 'reason' => 'x'])
+        $this->postJson("/admin/operations/schedule/{$session->id}/capacity", ['capacity' => 501, 'reason' => 'x'])
             ->assertStatus(422)
             ->assertJsonValidationErrors('capacity');
     }
@@ -42,7 +42,7 @@ final class AdminRequestBoundsTest extends TestCase
     {
         $session = $this->classSessionAt(8);
 
-        $this->postJson("/admin/scheduler/sessions/{$session->id}/capacity", ['capacity' => 0, 'reason' => 'x'])
+        $this->postJson("/admin/operations/schedule/{$session->id}/capacity", ['capacity' => 0, 'reason' => 'x'])
             ->assertStatus(422)
             ->assertJsonValidationErrors('capacity');
     }
@@ -52,7 +52,7 @@ final class AdminRequestBoundsTest extends TestCase
     {
         $session = $this->classSessionAt(8);
 
-        $this->postJson("/admin/scheduler/sessions/{$session->id}/waitlist", ['user_id' => $this->client()->id, 'replace_entry_id' => 0])
+        $this->postJson("/admin/operations/schedule/{$session->id}/waitlist", ['user_id' => $this->client()->id, 'replace_entry_id' => 0])
             ->assertStatus(422)
             ->assertJsonValidationErrors('replace_entry_id');
     }

@@ -56,7 +56,7 @@ final class ClientWorkspaceWaitlistsTest extends TestCase
             ->assertJsonPath('data.history.0.actions', [])
             ->assertJsonPath('data.history.0.status_label', __('waitlist.admin.statuses.declined'));
 
-        $this->deleteJson("/admin/scheduler/sessions/{$live->class_session_id}/waitlist/{$live->id}")->assertOk();
+        $this->deleteJson("/admin/operations/schedule/{$live->class_session_id}/waitlist/{$live->id}")->assertOk();
 
         $after = $this->getJson("/admin/operations/clients/{$client->id}/waitlists")
             ->assertJsonCount(0, 'data.live')

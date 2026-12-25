@@ -195,7 +195,7 @@ final class SchedulerWaitlistStatesTest extends TestCase
     #[Test]
     public function an_unknown_session_is_a_404(): void
     {
-        $this->getJson('/admin/scheduler/sessions/999999/waitlist')
+        $this->getJson('/admin/operations/schedule/999999/waitlist')
             ->assertNotFound()
             ->assertJsonPath('code', 'NOT_FOUND');
     }
@@ -206,7 +206,7 @@ final class SchedulerWaitlistStatesTest extends TestCase
         $session = $this->classSessionAt(2);
 
         $this->withSession(['locale' => 'ar'])
-            ->getJson("/admin/scheduler/sessions/{$session->id}/waitlist")
+            ->getJson("/admin/operations/schedule/{$session->id}/waitlist")
             ->assertOk()
             ->assertJsonPath('data.state_message', trans_choice('waitlist.states.free_spots', 2, ['count' => 2], 'ar'));
     }
@@ -249,7 +249,7 @@ final class SchedulerWaitlistStatesTest extends TestCase
     #[Test]
     public function adding_to_an_unknown_session_is_refused(): void
     {
-        $this->postJson('/admin/scheduler/sessions/999999/waitlist', ['user_id' => $this->client()->id])
+        $this->postJson('/admin/operations/schedule/999999/waitlist', ['user_id' => $this->client()->id])
             ->assertStatus(422)
             ->assertJsonPath('errors.waitlist.0', __('waitlist.states.not_found'));
     }
@@ -348,7 +348,7 @@ final class SchedulerWaitlistStatesTest extends TestCase
             'resolved_at' => now(),
         ]);
 
-        $this->deleteJson("/admin/scheduler/sessions/{$session->id}/waitlist/{$entry->id}")
+        $this->deleteJson("/admin/operations/schedule/{$session->id}/waitlist/{$entry->id}")
             ->assertStatus(422)
             ->assertJsonPath('code', 'WAITLIST_ENTRY_CLOSED')
             ->assertJsonPath('errors.waitlist.0', __('waitlist.admin.errors.WAITLIST_ENTRY_CLOSED'));
@@ -404,11 +404,11 @@ final class SchedulerWaitlistStatesTest extends TestCase
 
     private function tab(ClassSession $session): TestResponse
     {
-        return $this->getJson("/admin/scheduler/sessions/{$session->id}/waitlist")->assertOk();
+        return $this->getJson("/admin/operations/schedule/{$session->id}/waitlist")->assertOk();
     }
 
     private function add(ClassSession $session, User $client): TestResponse
     {
-        return $this->postJson("/admin/scheduler/sessions/{$session->id}/waitlist", ['user_id' => $client->id]);
+        return $this->postJson("/admin/operations/schedule/{$session->id}/waitlist", ['user_id' => $client->id]);
     }
 }

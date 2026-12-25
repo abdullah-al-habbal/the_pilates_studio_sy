@@ -10,6 +10,7 @@ use App\Http\Resources\Admin\Operations\ClientOptionResource;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 final readonly class CreateClientAction
 {
@@ -41,13 +42,15 @@ final readonly class CreateClientAction
                 data: new ClientOptionResource($client),
                 message: 'Client created successfully.',
             );
+        } catch (ValidationException $e) {
+            return $this->unprocessable((string) collect($e->errors())->flatten()->first(), $e->errors());
         } catch (\Throwable $e) {
             Log::error('Operations - CreateClient failed: ' . $e->getMessage(), [
                 'exception' => $e,
                 'phone_number' => $request->input('phone_number'),
             ]);
 
-            return $this->unprocessable($e->getMessage());
+            return $this->error(message: __('dashboard.operations_ui.records.errors.failed'), status: 500);
         }
     }
 }

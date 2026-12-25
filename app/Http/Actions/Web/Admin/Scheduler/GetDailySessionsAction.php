@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Http\Actions\Web\Admin\Scheduler;
 
 use App\Enums\Api\ErrorCodeEnum;
-use App\Handlers\Admin\Scheduler\GetDailySessionsHandler;
+use App\Handlers\Admin\Operations\Schedule\GetDailySessionsHandler;
 use App\Http\Requests\Admin\Scheduler\GetDailySessionsRequest;
 use App\Http\Resources\Admin\Scheduler\DailySessionResource;
-use App\Queries\Admin\Scheduler\GetDailySessionsQuery;
+use App\Queries\Admin\Operations\Schedule\GetDailySessionsQuery;
 use App\Services\Log\LoggingService;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;

@@ -194,7 +194,7 @@ final class WaitlistTimeConflictTest extends TestCase
         [$first, $second, $client, $entry] = $this->overlappingPair();
         $this->actingAs(User::factory()->admin()->create());
 
-        $this->postJson("/admin/scheduler/sessions/{$second->id}/waitlist", ['user_id' => $client->id])
+        $this->postJson("/admin/operations/schedule/{$second->id}/waitlist", ['user_id' => $client->id])
             ->assertStatus(409)
             ->assertJsonPath('code', 'WAITLIST_TIME_CONFLICT')
             ->assertJsonPath('errors.conflict.entry_id', $entry->id)
@@ -203,7 +203,7 @@ final class WaitlistTimeConflictTest extends TestCase
                 'time' => $this->at(16)->format('Y-m-d') . ' 16:00-17:00',
             ]));
 
-        $this->postJson("/admin/scheduler/sessions/{$second->id}/waitlist", ['user_id' => $client->id, 'replace_entry_id' => $entry->id])
+        $this->postJson("/admin/operations/schedule/{$second->id}/waitlist", ['user_id' => $client->id, 'replace_entry_id' => $entry->id])
             ->assertCreated();
 
         $this->assertSame(WaitlistEntryStatusEnum::LEFT, $entry->refresh()->status);

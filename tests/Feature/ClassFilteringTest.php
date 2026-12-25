@@ -73,7 +73,7 @@ final class ClassFilteringTest extends TestCase
     private function sessions(string $query = ''): array
     {
         $response = $this->actingAs($this->admin)
-            ->getJson('/admin/scheduler/sessions?date=2026-11-10' . $query)
+            ->getJson('/admin/operations/schedule?date=2026-11-10' . $query)
             ->assertOk();
 
         return collect($response->json('data'))->pluck('id')->all();
@@ -105,7 +105,7 @@ final class ClassFilteringTest extends TestCase
     public function an_unknown_category_is_rejected(): void
     {
         $this->actingAs($this->admin)
-            ->getJson('/admin/scheduler/sessions?date=2026-11-10&category_id=999999')
+            ->getJson('/admin/operations/schedule?date=2026-11-10&category_id=999999')
             ->assertUnprocessable();
     }
 

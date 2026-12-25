@@ -42,7 +42,7 @@ final class WaitlistAssignTest extends TestCase
         $broke = $this->waiting($session, $this->client(0));
         $next = $this->waiting($session);
 
-        $this->postJson("/admin/scheduler/sessions/{$session->id}/waitlist/assign")->assertOk();
+        $this->postJson("/admin/operations/schedule/{$session->id}/waitlist/assign")->assertOk();
 
         $this->assertSame(WaitlistEntryStatusEnum::WAITING, $broke->refresh()->status);
         $this->assertSame(WaitlistEntryStatusEnum::BOOKED_BY_ADMIN, $next->refresh()->status);
@@ -57,7 +57,7 @@ final class WaitlistAssignTest extends TestCase
         $first = $this->waiting($session);
         $chosen = $this->waiting($session);
 
-        $this->postJson("/admin/scheduler/sessions/{$session->id}/waitlist/assign", ['entry_id' => $chosen->id])->assertOk();
+        $this->postJson("/admin/operations/schedule/{$session->id}/waitlist/assign", ['entry_id' => $chosen->id])->assertOk();
 
         $this->assertSame(WaitlistEntryStatusEnum::BOOKED_BY_ADMIN, $chosen->refresh()->status);
         $this->assertSame(WaitlistEntryStatusEnum::WAITING, $first->refresh()->status);
@@ -73,7 +73,7 @@ final class WaitlistAssignTest extends TestCase
         app(BookingSessionService::class)->cancel($reservation->id, $holder);
         $this->assertSame(WaitlistEntryStatusEnum::OFFERED, $entry->refresh()->status);
 
-        $this->postJson("/admin/scheduler/sessions/{$session->id}/waitlist/assign", ['entry_id' => $entry->id])->assertOk();
+        $this->postJson("/admin/operations/schedule/{$session->id}/waitlist/assign", ['entry_id' => $entry->id])->assertOk();
 
         $this->assertSame(WaitlistEntryStatusEnum::BOOKED_BY_ADMIN, $entry->refresh()->status);
         $this->assertSame(WaitlistVacancyFilledViaEnum::ADMIN_ASSIGN, WaitlistVacancy::sole()->filled_via);
@@ -85,7 +85,7 @@ final class WaitlistAssignTest extends TestCase
         $session = $this->fullSession();
         $entry = $this->waiting($session);
 
-        $this->postJson("/admin/scheduler/sessions/{$session->id}/waitlist/assign", ['entry_id' => $entry->id])
+        $this->postJson("/admin/operations/schedule/{$session->id}/waitlist/assign", ['entry_id' => $entry->id])
             ->assertStatus(422)
             ->assertJsonPath('code', 'WAITLIST_NO_FREE_SPOT')
             ->assertJsonPath('message', __('waitlist.admin.errors.WAITLIST_NO_FREE_SPOT'));
@@ -100,7 +100,7 @@ final class WaitlistAssignTest extends TestCase
         $entry = $this->waiting($session);
         $entry->user->update(['status' => UserStatusEnum::FROZEN->value]);
 
-        $this->postJson("/admin/scheduler/sessions/{$session->id}/waitlist/assign", ['entry_id' => $entry->id])
+        $this->postJson("/admin/operations/schedule/{$session->id}/waitlist/assign", ['entry_id' => $entry->id])
             ->assertForbidden()
             ->assertJsonPath('code', 'FROZEN_USER');
     }
@@ -111,7 +111,7 @@ final class WaitlistAssignTest extends TestCase
         $session = $this->classSessionAt(1);
         $this->waiting($session, $this->client(0));
 
-        $this->postJson("/admin/scheduler/sessions/{$session->id}/waitlist/assign")
+        $this->postJson("/admin/operations/schedule/{$session->id}/waitlist/assign")
             ->assertStatus(422)
             ->assertJsonPath('message', __('waitlist.admin.no_eligible'));
     }
@@ -123,6 +123,6 @@ final class WaitlistAssignTest extends TestCase
         $this->waiting($session);
         $this->actingAs($this->client());
 
-        $this->postJson("/admin/scheduler/sessions/{$session->id}/waitlist/assign")->assertForbidden();
+        $this->postJson("/admin/operations/schedule/{$session->id}/waitlist/assign")->assertForbidden();
     }
 }

@@ -18,14 +18,14 @@ final readonly class GetUsersListHandler
     public function handle(?int $sessionId = null, ?string $purpose = null): Collection
     {
         if ($sessionId !== null && $purpose === 'waitlist') {
-            $users = $this->repository->listEligibleForWaitlist(
+            $users = $this->repository->eligibleForWaitlist(
                 $sessionId,
                 $this->waitlistSettings->joinRequiresCredits(),
                 $this->waitlistSettings->maxActivePerUser(),
-            );
+            )->get();
         } else {
             $users = $sessionId
-                ? $this->repository->listExcludingSession($sessionId)
+                ? $this->repository->withoutSeat($sessionId)->get()
                 : $this->repository->list();
         }
 

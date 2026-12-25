@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Waitlist;
 
-use App\Commands\Admin\Scheduler\UpdateSessionCapacityCommand;
+use App\Commands\Admin\Operations\Schedule\UpdateSessionCapacityCommand;
 use App\Commands\ApplyCapacityToFutureSessionsCommand;
 use App\Enums\Waitlist\WaitlistVacancyCloseReasonEnum;
 use App\Enums\Waitlist\WaitlistVacancyModeEnum;
 use App\Enums\Waitlist\WaitlistVacancySourceEnum;
 use App\Enums\Waitlist\WaitlistVacancyStatusEnum;
-use App\Handlers\Admin\Scheduler\UpdateSessionCapacityHandler;
+use App\Handlers\Admin\Operations\Schedule\UpdateSessionCapacityHandler;
 use App\Handlers\ApplyCapacityToFutureSessionsHandler;
 use App\Models\User;
 use App\Models\WaitlistVacancy;

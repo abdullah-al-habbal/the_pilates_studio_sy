@@ -3,11 +3,11 @@
 // filePath: routes/web/scheduler/sessions.php
 declare(strict_types=1);
 
+use App\Http\Actions\Web\Admin\Operations\Schedule\UpdateAttendanceAction;
+use App\Http\Actions\Web\Admin\Operations\Schedule\UpdateSessionCapacityAction;
 use App\Http\Actions\Web\Admin\Scheduler\GetDailySessionsAction;
 use App\Http\Actions\Web\Admin\Scheduler\GetSessionDetailsAction;
 use App\Http\Actions\Web\Admin\Scheduler\GetSessionsDaysInMonthAction;
-use App\Http\Actions\Web\Admin\Scheduler\UpdateAttendanceAction;
-use App\Http\Actions\Web\Admin\Scheduler\UpdateSessionCapacityAction;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('sessions')->name('sessions.')->group(function (): void {

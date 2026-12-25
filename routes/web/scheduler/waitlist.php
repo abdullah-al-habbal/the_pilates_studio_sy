@@ -4,10 +4,10 @@
 
 declare(strict_types=1);
 
-use App\Http\Actions\Web\Admin\Scheduler\Waitlist\AddToWaitlistAction;
-use App\Http\Actions\Web\Admin\Scheduler\Waitlist\AssignWaitlistSeatAction;
-use App\Http\Actions\Web\Admin\Scheduler\Waitlist\GetSessionWaitlistAction;
-use App\Http\Actions\Web\Admin\Scheduler\Waitlist\RemoveFromWaitlistAction;
+use App\Http\Actions\Web\Admin\Operations\Schedule\AddToWaitlistAction;
+use App\Http\Actions\Web\Admin\Operations\Schedule\AssignWaitlistSeatAction;
+use App\Http\Actions\Web\Admin\Operations\Schedule\GetSessionWaitlistAction;
+use App\Http\Actions\Web\Admin\Operations\Schedule\RemoveFromWaitlistAction;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('sessions/{sessionId}/waitlist')

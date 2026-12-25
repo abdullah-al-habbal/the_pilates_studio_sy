@@ -6,13 +6,14 @@ declare(strict_types=1);
 
 namespace App\Repositories\Eloquent\User;
 
+use App\Enums\BookingSessionStatusEnum;
 use App\Enums\BookingStatusEnum;
 use App\Enums\UserStatusEnum;
 use App\Enums\Waitlist\WaitlistEntryStatusEnum;
 use App\Events\User\UserRegisteredEvent;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class UserEloquentRepository
@@ -127,27 +128,25 @@ class UserEloquentRepository
             ->exists();
     }
 
-    public function listExcludingSession(int $sessionId): Collection
+    /** Clients who hold no seat in a class. One who cancelled may come after all. */
+    public function withoutSeat(int $sessionId): Builder
     {
-        return User::orderBy('fullname')
+        return User::query()
             ->customers()
-            ->whereDoesntHave('bookingSessions', function ($q) use ($sessionId) {
-                $q->where('class_session_id', $sessionId);
-            })
-            ->get(['id', 'fullname', 'phone_number']);
+            ->whereDoesntHave('bookingSessions', fn ($seats) => $seats
+                ->where('booking_sessions.class_session_id', $sessionId)
+                ->where('booking_sessions.status', BookingSessionStatusEnum::RESERVED->value))
+            ->orderBy('fullname')
+            ->orderBy('id');
     }
 
-    public function listEligibleForWaitlist(int $sessionId, bool $requiresCredits, int $maxActiveWaitlists): Collection
+    /** Clients who may join the waitlist of a class now. */
+    public function eligibleForWaitlist(int $sessionId, bool $requiresCredits, int $maxActiveWaitlists): Builder
     {
         $liveStatuses = WaitlistEntryStatusEnum::liveValues();
 
-        return User::query()
-            ->customers()
+        return $this->withoutSeat($sessionId)
             ->where('users.status', UserStatusEnum::ACTIVE->value)
-            ->whereDoesntHave('bookingSessions', function ($q) use ($sessionId): void {
-                $q->where('booking_sessions.class_session_id', $sessionId)
-                    ->where('booking_sessions.status', 'reserved');
-            })
             ->whereDoesntHave('waitlistEntries', function ($q) use ($sessionId, $liveStatuses): void {
                 $q->where('waitlist_entries.class_session_id', $sessionId)
                     ->whereIn('waitlist_entries.status', $liveStatuses);
@@ -167,8 +166,6 @@ class UserEloquentRepository
                     "(select count(*) from waitlist_entries where waitlist_entries.user_id = users.id and waitlist_entries.status in ({$placeholders})) < ?",
                     [...$liveStatuses, $maxActiveWaitlists],
                 );
-            })
-            ->orderBy('fullname')
-            ->get(['id', 'fullname', 'phone_number']);
+            });
     }
 }

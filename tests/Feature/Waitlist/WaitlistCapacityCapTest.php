@@ -144,13 +144,13 @@ final class WaitlistCapacityCapTest extends TestCase
         $this->waiting($session);
         $this->actingAs(User::factory()->admin()->create());
 
-        $this->getJson("/admin/scheduler/sessions/{$session->id}/waitlist")
+        $this->getJson("/admin/operations/schedule/{$session->id}/waitlist")
             ->assertOk()
             ->assertJsonPath('data.can_add', false)
             ->assertJsonPath('data.waitlist_full', true)
             ->assertJsonPath('data.max_entries', 1);
 
-        $this->postJson("/admin/scheduler/sessions/{$session->id}/waitlist", ['user_id' => $this->client()->id])
+        $this->postJson("/admin/operations/schedule/{$session->id}/waitlist", ['user_id' => $this->client()->id])
             ->assertStatus(422)
             ->assertJsonPath('code', 'WAITLIST_FULL')
             ->assertJsonPath('errors.waitlist.0', __('waitlist.admin.errors.WAITLIST_FULL'));

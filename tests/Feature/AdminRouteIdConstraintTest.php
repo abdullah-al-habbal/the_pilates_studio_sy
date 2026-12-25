@@ -30,10 +30,10 @@ final class AdminRouteIdConstraintTest extends TestCase
     public static function malformedIdRoutes(): array
     {
         return [
-            'session details' => ['get', '/admin/scheduler/sessions/abc'],
-            'session capacity' => ['post', '/admin/scheduler/sessions/abc/capacity'],
-            'attendance' => ['post', '/admin/scheduler/sessions/1/attendance/abc'],
-            'walk-in existing' => ['post', '/admin/scheduler/sessions/abc/walkin/existing'],
+            'session details' => ['get', '/admin/operations/schedule/abc'],
+            'session capacity' => ['post', '/admin/operations/schedule/abc/capacity'],
+            'attendance' => ['post', '/admin/operations/schedule/1/attendance/abc'],
+            'walk-in existing' => ['post', '/admin/operations/schedule/abc/walk-ins'],
             'booking sessions' => ['get', '/admin/operations/bookings/abc/sessions'],
             'booking freeze' => ['post', '/admin/operations/bookings/abc/freeze'],
             'booking refund preview' => ['get', '/admin/operations/bookings/abc/refund-preview'],

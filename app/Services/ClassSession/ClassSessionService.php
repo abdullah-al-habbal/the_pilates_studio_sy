@@ -97,13 +97,13 @@ class ClassSessionService
     {
         if (! $session->isScheduled()) {
             throw ValidationException::withMessages([
-                'session' => __('dashboard.scheduler_ui.walkin.session_not_scheduled'),
+                'session' => __('dashboard.operations_ui.schedule.errors.session_not_scheduled'),
             ]);
         }
 
         if (! ($session->class?->isActive() ?? false)) {
             throw ValidationException::withMessages([
-                'session' => __('dashboard.scheduler_ui.walkin.class_inactive'),
+                'session' => __('dashboard.operations_ui.schedule.errors.class_inactive'),
             ]);
         }
 
@@ -111,7 +111,7 @@ class ClassSessionService
 
         if ($capacity <= 0) {
             throw ValidationException::withMessages([
-                'session' => __('dashboard.scheduler_ui.walkin.no_capacity'),
+                'session' => __('dashboard.operations_ui.schedule.errors.no_capacity'),
             ]);
         }
 
@@ -122,7 +122,7 @@ class ClassSessionService
 
         if ($requested > $available) {
             throw ValidationException::withMessages([
-                'user_ids' => __('dashboard.scheduler_ui.walkin.not_enough_spots', [
+                'user_ids' => __('dashboard.operations_ui.schedule.errors.not_enough_spots', [
                     'available' => $available,
                     'requested' => $requested,
                 ]),
