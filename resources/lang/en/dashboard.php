@@ -706,6 +706,7 @@ return [
         'common' => [
             'offline' => 'You are offline. Changes cannot be saved.',
             'timeout' => 'The server took too long to answer. Please try again.',
+            'unreachable' => 'The server could not be reached. Check the connection and try again.',
             'daily_snapshot' => 'Daily snapshot',
         ],
         'clients' => [
