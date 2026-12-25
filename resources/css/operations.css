@@ -235,16 +235,47 @@ dialog.rate-dialog::backdrop {
     outline-offset: -3px;
 }
 
-@media (min-width: 64rem) {
+/* Small windows: the menu button stays under the header, and the opened menu scrolls on its own. */
+@media (width < 64rem) {
+    /* Not a grid: a sticky grid item cannot leave its own row. */
     .ops-shell {
-        grid-template-columns: 17rem minmax(0, 1fr);
-        align-items: start;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .ops-shell > aside {
+        position: sticky;
+        inset-block-start: 4.625rem;
+        z-index: 40;
+        gap: 0.5rem;
+    }
+
+    .ops-shell > aside > .glass-card {
+        background: white;
+        box-shadow: 0 4px 12px rgb(15 23 42 / 0.12);
+    }
+
+    .dark .ops-shell > aside > .glass-card {
+        background: var(--color-slate-900);
     }
 
     .ops-nav {
+        max-height: calc(100dvh - 9.75rem);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+}
+
+@media (min-width: 64rem) {
+    .ops-shell {
+        grid-template-columns: 17rem minmax(0, 1fr);
+    }
+
+    /* Stays on screen however long the page is: its column must keep the full height of the row to stick in. */
+    .ops-nav {
         position: sticky;
-        inset-block-start: 5.5rem;
-        max-height: calc(100dvh - 6.5rem);
+        inset-block-start: 5.625rem;
+        max-height: calc(100dvh - 7.125rem);
         overflow-y: auto;
         overscroll-behavior: contain;
     }
@@ -293,6 +324,13 @@ dialog.rate-dialog::backdrop {
 #tab-content-container,
 #tab-content-container [id] {
     scroll-margin-top: 6rem;
+}
+
+@media (width < 64rem) {
+    #tab-content-container,
+    #tab-content-container [id] {
+        scroll-margin-top: 9.5rem;
+    }
 }
 
 #tab-content-container:focus {
