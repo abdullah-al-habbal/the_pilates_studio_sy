@@ -1,6 +1,6 @@
 # Current project state
 
-Snapshot: **2026-12-25**, branch `dev`; the last two sections before "Results" are local and not pushed. Update this file when state changes.
+Snapshot: **2026-12-25**, branch `dev`, pushed and deployed to the dev server at `d91fdfb`; not on `main` or `production`. Update this file when state changes.
 
 ## Stack (installed)
 PHP 8.5.4 locally (`composer.json` requires `^8.4`), Laravel 13.29, MySQL, Sanctum, Spatie Translatable (en/ar),
@@ -89,14 +89,14 @@ bell and cannot be undone; the deploy runs it, not run on Production. `symfony/h
 dependency. Full suite: 882 passed; `tests/Browser/run.sh`: all passed.
 
 ## The address says where someone is (2026-12-25)
-On `dev`, not pushed: refresh, Back, Forward and a copied link keep the place in the Operations panel, down to the dialog and
+On `dev` and the dev server: refresh, Back, Forward and a copied link keep the place in the Operations panel, down to the dialog and
 its step; what is typed stays in the tab until signing out
 ([design system](operations-panel/13-design-system.md#every-place-has-an-address)). The font and the calendar are in the
 project: waiting for other servers was why three browser scripts timed out. No migration. All 21 browser scripts pass on
 the same code; full suite: 961 passed.
 
 ## The scheduler is a screen of the Operations panel (2026-12-25)
-On `dev`, not pushed: `/admin/operations#schedule` does everything the scheduler panel did; the old panel is deleted and its
+On `dev` and the dev server: `/admin/operations#schedule` does everything the scheduler panel did; the old panel is deleted and its
 addresses lead to the same place. What moved, the 18 bugs fixed on the way and what proves each row:
 [operations-panel/scheduler-parity.md](operations-panel/scheduler-parity.md). No migration. The same 24 actions leave the
 same 2514 database rows in the old and the new code. Open: which time rule for attendance is right (known-gaps).
