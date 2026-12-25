@@ -669,7 +669,7 @@ return [
             'activity_snapshot' => 'Activity snapshot',
             'attended_label' => 'Attended',
             'cancelled_label' => 'Cancelled',
-            'recent_store_purchases' => 'Recent store purchases',
+            'store_purchases' => 'Store purchases',
             'no_purchase_history' => 'No purchase history.',
             'client_details_failed' => 'Could not load client details.',
             'refund_unavailable' => 'Refund unavailable: no payment amount was recorded for this booking.',

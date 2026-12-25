@@ -43,10 +43,11 @@ check((await rows.count()) === before, "a session can be deleted");
 
 // ─── Photos: add two, choose the main one, delete ─────────────────────
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWmMIQAAAABJRU5ErkJggg==", "base64");
+await page.click('[data-fold="class.photos"] > summary');
 for (const name of ["one.png", "two.png"]) {
     await reloaded(() => page.setInputFiles("[data-image-upload]", { name, mimeType: "image/png", buffer: png }));
 }
-check((await photos.count()) === 2, "two photos can be added");
+check((await photos.count()) === 2 && await photos.first().isVisible(), "two photos can be added, and they stay unfolded");
 await reloaded(() => page.click("[data-do=photo-main]"));
 check((await page.locator("[data-do=photo-main]").count()) === 1, "another photo can be made the main one");
 await page.locator("[data-do=photo-delete]").first().click();

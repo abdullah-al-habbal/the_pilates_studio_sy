@@ -57,9 +57,15 @@ final class StoreOrdersScreen extends Screen
         return ['merchandise_name_snapshot->en', 'merchandise_name_snapshot->ar', 'customer.fullname', 'customer.phone_number'];
     }
 
+    public function filters(): array
+    {
+        return ['person' => $this->personFilter(fn (Builder $query, string $value) => $query->where('customer_id', $value))];
+    }
+
     public function lookups(): array
     {
         return [
+            'people' => $this->people(),
             'clients' => new Lookup(fn (): Builder => User::customers()->orderBy('fullname'), ['fullname', 'phone_number'], fn (User $user): string => $user->fullname),
             'items' => new Lookup(
                 fn (): Builder => CenterMerchandise::query()->with('prices'),

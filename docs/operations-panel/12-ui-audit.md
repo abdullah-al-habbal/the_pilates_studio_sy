@@ -82,6 +82,5 @@ Search looks inside words, which an ordinary index cannot speed up.
 Id,Where,Problem,Impact,Next step
 2,Scheduler,`scheduler/users` sends every client (1508 rows),Slower with each new client,Use the clients cursor list; needs approval to touch the Scheduler
 3,Clients,"""Best user"" and ""Most attended"" are the same ranking",One button is useless,Owner decides what best user means
-4,Client details,All packages and purchases of one client are sent,Long dialog for old clients,Page them when it becomes a problem
 5,Panel,flatpickr and the font come from outside servers,No date picker when they are blocked,Host them with the project
 ```

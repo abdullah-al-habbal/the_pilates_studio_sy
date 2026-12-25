@@ -2,7 +2,8 @@
 
 import { missingFields, sendForm, showProblems } from "./shared/form.js";
 import { money } from "./shared/format.js";
-import { empty, showFailed, skeleton, tiles } from "./shared/parts.js";
+import { fold } from "./shared/fold.js";
+import { badge, empty, showFailed, skeleton, tiles } from "./shared/parts.js";
 import { esc, translator } from "./shared/text.js";
 import { toast } from "./shared/toast.js";
 import { refreshSnapshot } from "./snapshot.js";
@@ -73,16 +74,14 @@ const loadBalance = () => fill(
 const balanceHtml = (row) => {
     const amount = (value) => money(value, row.currency_code, row.currency_decimals);
 
-    return `<details open class="card py-0!">
-        <summary class="disclosure"><span class="chevron" aria-hidden="true"></span><span class="badge" data-tone="info">${esc(row.currency_code)}</span><span class="text-muted">${esc(row.currency_symbol)}</span></summary>
-        <div class="pb-4">${tiles([
+    return fold(`finance.${row.currency_code}`, `${badge(row.currency_code, "info")}<span class="text-muted">${esc(row.currency_symbol)}</span>`, tiles([
             [t("total_revenue"), amount(row.total_revenue)],
             [t("packages"), amount(row.package_revenue)],
             [t("merchandise"), amount(row.merchandise_revenue)],
             [t("expenses"), amount(row.total_expenses)],
             [t("refunds"), amount(row.total_refunds)],
             [t("true_balance"), amount(row.true_balance), row.true_balance >= 0 ? "success" : "danger"],
-        ])}</div></details>`;
+    ]), { isOpen: true, isCard: true });
 };
 
 /** Amounts in different currencies are never added together: each category lists one amount per currency. */

@@ -6,8 +6,9 @@
 import { recordFieldHtml, recordFormData, wireFields } from "./record-fields.js";
 import { Dialog } from "./shared/dialog.js";
 import { formActions, formAlert, requireFilled } from "./shared/form.js";
+import { fold, folds, seeAll } from "./shared/fold.js";
 import { colorHtml, facts, notice, picture, table } from "./shared/parts.js";
-import { common, esc, problemText } from "./shared/text.js";
+import { common, esc, joined, problemText } from "./shared/text.js";
 import { toast } from "./shared/toast.js";
 
 let freePictures = () => {};
@@ -52,34 +53,42 @@ function valueHtml(value, type) {
     return `<bdi class="whitespace-pre-line">${esc(value)}</bdi>`;
 }
 
-const relatedHtml = ({ title, columns, rows, more }) => `<section>
-    <h2 class="section-title mb-2">${esc(title)}</h2>
-    ${rows.length ? table(title, columns, rows.map((row) => row.cells.map((value, index) => (index === 0 && row.url
-        ? `<a href="${esc(row.url)}" data-record-link class="link"><bdi>${esc(value)}</bdi></a>` : `<bdi>${esc(value)}</bdi>`))))
-        + (more ? `<p class="hint">${esc(common("more_rows", { count: more }))}</p>` : "")
-        : `<p class="text-muted">${esc(common("no_rows"))}</p>`}</section>`;
+const factsHtml = ({ items }) => facts(items.map(([label, value, type]) => [label, valueHtml(value, type), ["html", "images"].includes(type)]));
+
+const relatedHtml = ({ title, columns, rows, total, all }) => table(title, columns, rows.map((row) => row.cells.map((value, index) => (index === 0 && row.url
+    ? `<a href="${esc(row.url)}" data-record-link class="link"><bdi>${esc(value)}</bdi></a>` : `<bdi>${esc(value)}</bdi>`))))
+    + (all ? seeAll(all, total) : total > rows.length ? `<p class="hint">${esc(common("more_rows", { count: total - rows.length }))}</p>` : "");
+
+/** First what the record is. Then, folded: what belongs to it, and what is seldom asked for. */
+function detailHtml({ screen, image, detail: { sections = [], tables = [] } }) {
+    const filled = tables.filter(({ total }) => total > 0);
+    const bare = tables.filter(({ total }) => total === 0);
+
+    return `${image ? picture(image, "size-32 object-cover") : ""}
+        ${sections.filter(({ folded }) => !folded).map((section) => `<section>
+            <h2 class="section-title mb-2">${esc(section.title)}</h2>${factsHtml(section)}</section>`).join("")}
+        ${folds([
+            ...filled.map((item) => fold(`${screen}.${item.title}`, esc(item.title), relatedHtml(item), { count: item.total, isOpen: tables.length === 1 })),
+            ...sections.filter(({ folded }) => folded).map((section) => fold(`${screen}.${section.title}`, esc(section.title), factsHtml(section))),
+        ])}
+        ${bare.length ? `<p class="hint">${esc(common("nothing_yet", { names: joined(bare.map(({ title }) => title)) }))}</p>` : ""}`;
+}
 
 function showDetail(record, onSaved) {
-    const { sections = [], tables = [] } = record.detail;
     const body = dialog.show(record.title, `<div class="space-y-6">
-        ${record.image ? picture(record.image, "size-32 object-cover") : ""}
-        ${sections.map((section) => `<section>
-            <h2 class="section-title mb-2">${esc(section.title)}</h2>
-            ${facts(section.items.map(([label, value, type]) => [label, valueHtml(value, type), ["html", "images"].includes(type)]))}
-        </section>`).join("")}
-        ${tables.map(relatedHtml).join("")}
+        ${detailHtml(record)}
         ${record.blocked ? notice(record.blocked) : ""}
         <div class="actions">
             ${record.actions.map((action) => `<button type="button" data-record-action="${esc(action.key)}" class="btn ${TONES[action.tone]} ${action.tone === "danger" ? "me-auto" : ""}">${esc(action.label)}</button>`).join("")}
             <button type="button" data-close class="btn">${esc(common("close"))}</button>
             ${record.fields.length ? `<button type="button" data-record-start-edit class="btn btn-primary">${esc(common("edit"))}</button>` : ""}
-        </div></div>`);
+        </div></div>`, { size: record.detail.tables ? "lg" : "md" }); // A table needs the width.
 
     body.addEventListener("click", ({ target }) => {
         const action = target.closest("[data-record-action]")?.dataset.recordAction;
         if (action) showAction(record.screen, record.actions.find(({ key }) => key === action), { record, limits: record.limits, onSaved });
         else if (target.closest("[data-record-start-edit]")) showForm(record, onSaved);
-        else if (target.closest("[data-record-link]")) dialog.close(); // The link opens another record.
+        else if (target.closest("[data-record-link], [data-see-all]")) dialog.close(); // The link opens another record, or a list.
     });
 }
 

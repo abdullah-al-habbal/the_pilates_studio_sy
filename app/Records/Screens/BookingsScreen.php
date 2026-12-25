@@ -70,6 +70,8 @@ final class BookingsScreen extends Screen
                 'options' => BookingStatusEnum::options(),
                 'apply' => fn (Builder $query, string $value) => $query->where('status', $value),
             ],
+            'person' => $this->personFilter(fn (Builder $query, string $value) => $query->where('user_id', $value)),
+            'package' => $this->lookupFilter($this->text('package'), 'sold', fn (Builder $query, string $value) => $query->where('package_id', $value)),
             'deleted' => $this->deletedFilter(),
         ];
     }
@@ -77,6 +79,8 @@ final class BookingsScreen extends Screen
     public function lookups(): array
     {
         return [
+            'people' => $this->people(),
+            'sold' => new Lookup(fn (): Builder => Package::withTrashed()->latest('id'), ['name'], fn (Package $package): string => $this->translated($package, 'name')),
             // Only those who can buy now: one running package at a time.
             'clients' => new Lookup(
                 fn (): Builder => User::customers()->whereDoesntHave('bookings', fn (Builder $booking) => $booking->blockingNewPurchase())->orderBy('fullname'),
@@ -233,7 +237,6 @@ final class BookingsScreen extends Screen
     {
         $total = (int) $record->total_credits;
         $used = (int) $record->used_credits;
-        $seats = $record->bookingSessions()->with('classSession.class')->latest('id')->limit(100)->get();
 
         return [
             'sections' => [
@@ -251,18 +254,19 @@ final class BookingsScreen extends Screen
                     [$this->text('total'), (string) $total],
                     [$this->text('used'), $used . ($total > 0 ? ' (' . round($used / $total * 100) . '%)' : '')],
                     [$this->text('remaining'), (string) $record->remaining_credits],
-                    [$this->text('seats'), (string) $record->bookingSessions()->count()],
                 ]],
                 $this->timestamps($record),
             ],
-            'tables' => [[
-                'title' => $this->text('seats_title'),
-                'columns' => [$this->text('session'), $this->text('status')],
-                'rows' => $seats->map(fn (BookingSession $seat): array => [
+            'tables' => [$this->related(
+                $this->text('seats_title'),
+                [$this->text('session'), $this->text('status')],
+                $record->bookingSessions()->with('classSession.class')->latest('id'),
+                fn (BookingSession $seat): array => [
                     'cells' => [BookingSessionsScreen::sessionLabel($seat->classSession), (string) $seat->status->getLabel()],
                     'url' => "/admin/operations#booking-sessions/{$seat->id}",
-                ])->all(),
-            ]],
+                ],
+                "/admin/operations#booking-sessions/booking={$record->id}",
+            )],
         ];
     }
 }

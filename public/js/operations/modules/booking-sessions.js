@@ -6,6 +6,7 @@ import { classFiltersHtml, wireClassFilters } from "./shared/class-filters.js";
 import { modal } from "./shared/dialog.js";
 import { checkHtml, fieldHtml, formActions, formAlert, optionsHtml, requireFilled, setAlert } from "./shared/form.js";
 import { dateText, dayValue, timeText } from "./shared/format.js";
+import { fold, folds } from "./shared/fold.js";
 import { badge, loading, onPress, showFailed, table } from "./shared/parts.js";
 import { common, esc, translator } from "./shared/text.js";
 import { toast } from "./shared/toast.js";
@@ -34,11 +35,12 @@ function show(booking, title, rows, context) {
 
     const body = modal.show(title, `<form novalidate class="space-y-5">
         ${formAlert()}
-        ${rows.length ? table(t("sessions_modal_title"), ["class", "when", "status", "change"].map((column) => t(`sessions_col_${column}`)), rows.map(rowCells)) : `<p class="card empty">${esc(t("sessions_empty"))}</p>`}
-        <section class="card space-y-4"><h2 class="section-title">${esc(t("add_title"))}</h2>
+        ${rows.length ? table(t("sessions_modal_title"), ["class", "when", "status", "change"].map((column) => t(`sessions_col_${column}`)), rows.map(rowCells), { first: 8 }) : `<p class="card empty">${esc(t("sessions_empty"))}</p>`}
+        ${folds([fold("sessions.add", esc(t("add_title")), `<div class="space-y-4">
             ${classFiltersHtml("add", { date: dayValue() })}
             <div data-found data-list class="max-h-72 space-y-2 overflow-y-auto"></div>
-            <ul data-added class="space-y-2 empty:hidden"></ul></section>
+            </div>`, { isOpen: !rows.length })])}
+        <ul data-added class="space-y-2 empty:hidden"></ul>
         ${formActions()}</form>`, { back: context.back });
     const form = body.querySelector("form");
     const foundHolder = form.querySelector("[data-found]");

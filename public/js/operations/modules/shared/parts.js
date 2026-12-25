@@ -33,13 +33,14 @@ export const tiles = (figures) => `<dl class="tiles">${figures.map(([name, value
 
 /**
  * A table whose rows become cards when it is narrow. A row is a list of cells (markup) in the order of `columns`; the
- * first names the row, and a column without a title holds its buttons.
+ * first names the row, and a column without a title holds its buttons. `first`: how many are shown before "See all".
  */
-export const table = (caption, columns, rows) => `<div class="card card-flush table-box"><table class="data-table"><caption class="sr-only">${esc(caption)}</caption>
+export const table = (caption, columns, rows, { first = Infinity } = {}) => `<div class="card card-flush table-box"><table class="data-table"><caption class="sr-only">${esc(caption)}</caption>
     <thead><tr>${columns.map((column) => (column ? `<th scope="col">${esc(column)}</th>` : `<th scope="col" class="cell-end">${esc(common("actions"))}</th>`)).join("")}</tr></thead>
-    <tbody>${rows.map((cells) => tableRow(columns, cells)).join("")}</tbody></table></div>`;
+    <tbody>${rows.map((cells, index) => tableRow(columns, cells, index >= first)).join("")}</tbody></table></div>
+    ${rows.length > first ? `<button type="button" data-all-rows class="btn mt-3 w-full">${esc(common("see_all", { count: rows.length }))}</button>` : ""}`;
 
-export const tableRow = (columns, cells) => `<tr>${cells.map((cell, index) =>
+export const tableRow = (columns, cells, isHidden = false) => `<tr ${isHidden ? "hidden" : ""}>${cells.map((cell, index) =>
     `<td ${index === 0 ? 'class="cell-name"' : columns[index] ? `data-label="${esc(columns[index])}"` : 'class="cell-end"'}>${cell}</td>`).join("")}</tr>`;
 
 export const optional = () => ` <span class="font-normal text-muted">(${esc(common("optional"))})</span>`;
@@ -61,4 +62,15 @@ export const avatar = (name, src = null) => src
 export const onPress = (root, actions) => root.addEventListener("click", (event) => {
     const button = event.target.closest("[data-do]");
     if (button && !button.disabled && button.getAttribute("aria-busy") !== "true") actions[button.dataset.do]?.(button);
+});
+
+/** The rest of a table. The keyboard goes on with the first row that was not there. */
+document.addEventListener("click", ({ target }) => {
+    const button = target.closest("[data-all-rows]");
+    if (!button) return;
+    const rows = button.previousElementSibling.querySelectorAll("tr[hidden]");
+    rows.forEach((row) => { row.hidden = false; });
+    rows[0].tabIndex = -1;
+    rows[0].focus();
+    button.remove();
 });

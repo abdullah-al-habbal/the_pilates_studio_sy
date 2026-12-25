@@ -10,6 +10,7 @@ import { writeAddress } from "./shared/address.js";
 import { Dialog } from "./shared/dialog.js";
 import { keepFocus } from "./shared/focus.js";
 import { attempt, bilingualHtml, checkHtml, controlHtml, errorHtml, fieldHtml, formActions, formAlert, setAlert, showProblems, switchHtml } from "./shared/form.js";
+import { fold, folds } from "./shared/fold.js";
 import { dateTimeText, grouped, latinDigits } from "./shared/format.js";
 import { badge, colorHtml, empty, facts, failed, loading, notice, onPress, picture } from "./shared/parts.js";
 import { photoHtml, wirePhotos } from "./shared/photo.js";
@@ -148,9 +149,10 @@ function showDetail(item, onChanged) {
             [common("updated_at"), esc(dateTimeText(item.updated_at)), true],
         ])}
         ${item.warning ? notice(item.warning) : ""}
-        ${item.editable ? `<details data-history><summary class="disclosure"><span class="chevron" aria-hidden="true"></span>${esc(t("history"))}</summary><ol class="space-y-3"></ol><div></div></details>` : ""}
-        <details><summary class="disclosure"><span class="chevron" aria-hidden="true"></span>${esc(t("technical"))}</summary>
-            ${facts([[t("technical_key"), `<code dir="ltr" class="select-all">${esc(item.key)}</code>`], [t("technical_type"), `<code dir="ltr">${esc(item.type)}</code>`], [common("created_at"), esc(dateTimeText(item.created_at))]])}</details>
+        ${folds([
+            ...(item.editable ? [`<div data-history>${fold("", esc(t("history")), '<ol class="space-y-3"></ol><div></div>')}</div>`] : []),
+            fold("settings.technical", esc(t("technical")), facts([[t("technical_key"), `<code dir="ltr" class="select-all">${esc(item.key)}</code>`], [t("technical_type"), `<code dir="ltr">${esc(item.type)}</code>`], [common("created_at"), esc(dateTimeText(item.created_at))]])),
+        ])}
         <div class="actions"><button type="button" data-close class="btn">${esc(common("close"))}</button>
             ${item.editable ? `<button type="button" data-do="start" autofocus class="btn btn-primary">${esc(common("edit"))}</button>` : ""}</div></div>`);
 
@@ -158,12 +160,12 @@ function showDetail(item, onChanged) {
         start: () => showForm(item, onChanged),
         older: (button) => loadHistory(item, body, Number(button.dataset.next)),
     });
-    body.querySelector("[data-history]")?.addEventListener("toggle", () => loadHistory(item, body, 1), { once: true });
+    body.querySelector("[data-history] details")?.addEventListener("toggle", () => loadHistory(item, body, 1), { once: true });
 }
 
 /** One page of past changes, newest first; older ones are added below. */
 async function loadHistory(item, body, page) {
-    const [list, after] = body.querySelectorAll("[data-history] > ol, [data-history] > div");
+    const [list, after] = body.querySelectorAll("[data-history] ol, [data-history] ol + div");
     after.innerHTML = loading();
     try {
         const { data, meta } = await OperationsAPI.getSettingHistory(item.id, page);
@@ -222,8 +224,7 @@ function showForm(item, onChanged) {
         ${valueField(item)}
         ${item.warning ? notice(item.warning) : ""}
         ${item.needs_confirmation ? `<div>${checkHtml({ name: "confirm", label: t("confirm"), attributes: `data-name="confirm" aria-describedby="${PREFIX}-error-confirm"` })}${errorHtml(PREFIX, "confirm")}</div>` : ""}
-        <details data-help-text><summary class="disclosure"><span class="chevron" aria-hidden="true"></span>${esc(t("help_text"))}</summary>
-            ${bilingualHtml({ prefix: PREFIX, name: "description", label: t("help_text"), value: item.descriptions, type: "textarea", rows: 2, max: 255, hint: t("help_text_hint") })}</details>
+        <div data-help-text>${fold("settings.help", esc(t("help_text")), bilingualHtml({ prefix: PREFIX, name: "description", label: t("help_text"), value: item.descriptions, type: "textarea", rows: 2, max: 255, hint: t("help_text_hint") }))}</div>
         ${formActions()}</form>`).querySelector("form");
 
     const picker = form.querySelector("[data-color-picker]");

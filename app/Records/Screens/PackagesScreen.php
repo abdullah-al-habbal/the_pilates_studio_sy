@@ -195,7 +195,6 @@ final class PackagesScreen extends Screen
 
     public function detail(Model $record): array
     {
-        $bookings = $record->bookings()->with('user')->latest()->limit(50)->get();
         $features = collect($record->features ?? [])
             ->map(fn (mixed $value, string|int $name): string => (is_string($name) ? "{$name}: " : '') . (is_scalar($value) ? $value : json_encode($value)))
             ->implode("\n");
@@ -213,15 +212,16 @@ final class PackagesScreen extends Screen
                 ]],
                 $this->timestamps($record),
             ],
-            'tables' => [[
-                'title' => $this->text('bookings'),
-                'columns' => [$this->text('person'), $this->text('remaining'), $this->text('status'), $this->text('expires')],
-                'rows' => $bookings->map(fn (Booking $booking): array => [
+            'tables' => [$this->related(
+                $this->text('bookings'),
+                [$this->text('person'), $this->text('remaining'), $this->text('status'), $this->text('expires')],
+                $record->bookings()->with('user')->latest('purchased_at')->latest('id'),
+                fn (Booking $booking): array => [
                     'cells' => [$booking->user?->fullname ?? "#{$booking->id}", "{$booking->remaining_credits} / {$booking->total_credits}", (string) $booking->status->getLabel(), $this->date($booking->expires_at)],
                     'url' => "/admin/operations#bookings/{$booking->id}",
-                ])->all(),
-                'more' => max(0, $record->bookings()->count() - $bookings->count()),
-            ]],
+                ],
+                "/admin/operations#bookings/package={$record->id}",
+            )],
         ];
     }
 }

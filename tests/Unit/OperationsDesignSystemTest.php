@@ -33,6 +33,7 @@ class OperationsDesignSystemTest extends TestCase
             'no dialogs of the browser' => [self::JS, '/window\.(?:alert|confirm|prompt)\(|(?<![\w.])(?:alert|prompt)\(/', []],
             'one way to write dates and numbers' => [self::JS, '/\bIntl\.|\.toLocale\w*String\(/', ['format.js']],
             'one table' => [self::JS, '/<table/', ['parts.js']],
+            'one fold' => [$markup, '/class="disclosure[^>]*><span class="chevron"/', ['fold.js', 'fold.blade.php', 'quick-stats-widget.blade.php', 'overview.blade.php']],
             'one way to escape' => [self::JS, '/replace(?:All)?\([^)]*&(?:lt|amp);/', ['text.js']],
             'money and dates of the records screens' => [['app/Records'], '/isoFormat|translatedFormat|number_format\([^\n]*(?:amount|price|currency)/', []],
         ];

@@ -50,6 +50,9 @@ class ClientDetailsResource extends JsonResource
                     ->where('booking_sessions.status', 'cancelled')
                     ->count(),
             ],
+            // The lists hold the newest; these say how many there are.
+            'packages_count' => $this->bookings()->count(),
+            'store_purchases_count' => $this->merchandiseOrders()->count(),
             'packages' => ClientBookingHistoryResource::collection(
                 $this->bookings()
                     ->with('package')

@@ -21,11 +21,13 @@ export async function start(name, { width = 1440, height = 1000, timeout = 20_00
         return fs.existsSync(file) ? route.fulfill({ body: fs.readFileSync(file) }) : route.fulfill({ status: 404 });
     });
 
-    // Fonts, the calendar and the website's pictures come from outside: each is asked for once per run, not once per page.
+    // Fonts, the calendar and the website's pictures come from outside: each is asked for once per run, not once per page
+    // (OUTSIDE: a folder that keeps them for the next run, when those servers are slow or away).
     await context.route(/^https:/, async (route) => {
-        const kept = path.join(BUILD, `outside-${createHash("md5").update(route.request().url()).digest("hex")}`);
+        const kept = path.join(process.env.OUTSIDE || BUILD, `outside-${createHash("md5").update(route.request().url()).digest("hex")}`);
         if (!fs.existsSync(kept)) {
-            const response = await route.fetch({ timeout: 15_000 }).catch(() => null);
+            const ask = () => route.fetch({ timeout: 8_000 }).catch(() => null);
+            const response = await ask() ?? await ask();
             if (!response?.ok()) return route.continue().catch(() => {});
             // Written aside first: another script may be reading it.
             const aside = `${kept}.${process.pid}.${Math.random()}`;
@@ -87,7 +89,8 @@ export async function start(name, { width = 1440, height = 1000, timeout = 20_00
 
         async signIn(email = "main@example.test", tab = page) {
             await tab.goto(`${BASE}/admin/login`, { timeout: 40_000 }); // The first page also waits for the files from outside.
-            await tab.fill("input[type=email]", email);
+            // Says what came instead, when it is not the sign-in page.
+            await tab.fill("input[type=email]", email).catch(async () => { throw new Error(`No sign-in page: ${(await tab.locator("body").innerText()).slice(0, 400)}`); });
             await tab.fill("input[type=password]", "password");
             await tab.click("button[type=submit]");
             await tab.waitForURL((url) => !url.pathname.includes("login"));

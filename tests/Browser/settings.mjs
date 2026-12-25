@@ -44,6 +44,12 @@ const announced = async (region, text) => {
     } catch { return false; }
 };
 
+/** It stays as it was left: open from the second time on. */
+const unfoldHelp = async () => {
+    const help = page.locator(`${D} [data-help-text] details`);
+    if (!await help.evaluate((el) => el.open)) await help.locator("summary").click();
+};
+
 await login(page);
 await open("en");
 
@@ -144,7 +150,7 @@ let body = null;
 page.on("request", (r) => r.method() === "PUT" && (body = r.postDataJSON()));
 await group("branding");
 await edit("Main Color");
-await page.click(`${D} [data-help-text] summary`);
+await unfoldHelp();
 await page.fill(`${D} [data-name="description.en"]`, "Buttons and links");
 await save();
 await closed();
@@ -169,7 +175,7 @@ await edit("Main Color");
 check((await page.innerText(D)).includes("not valid: not a color"), "an unreadable color is named, not shown as black");
 check((await page.inputValue(`${D} [name=value]`)) === "", "and its field is empty");
 await shot("invalid");
-await page.click(`${D} [data-help-text] summary`);
+await unfoldHelp();
 await page.fill(`${D} [data-name="description.en"]`, "Still only help text");
 await save();
 await closed();
@@ -202,7 +208,7 @@ check((await row("Required Travel Time Before Class").innerText()).includes("80 
 await edit("Required Travel Time Before Class");
 other = await find("bookings", "waitlist_travel_buffer_minutes");
 await api("updateSetting", other.id, { versions: other.versions, value: 100 });
-await page.click(`${D} [data-help-text] summary`);
+await unfoldHelp();
 await page.fill(`${D} [data-name="description.en"]`, "My help text");
 await save();
 await closed();

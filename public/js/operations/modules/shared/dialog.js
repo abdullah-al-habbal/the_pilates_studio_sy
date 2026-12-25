@@ -100,8 +100,9 @@ export class Dialog {
      * to what was shown before. The keyboard stays on the same control when it is still there, else goes to [autofocus]
      * or the title. Answers the element around the body: listeners on it go away with it.
      */
-    show(title, body, { back = null } = {}) {
+    show(title, body, { back = null, size = this.size } = {}) {
         const el = this.element;
+        el.dataset.size = size;
         const focusedId = this.body.contains(document.activeElement) ? document.activeElement.id : "";
         this.#unwatch();
         this.version += 1;

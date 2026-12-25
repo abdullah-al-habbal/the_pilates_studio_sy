@@ -206,14 +206,6 @@ final class UsersScreen extends Screen
         parent::restore($record, $actor);
     }
 
-    /** @param iterable<Model> $rows */
-    private function table(string $title, array $columns, iterable $rows, \Closure $map, int $total): array
-    {
-        $rows = collect($rows)->map($map)->values()->all();
-
-        return ['title' => $title, 'columns' => $columns, 'rows' => $rows, 'more' => max(0, $total - count($rows))];
-    }
-
     /** A seat holds "missed" from the start: it means something once the class is over and somebody recorded it. */
     private function attendance(BookingSession $seat): string
     {
@@ -233,81 +225,79 @@ final class UsersScreen extends Screen
 
     private function tables(User $user): array
     {
-        $limit = 20;
-
-        if (! $user->isCustomer()) {
-            $expenses = $user->expenses()->with(['category', 'currency'])->latest()->limit($limit)->get();
-
-            return [$this->table($this->text('expenses'), [$this->text('category'), $this->text('amount'), $this->text('notes'), $this->text('date')], $expenses, fn (ClubExpense $expense): array => [
-                'cells' => [(string) ($expense->category?->name ?? '—'), MoneyText::of($expense->amount, $expense->currency), (string) $expense->notes, $this->date($expense->expense_date ?? $expense->created_at)],
-            ], $user->expenses()->count())];
-        }
-
-        $locale = app()->getLocale();
+        $all = fn (string $screen): string => "/admin/operations#{$screen}/person={$user->id}";
 
         return [
-            $this->table(
+            $this->related(
                 $this->text('bookings'),
                 [$this->text('package'), $this->text('remaining'), $this->text('status'), $this->text('date')],
-                $user->bookings()->with('package')->latest()->limit($limit)->get(),
+                $user->bookings()->with('package')->latest('purchased_at')->latest('id'),
                 fn (Booking $booking): array => [
-                    'cells' => [$this->translated($booking->package, 'name'), "{$booking->remaining_credits} / {$booking->total_credits}", (string) $booking->status->getLabel(), $this->date($booking->created_at)],
+                    'cells' => [$this->translated($booking->package, 'name'), "{$booking->remaining_credits} / {$booking->total_credits}", (string) $booking->status->getLabel(), $this->date($booking->purchased_at ?? $booking->created_at)],
                     'url' => "/admin/operations#bookings/{$booking->id}",
                 ],
-                $user->bookings()->count(),
+                $all('bookings'),
             ),
-            $this->table(
+            $this->related(
                 $this->text('seats'),
                 [$this->text('class'), $this->text('status'), $this->text('attendance')],
-                $user->bookingSessions()->with('classSession.class')->latest('booking_sessions.id')->limit($limit)->get(),
+                $user->bookingSessions()->with('classSession.class')->latest('booking_sessions.id'),
                 fn (BookingSession $seat): array => [
                     'cells' => [BookingSessionsScreen::sessionLabel($seat->classSession), (string) $seat->status->getLabel(), $this->attendance($seat)],
                     'url' => "/admin/operations#booking-sessions/{$seat->id}",
                 ],
-                $user->bookingSessions()->count(),
+                $all('booking-sessions'),
             ),
-            $this->table(
+            $this->related(
                 $this->text('orders'),
                 [$this->text('item'), $this->text('quantity'), $this->text('total'), $this->text('date')],
-                $user->merchandiseOrders()->with('currency')->latest('ordered_at')->limit($limit)->get(),
+                $user->merchandiseOrders()->with('currency')->latest('ordered_at'),
                 fn (MerchandiseOrder $order): array => [
-                    'cells' => [(string) ($order->merchandise_name_snapshot[$locale] ?? $order->merchandise_name_snapshot['en'] ?? '—'), (string) $order->quantity, MoneyText::of((int) $order->total_price, $order->currency), $this->date($order->ordered_at)],
+                    'cells' => [(string) ($order->merchandise_name_snapshot[app()->getLocale()] ?? $order->merchandise_name_snapshot['en'] ?? '—'), (string) $order->quantity, MoneyText::of((int) $order->total_price, $order->currency), $this->date($order->ordered_at)],
                     'url' => "/admin/operations#store-orders/{$order->id}",
                 ],
-                $user->merchandiseOrders()->count(),
+                $all('store-orders'),
             ),
-            $this->table(
+            $this->related(
                 $this->text('refunds'),
                 [$this->text('item'), $this->text('amount'), $this->text('notes'), $this->text('refunded_by'), $this->text('date')],
-                $user->refunds()->with(['refundedBy', 'paymentEntries'])->latest('id')->limit($limit)->get(),
+                $user->refunds()->with(['refundedBy', 'paymentEntries'])->latest('id'),
                 fn (Refund $refund): array => [
                     'cells' => [$refund->refundable_title, $this->refunded($refund), (string) $refund->reason, (string) $refund->refundedBy?->fullname, $this->date($refund->refunded_at, true)],
                 ],
-                $user->refunds()->count(),
             ),
-            $this->table(
+            $this->related(
                 $this->text('waitlist'),
                 [$this->text('class'), $this->text('status'), $this->text('date')],
-                $user->waitlistEntries()->with('classSession.class')->latest('joined_at')->limit($limit)->get(),
+                $user->waitlistEntries()->with('classSession.class')->latest('joined_at'),
                 fn (WaitlistEntry $entry): array => [
                     'cells' => [BookingSessionsScreen::sessionLabel($entry->classSession), $entry->status->getLabel(), $this->date($entry->joined_at, true)],
                     'url' => "/admin/operations#waitlist/{$entry->id}",
                 ],
-                $user->waitlistEntries()->count(),
+                $all('waitlist'),
             ),
-            $this->table(
+            $this->related(
                 $this->text('app_notifications'),
                 [$this->text('title_column'), $this->text('read'), $this->text('date')],
-                $user->appNotifications()->latest()->limit($limit)->get(),
+                $user->appNotifications()->latest(),
                 fn (AppNotification $sent): array => [
                     'cells' => [$this->translated($sent, 'title'), $this->common($sent->read_at ? 'yes' : 'no'), $this->date($sent->created_at, true)],
                     'url' => "/admin/operations#sent-notifications/{$sent->id}",
                 ],
-                $user->appNotifications()->count(),
+                $all('sent-notifications'),
             ),
+            ...($user->isCustomer() ? [] : [$this->related(
+                $this->text('expenses'),
+                [$this->text('category'), $this->text('amount'), $this->text('notes'), $this->text('date')],
+                $user->expenses()->with(['category', 'currency'])->latest(),
+                fn (ClubExpense $expense): array => [
+                    'cells' => [(string) ($expense->category?->name ?? '—'), MoneyText::of($expense->amount, $expense->currency), (string) $expense->notes, $this->date($expense->expense_date ?? $expense->created_at)],
+                ],
+            )]),
         ];
     }
 
+    /** The name is the title, and how many bookings, orders… there are is written on each of the lists. */
     public function detail(Model $record): array
     {
         $yes = fn (mixed $value): string => $this->common($value ? 'yes' : 'no');
@@ -316,40 +306,39 @@ final class UsersScreen extends Screen
         return [
             'sections' => [
                 ['title' => $this->text('account'), 'items' => [
-                    [$this->text('number'), (string) $record->id],
-                    [$this->text('name'), $record->fullname],
                     [$this->text('role'), $this->role($record->role)],
                     [$this->text('status'), $this->status($record->status)],
                     [$this->text('phone'), $record->phone_number],
                     [$this->text('email'), $record->email],
+                    // Why this account cannot do what others can, only when that is so.
+                    ...($record->deactivated_at === null ? [] : [[$this->text('deactivated_at'), $this->date($record->deactivated_at, true)]]),
+                    ...($record->frozen_at === null ? [] : [
+                        [$this->text('frozen_at'), $this->date($record->frozen_at, true)],
+                        [$this->text('freeze_reason'), $record->freeze_reason],
+                    ]),
+                ]],
+                ...($record->isCustomer() ? [['title' => $this->text('summary'), 'items' => [
+                    [$this->text('credits_left'), (string) $record->total_remaining_credits],
+                    [$this->text('attended'), (string) $seats()->attended()->count()],
+                    [$this->text('missed'), (string) $seats()->markedMissed()->count()],
+                    [$this->text('unmarked'), (string) $seats()->unmarked()->count()],
+                ]]] : []),
+                ['title' => $this->text('audit'), 'folded' => true, 'items' => [
+                    [$this->text('number'), (string) $record->id],
                     [$this->text('birthday'), $this->date($record->date_of_birth)],
                     [$this->text('verified_at'), $this->date($record->email_verified_at, true)],
                     [$this->text('notifications'), $yes($record->allow_notifications)],
                     [$this->text('language'), $record->settings?->preferredLanguage?->name ?? $this->text('default_language')],
-                ]],
-                ['title' => $this->text('summary'), 'items' => [
-                    [$this->text('credits_left'), (string) $record->total_remaining_credits],
-                    [$this->text('bookings'), (string) $record->bookings()->count()],
-                    [$this->text('orders'), (string) $record->merchandiseOrders()->count()],
-                    [$this->text('refunds'), (string) $record->refunds()->count()],
-                    [$this->text('seats'), (string) $seats()->count()],
-                    [$this->text('attended'), (string) $seats()->attended()->count()],
-                    [$this->text('missed'), (string) $seats()->markedMissed()->count()],
-                    [$this->text('unmarked'), (string) $seats()->unmarked()->count()],
-                    [$this->text('expenses'), (string) $record->expenses()->count()],
-                    [$this->text('has_active_booking'), $yes($record->has_active_booking)],
-                    [$this->text('can_buy'), $yes($record->can_book_new_package)],
-                    [$this->text('can_reserve'), $yes($record->can_reserve_class)],
-                ]],
-                ['title' => $this->text('audit'), 'items' => [
+                    ...($record->isCustomer() ? [
+                        [$this->text('has_active_booking'), $yes($record->has_active_booking)],
+                        [$this->text('can_buy'), $yes($record->can_book_new_package)],
+                        [$this->text('can_reserve'), $yes($record->can_reserve_class)],
+                    ] : []),
                     [$this->text('otp_expires'), $this->date($record->otp_expires_at, true)],
                     [$this->text('device'), $record->fcm_token === null ? '—' : str($record->fcm_token)->limit(30)->toString()],
-                    [$this->text('deactivated_at'), $this->date($record->deactivated_at, true)],
                     [$this->text('deleted_by'), $record->deletedBy?->fullname],
-                    [$this->text('frozen_at'), $this->date($record->frozen_at, true)],
-                    [$this->text('freeze_reason'), $record->freeze_reason],
+                    ...$this->timestamps($record)['items'],
                 ]],
-                $this->timestamps($record),
             ],
             'tables' => $this->tables($record),
         ];

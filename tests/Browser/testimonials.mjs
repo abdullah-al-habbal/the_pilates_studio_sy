@@ -110,6 +110,6 @@ for (const tab of ["clients", "store", "classes", "testimonials"]) {
 }
 await page.waitForSelector("#testimonials-list li");
 
-await page.goto(`${BASE}/`);
+await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
 check((await page.locator("#testimonials blockquote").count()) === 3, "the website still shows the testimonials");
 await finish();

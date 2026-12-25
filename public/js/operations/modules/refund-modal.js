@@ -7,6 +7,7 @@
 import { modal } from "./shared/dialog.js";
 import { checkHtml, fieldHtml, formActions, formAlert, showProblems } from "./shared/form.js";
 import { money, plainRate, wholeNumber } from "./shared/format.js";
+import { fold } from "./shared/fold.js";
 import { loading, notice, showFailed, tiles } from "./shared/parts.js";
 import { esc, translator } from "./shared/text.js";
 import { toast } from "./shared/toast.js";
@@ -102,8 +103,7 @@ function byValue(refund) {
             [t("total_sessions"), suggestion.total_sessions ?? "—"], [t("consumed_sessions"), suggestion.consumed_sessions ?? "—"],
             [t("remaining_sessions"), suggestion.remaining_sessions ?? "—", "success"], [t("value_paid"), inBase(data.value_paid)], [t("value_per_session"), inBase(suggestion.value_per_session)],
         ] : [[t("quantity"), data.quantity ?? "—"], [t("value_paid"), inBase(data.value_paid)], [t("remaining_refundable"), inBase(data.remaining_refundable), "success"]])}
-        <details><summary class="disclosure"><span class="chevron" aria-hidden="true"></span>${esc(t("original_payment"))}</summary>
-            <ul class="space-y-1 text-sm">${(data.entries ?? []).map((entry) => `<li class="flex justify-between gap-3"><span>${esc(entry.currency_code)}</span><bdi dir="ltr" class="tabular-nums">${esc(entry.amount)} @ ${esc(plainRate(entry.rate))}</bdi></li>`).join("")}</ul></details>
+        ${fold("refund.payment", esc(t("original_payment")), `<ul class="space-y-1 text-sm">${(data.entries ?? []).map((entry) => `<li class="flex justify-between gap-3"><span>${esc(entry.currency_code)}</span><bdi dir="ltr" class="tabular-nums">${esc(entry.amount)} @ ${esc(plainRate(entry.rate))}</bdi></li>`).join("")}</ul>`)}
         ${isSuggested ? `<p class="hint">${esc(t("formula"))}: <bdi dir="ltr">${esc(`${suggestion.value_paid} × ${suggestion.remaining_sessions} ÷ ${suggestion.total_sessions} = ${suggestion.suggested_exact}`)}</bdi> → <b>${esc(inBase(suggestion.suggested_base_amount))}</b><br>${esc(t("suggestion_note"))}</p>` : ""}
         <div>${fieldHtml({ prefix: PREFIX, name: "amount", label: `${t("amount_label")} (${base})`, value: start, required: true, dir: "ltr", hint: `${t("max")}: ${inBase(data.remaining_refundable)}`, attributes: 'inputmode="numeric"' })}
             ${checkHtml({ name: "full", label: `${t("full_remaining")} (${inBase(data.remaining_refundable)})` })}</div>

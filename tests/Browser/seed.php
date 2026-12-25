@@ -74,6 +74,25 @@ BookingSession::factory()->create(['booking_id' => $booking->id, 'class_session_
 WaitlistEntry::factory()->create(['class_session_id' => $session->id, 'user_id' => User::factory()->create()->id, 'joined_at' => now()->subHour()]);
 CenterMerchandise::factory()->create();
 
+// A client of many years: what holds a lot of data must stay easy to read.
+$base = Currency::query()->where('code', strtoupper((string) config('currency.base_currency')))->value('id');
+$morning = Classes::withoutEvents(fn () => Classes::factory()->create(['instructor_id' => $class->instructor_id, 'class_category_id' => $class->class_category_id, 'title' => ['en' => 'Morning Stretch', 'ar' => 'تمدد الصباح'], 'status' => 'inactive', 'total_spots' => 5]));
+$regular = User::factory()->create(['fullname' => 'Regular Client']);
+$item = CenterMerchandise::factory()->create(['stock_quantity' => 500]);
+foreach (range(24, 1) as $month) {
+    $bought = now()->subMonths($month + 1);
+    $old = Booking::factory()->exhausted()->create(['user_id' => $regular->id, 'package_id' => $package->id, 'currency_id' => $base, 'purchased_at' => $bought, 'expires_at' => $bought->copy()->addMonth()]);
+    $past = ClassSession::factory()->create(['class_id' => $morning->id, 'date' => $bought->copy()->addDays(3)->toDateString(), 'start_time' => '09:00:00', 'end_time' => '10:00:00', 'total_spots' => 5]);
+    BookingSession::factory()->attended()->create(['booking_id' => $old->id, 'class_session_id' => $past->id]);
+    MerchandiseOrder::factory()->create(['customer_id' => $regular->id, 'merchandise_id' => $item->id, 'currency_id' => $base, 'ordered_at' => $bought]);
+    AppNotification::query()->create(['user_id' => $regular->id, 'type' => 'text', 'title' => ['en' => "Offer {$month}", 'ar' => "عرض {$month}"], 'message' => ['en' => 'Message', 'ar' => 'رسالة'], 'data' => []]);
+}
+// More classes on one package than are shown at first.
+foreach (range(1, 11) as $day) {
+    $past = ClassSession::factory()->create(['class_id' => $morning->id, 'date' => now()->subDays(40 + $day)->toDateString(), 'start_time' => '09:00:00', 'end_time' => '10:00:00', 'total_spots' => 5]);
+    BookingSession::factory()->attended()->create(['booking_id' => $old->id, 'class_session_id' => $past->id]);
+}
+
 // lists.mjs: enough for a second page, one item that can be sold, and a name that must stay text.
 foreach (range('A', 'X') as $letter) {
     User::factory()->create(['fullname' => 'Paged Client ' . str_repeat($letter, 4)]); // no digits: phone numbers are searched too

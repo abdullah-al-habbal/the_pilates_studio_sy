@@ -62,6 +62,11 @@ final class WaitlistScreen extends Screen
         ];
     }
 
+    public function lookups(): array
+    {
+        return ['people' => $this->people()];
+    }
+
     public function filters(): array
     {
         $yesNo = ['yes' => $this->common('yes'), 'no' => $this->common('no')];
@@ -73,6 +78,7 @@ final class WaitlistScreen extends Screen
                 'options' => ['live' => $this->text('live'), 'history' => $this->text('closed')],
                 'apply' => fn (Builder $query, string $value) => $value === 'live' ? $query->live() : $query->closed(),
             ],
+            'person' => $this->personFilter(fn (Builder $query, string $value) => $query->where('user_id', $value)),
             'status' => [
                 'label' => $this->text('status'),
                 'options' => collect(WaitlistEntryStatusEnum::cases())->mapWithKeys(fn (WaitlistEntryStatusEnum $state): array => [$state->value => $state->getLabel()])->all(),

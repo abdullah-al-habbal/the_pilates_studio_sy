@@ -82,16 +82,16 @@ await shot("sale");
 await open("booking-sessions");
 check(!(await page.locator("#records-filters").isVisible()), "the less used filters are folded");
 await page.click("[data-filters-toggle]");
-const picker = page.locator("#records-filters [role=combobox]").first();
+const picker = page.locator("#records-class");
 await picker.click();
-await page.locator("#records-filters [role=option]").first().click();
+await page.locator("#records-filters [role=option]").filter({ visible: true }).first().click();
 await settled();
 check(/filters\[class\]=\d+/.test(last()) && (await page.innerText("[data-filters-toggle]")).includes("1"), "a chosen filter is sent and counted");
 await page.click("[data-filters-reset]");
 await settled();
 check(!/filters\[class\]=\d/.test(last()) && (await picker.inputValue()) === "", "resetting clears it");
 await open("booking-sessions/class=1");
-check((await page.locator("#records-filters [role=combobox]").first().inputValue()).includes("Reformer"), "a link's filter shows its name");
+check((await page.locator("#records-class").inputValue()).includes("Reformer"), "a link's filter shows its name");
 
 // ─── Menu ─────────────────────────────────────────────────────────────
 await page.click("#nav-width");

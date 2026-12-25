@@ -133,9 +133,6 @@ final class InstructorsScreen extends Screen
 
     public function detail(Model $record): array
     {
-        $locale = app()->getLocale();
-        $classes = $record->classes()->with('category')->orderBy('id')->limit(50)->get();
-
         return [
             'sections' => [
                 ['title' => $this->text('profile'), 'items' => [
@@ -151,15 +148,16 @@ final class InstructorsScreen extends Screen
                 )]]),
                 $this->timestamps($record),
             ],
-            'tables' => [[
-                'title' => $this->text('classes'),
-                'columns' => [$this->text('class'), $this->text('category'), $this->text('status')],
-                'rows' => $classes->map(fn (Classes $class): array => [
-                    'cells' => [$class->getTranslation('title', $locale), (string) $class->category?->getTranslation('name', $locale), (string) $class->status->getLabel()],
+            'tables' => [$this->related(
+                $this->text('classes'),
+                [$this->text('class'), $this->text('category'), $this->text('status')],
+                $record->classes()->with('category')->orderBy('id'),
+                fn (Classes $class): array => [
+                    'cells' => [$this->translated($class, 'title'), $this->translated($class->category, 'name'), (string) $class->status->getLabel()],
                     'url' => route('admin.operations.classes.detail', $class->id, false),
-                ])->all(),
-                'more' => max(0, $record->classes()->count() - $classes->count()),
-            ]],
+                ],
+                "/admin/operations#classes/instructor_id={$record->id}",
+            )],
         ];
     }
 }

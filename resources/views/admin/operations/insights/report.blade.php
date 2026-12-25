@@ -5,10 +5,9 @@
     @php($base = $report['base'])
     <div class="space-y-4">
         @if ($report['converted'])
-            <details class="card py-1!">
-                <summary class="disclosure"><span class="chevron" aria-hidden="true"></span>{{ $t('base_conversion_notice') }}</summary>
-                <p class="pb-3 text-sm">{{ $t('conversion_notice_message', ['code' => $base->code]) }}</p>
-            </details>
+            <x-operations.fold key="report.notice" :title="$t('base_conversion_notice')">
+                <p class="text-sm">{{ $t('conversion_notice_message', ['code' => $base->code]) }}</p>
+            </x-operations.fold>
         @endif
 
         @foreach ($report['summary'] as $row)
@@ -31,14 +30,13 @@
                     </p>
                 @endif
                 @if ($report['converted'] && $row->baseConversionApplied && $row->currencyCode !== $base->code)
-                    <details class="card py-1!">
-                        <summary class="disclosure"><span class="chevron" aria-hidden="true"></span>{{ $t('converted_to', ['code' => $base->code]) }}</summary>
+                    <x-operations.fold :key="'report.' . $row->currencyCode" :title="$t('converted_to', ['code' => $base->code])">
                         <p class="pb-3 text-sm text-muted">{{ $t('historical_rate_description') }}</p>
                         <x-operations.tiles :tiles="[
                             [$t('total_revenue_in', ['code' => $base->code]), $inBase($row->totalRevenueInBase), null],
                             [$t('true_balance_in', ['code' => $base->code]), $inBase($row->trueBalanceInBase), null],
-                        ]" />
-                    </details>
+                        ]" inside />
+                    </x-operations.fold>
                 @endif
             </section>
         @endforeach

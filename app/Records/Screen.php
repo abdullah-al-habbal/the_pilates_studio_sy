@@ -10,6 +10,7 @@ use App\Support\Operations\DatabaseSearch;
 use App\Support\Time\StudioTime;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -88,6 +89,17 @@ abstract class Screen
     public function filters(): array
     {
         return [];
+    }
+
+    /** For the records of one person; the screen has the lookup 'people' for it. */
+    protected function personFilter(\Closure $apply): array
+    {
+        return $this->lookupFilter($this->text('person'), 'people', $apply);
+    }
+
+    protected function people(): Lookup
+    {
+        return new Lookup(fn (): Builder => User::withTrashed()->orderBy('fullname'), ['fullname', 'phone_number'], fn (User $user): string => $user->fullname);
     }
 
     /** A small count shown beside the screen's name in the sidebar. */
@@ -255,11 +267,35 @@ abstract class Screen
     }
 
     /**
-     * @return array{sections?: list<array{title: string, items: list<array{0: string, 1: mixed, 2?: string}>}>, tables?: list<array{title: string, columns: list<string>, rows: list<array{cells: list<string>, url?: string|null}>, more?: int}>}
+     * The first sections say what the record is. Those that are `folded`, and the related() lists, open when asked for.
+     *
+     * @return array{sections?: list<array{title: string, items: list<array{0: string, 1: mixed, 2?: string}>, folded?: bool}>, tables?: list<array{title: string, columns: list<string>, rows: list<array{cells: list<string>, url?: string|null}>, total: int, all: string|null}>}
      */
     public function detail(Model $record): array
     {
         return [];
+    }
+
+    /**
+     * What belongs to a record: the newest few, how many there are, and the list with all of them.
+     *
+     * @param  list<string>  $columns
+     * @param  Builder<Model>|Relation<Model, Model, mixed>  $query  in the order it is shown
+     * @param  \Closure(Model): array{cells: list<string>, url?: string|null}  $row
+     * @param  string|null  $all  its address in the panel; without one more of them are shown here
+     */
+    protected function related(string $title, array $columns, Builder|Relation $query, \Closure $row, ?string $all = null): array
+    {
+        $limit = $all === null ? 20 : 5;
+        $total = (clone $query)->count();
+
+        return [
+            'title' => $title,
+            'columns' => $columns,
+            'total' => $total,
+            'rows' => $total === 0 ? [] : $query->limit($limit)->get()->map($row)->values()->all(),
+            'all' => $total > $limit ? $all : null,
+        ];
     }
 
     /** @return list<Action> what else can be done with this one, delete and restore aside */
@@ -372,7 +408,7 @@ abstract class Screen
         return $time ? StudioTime::dateTimeText($date) : StudioTime::dateText($date === null ? null : StudioTime::local($date));
     }
 
-    /** @return array{title: string, items: list<array{0: string, 1: string}>} */
+    /** @return array{title: string, items: list<array{0: string, 1: string}>, folded: true} */
     protected function timestamps(Model $record): array
     {
         $items = [
@@ -384,6 +420,6 @@ abstract class Screen
             $items[] = [$this->common('deleted_at'), $this->date($record->deleted_at, true)];
         }
 
-        return ['title' => $this->common('history'), 'items' => $items];
+        return ['title' => $this->common('history'), 'items' => $items, 'folded' => true];
     }
 }

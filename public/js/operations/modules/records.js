@@ -106,7 +106,7 @@ function cardHtml(row, list) {
     const button = (action, css = "") =>
         `<button type="button" data-do="${action}" data-id="${row.id}" aria-label="${esc(`${common(action)}: ${row.title}`)}" class="btn ${css}">${esc(common(action))}</button>`;
 
-    return `<div class="flex items-start gap-3">
+    return `<div class="flex flex-col gap-3 @2xl:flex-row"><div class="flex min-w-0 flex-1 items-start gap-3">
         ${list.meta.bulk.length ? selectBox(row.id, row.title, list.selected.has(row.id)) : ""}
         ${row.image ? `<img src="${esc(row.image)}" alt="" loading="lazy" class="size-12 shrink-0 rounded-xl bg-sunken object-cover">` : ""}
         <div class="min-w-0 flex-1">
@@ -118,5 +118,5 @@ function cardHtml(row, list) {
             ${row.lines?.length ? `<dl class="mt-2 grid gap-x-4 gap-y-1 text-sm @md:grid-cols-2">${row.lines.map(([label, value]) =>
                 `<div class="flex gap-1"><dt class="shrink-0 text-muted">${esc(label)}:</dt><dd class="min-w-0 break-words"><bdi>${esc(value)}</bdi></dd></div>`).join("")}</dl>` : ""}
         </div></div>
-    <div class="mt-3 flex flex-wrap gap-2">${button("view")}${row.can_edit ? button("edit") : ""}</div>`;
+    <div class="flex shrink-0 flex-wrap items-start gap-2">${button("view")}${row.can_edit ? button("edit") : ""}</div></div>`;
 }

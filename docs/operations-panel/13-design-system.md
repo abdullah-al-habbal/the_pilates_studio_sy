@@ -81,7 +81,7 @@ form.addEventListener("submit", (event) => {
     modal.submit(form, async () => {            // once, however often it is pressed; errors go beside their fields
         await OperationsAPI.saveThing(thing.id, Object.fromEntries(new FormData(form)));
         modal.close();
-        toast(common("saved"), "success");
+        toast(common("saved_message"), "success");
     });
 });
 ```
@@ -93,6 +93,25 @@ form.addEventListener("submit", (event) => {
 - **Too many choices for a dropdown:** `lookupHtml()` and `wireLookup()`, searched by the server.
 - **Dates:** `type: "date"`, `"time"` or `"datetime"`. **Two languages:** `bilingualHtml()`. **Payment:** `mountPayment()`.
 
+## Much data: a little at a time
+
+1. **At once:** what the record is and what staff decide on: its main facts, figures, the current package.
+2. **Folded, under its title with how many there are:** what belongs to it and what is seldom asked for. Newest five first.
+   Empty lists share one line ("Nothing yet: Refunds, Waiting list").
+3. **See all 24:** the list screen, already filtered for this client or package, with its search and pages.
+
+```csv
+Need,Use
+A fold in script-made markup,"`fold(key, title, html, { count, isOpen, isCard })`, several in `folds([...])` (`shared/fold.js`)"
+A fold in Blade,"`<x-operations.fold key title :count>`; figures inside it: `<x-operations.tiles inside>`"
+The way to all of them,"`seeAll(url, count)`"
+A long table that is all there,"`table(caption, columns, rows, { first: 8 })`"
+Details of a records screen,"`'folded' => true` on a section, `$this->related(title, columns, query, row, address)` for a list, `personFilter()` for its filter"
+```
+
+A fold stays as it was left until the browser tab is closed, also after a refresh. `key` names it and is used once.
+Never fold a warning, a required field or the reason something is not possible; `related()` never hides that there is more.
+
 ## Behaviour that is the same everywhere
 
 - Every button in script-made markup has `data-do="name"`; `onPress(root, { name })` says what it does. No `onclick`.
@@ -101,6 +120,9 @@ form.addEventListener("submit", (event) => {
 - Rows of a table become cards when the box is narrow, not when the window is.
 
 ## Proof
+
+`tests/Browser/run.sh density` measures every page, details dialog and form with a client of many years, and fails when a
+dialog is more than one and a half screens high before anything is unfolded.
 
 `tests/Browser/run.sh design:en design:ar edges flows lists` opens every screen and dialog in both languages on a desktop
 and a phone, light and dark, and fails on a button, field, link or table that is not a shared part.

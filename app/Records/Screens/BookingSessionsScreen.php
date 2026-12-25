@@ -72,6 +72,7 @@ final class BookingSessionsScreen extends Screen
                 'options' => BookingSessionStatusEnum::options(),
                 'apply' => fn (Builder $query, string $value) => $query->where('status', $value),
             ],
+            'person' => $this->personFilter(fn (Builder $query, string $value) => $query->whereHas('booking', fn (Builder $booking) => $booking->where('user_id', $value))),
             'class' => $this->lookupFilter($this->text('class'), 'classes', fn (Builder $query, string $value) => $query->whereHas('classSession', fn (Builder $session) => $session->where('class_id', $value))),
             'booking' => $this->lookupFilter($this->text('booking'), 'booked', fn (Builder $query, string $value) => $query->where('booking_id', $value)),
             'from' => $this->dateFilter($this->text('from'), fn (Builder $query, string $value) => $query->whereHas('classSession', fn (Builder $session) => $session->whereDate('date', '>=', $value))),
@@ -93,6 +94,7 @@ final class BookingSessionsScreen extends Screen
     public function lookups(): array
     {
         return [
+            'people' => $this->people(),
             'classes' => new Lookup(fn (): Builder => Classes::query()->latest('id'), ['title'], fn (Classes $class): string => $this->translated($class, 'title')),
             'booked' => new Lookup(
                 fn (): Builder => Booking::query()->with('user:id,fullname')->whereHas('bookingSessions')->latest('id'),

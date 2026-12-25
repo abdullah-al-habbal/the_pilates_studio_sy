@@ -1,6 +1,7 @@
 // public/js/operations/modules/insights.js
 // The overview and the reports: the server renders the figures, this asks for them.
 
+import { restoreFolds } from "./shared/fold.js";
 import { showFailed } from "./shared/parts.js";
 import { translator } from "./shared/text.js";
 
@@ -13,9 +14,8 @@ async function load(body, path, signal) {
         const response = await fetch(`/admin/operations/insights/${path}`, { headers: { Accept: "text/html", "X-Requested-With": "XMLHttpRequest" }, signal });
         if (!response.ok) throw Object.assign(new Error(), { status: response.status });
         // Markup of our own Blade views, with every value escaped there.
-        const open = [...body.querySelectorAll("details")].map((item) => item.open);
         body.innerHTML = await response.text();
-        body.querySelectorAll("details").forEach((item, index) => { item.open = Boolean(open[index]); });
+        restoreFolds(body);
     } catch (error) {
         if (error.name === "AbortError") return;
         showFailed(body, error, () => load(body, path, signal), t("load_failed"));

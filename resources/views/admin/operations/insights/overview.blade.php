@@ -16,7 +16,7 @@
             <span>{{ \Illuminate\Support\Carbon::parse(array_key_first($trend))->translatedFormat('j M') }}</span>
             <span>{{ \Illuminate\Support\Carbon::parse(array_key_last($trend))->translatedFormat('j M') }}</span>
         </div>
-        <details>
+        <details data-fold="overview.trend">
             <summary class="disclosure w-fit"><span class="chevron" aria-hidden="true"></span>{{ __('dashboard.operations_ui.insights.as_table') }}</summary>
             <ul class="grid grid-cols-2 gap-x-6 text-sm @2xl:grid-cols-4">
                 @foreach ($trend as $date => $count)
@@ -34,10 +34,14 @@
         @include('admin.operations.insights._bars', ['title' => __('dashboard.widgets.top_instructors.table_heading'), 'rows' => $instructors])
     </div>
 
-    @foreach ($groups as $heading => $tiles)
-        <section class="space-y-3">
-            <h3 class="section-title">{{ $heading }}</h3>
-            <x-operations.tiles :tiles="$tiles" />
-        </section>
-    @endforeach
+    <section class="space-y-3">
+        <h3 class="section-title">{{ array_key_first($groups) }}</h3>
+        <x-operations.tiles :tiles="array_first($groups)" />
+    </section>
+
+    <div class="space-y-3">
+        @foreach (array_slice($groups, 1) as $heading => $tiles)
+            <x-operations.fold :key="'overview.' . $heading" :title="$heading"><x-operations.tiles :tiles="$tiles" inside /></x-operations.fold>
+        @endforeach
+    </div>
 </div>

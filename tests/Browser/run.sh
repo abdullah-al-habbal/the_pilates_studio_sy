@@ -6,7 +6,8 @@
 #
 # Each script has its own database, storage folder and server, all removed at the end; the CSS is built once. Nothing is
 # added to the project: playwright-core goes to the temporary folder (set PLAYWRIGHT_DIR to a folder that has it, to work
-# offline). CHROME, PORT (the first one), JOBS (how many at a time), LOGS and SHOTS (folders to keep) can be set too.
+# offline). CHROME, PORT (the first one), JOBS (how many at a time), LOGS, SHOTS and OUTSIDE
+# (folders to keep; the last one: fonts and scripts from other servers) can be set too.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -22,7 +23,7 @@ export CHROME
 # ─── All scripts: build once, then start this file once per script ─────
 if [ -z "${BROWSER_SCRIPT:-}" ]; then
     trap 'rm -rf "$TMP"' EXIT
-    [ $# -gt 0 ] || set -- settings records screens:en screens:ar lists testimonials auth classes flows edges design:en design:ar
+    [ $# -gt 0 ] || set -- settings records screens:en screens:ar lists testimonials auth classes flows edges density design:en design:ar
     export BUILD="$TMP/build" LOGS="${LOGS:-$TMP/logs}"
     mkdir -p "$LOGS"
     npx vite build --outDir "$BUILD" --logLevel error

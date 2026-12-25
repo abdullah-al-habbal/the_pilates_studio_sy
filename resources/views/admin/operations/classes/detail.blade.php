@@ -52,18 +52,16 @@
         </div>
 
         @if (filled($about))
-            <div class="card">
-                <h3 class="section-title">{{ $t('about') }}</h3>
+            <x-operations.fold key="class.about" :title="$t('about')">
                 @if ($about === strip_tags($about))
-                    <p class="mt-2 whitespace-pre-line text-muted">{{ $about }}</p>
+                    <p class="whitespace-pre-line text-muted">{{ $about }}</p>
                 @else
-                    <div class="prose mt-2 text-muted">{!! \App\Support\Html\SafeHtml::clean($about) !!}</div>
+                    <div class="prose text-muted">{!! \App\Support\Html\SafeHtml::clean($about) !!}</div>
                 @endif
-            </div>
+            </x-operations.fold>
         @endif
 
-        <div class="card space-y-4">
-            <h3 class="section-title">{{ $t('images') }}</h3>
+        <x-operations.fold key="class.photos" :title="$t('images')" :count="$class->images->count()"><div class="space-y-4">
             <ul class="grid grid-cols-2 gap-4 empty:hidden sm:grid-cols-3 lg:grid-cols-4">@foreach ($class->images as $image)
                 <li class="space-y-2">
                     <img src="{{ $image->image_url }}" alt="" loading="lazy" class="aspect-square w-full rounded-xl bg-sunken object-cover">
@@ -84,7 +82,7 @@
                     <input type="file" data-image-upload data-first="{{ $class->images->isEmpty() ? 1 : 0 }}" accept="image/jpeg,image/png,image/webp" class="input">
                 </label>
             @endunless
-        </div>
+        </div></x-operations.fold>
 
         <div class="card card-flush">
             <div class="flex flex-wrap items-center justify-between gap-4 p-4 sm:px-5">

@@ -736,7 +736,7 @@ return [
             'activity_snapshot' => 'ملخص النشاط',
             'attended_label' => 'حاضر',
             'cancelled_label' => 'ملغى',
-            'recent_store_purchases' => 'مشتريات المتجر الأخيرة',
+            'store_purchases' => 'مشتريات المتجر',
             'no_purchase_history' => 'لا يوجد سجل مشتريات.',
             'client_details_failed' => 'تعذّر تحميل تفاصيل العميل.',
             'refund_unavailable' => 'الاسترداد غير متاح: لم يتم تسجيل مبلغ الدفع لهذا الحجز.',

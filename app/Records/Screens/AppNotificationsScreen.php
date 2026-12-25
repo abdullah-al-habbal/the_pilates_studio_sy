@@ -46,7 +46,7 @@ final class AppNotificationsScreen extends Screen
 
     public function lookups(): array
     {
-        return ['clients' => new Lookup(
+        return ['people' => $this->people(), 'clients' => new Lookup(
             fn (): Builder => User::query()->where('role', UserRoleEnum::CUSTOMER)->orderBy('fullname'),
             ['fullname', 'phone_number'],
             fn (User $user): string => $user->fullname,
@@ -63,7 +63,7 @@ final class AppNotificationsScreen extends Screen
 
     public function filters(): array
     {
-        return ['read' => [
+        return ['person' => $this->personFilter(fn (Builder $query, string $value) => $query->where('user_id', $value)), 'read' => [
             'label' => $this->text('status'),
             'options' => ['yes' => $this->text('read'), 'no' => $this->text('unread')],
             'apply' => fn (Builder $query, string $value) => $value === 'yes' ? $query->whereNotNull('read_at') : $query->whereNull('read_at'),

@@ -8,8 +8,9 @@ import { choosePackage } from "./package-sale.js";
 import { openRefund } from "./refund-modal.js";
 import { confirm, modal } from "./shared/dialog.js";
 import { dateText, dateTimeText, daysText, money, moneyIn } from "./shared/format.js";
+import { fold, folds, seeAll } from "./shared/fold.js";
 import { avatar, badge, loading, notice, onPress, showFailed, table, tiles } from "./shared/parts.js";
-import { esc, translator } from "./shared/text.js";
+import { common, esc, joined, translator } from "./shared/text.js";
 import { toast } from "./shared/toast.js";
 import { refreshSnapshot } from "./snapshot.js";
 import { chooseItem } from "./store-sale.js";
@@ -45,7 +46,9 @@ function show(client, onChanged) {
     };
     const booking = (button) => client.packages.find((item) => item.id === Number(button.dataset.id));
 
-    onPress(modal.show(t("modal_title"), detailsHtml(client)), {
+    const body = modal.show(t("modal_title"), detailsHtml(client));
+    body.addEventListener("click", ({ target }) => target.closest("[data-see-all]") && modal.close());
+    onPress(body, {
         order: () => chooseItem(context),
         waitlists: () => openClientWaitlists(context),
         assign: () => choosePackage(context),
@@ -105,23 +108,30 @@ const detailsHtml = (client) => `<div class="space-y-6">
         <section class="card space-y-4"><h3 class="section-title">${esc(t("activity_snapshot"))}</h3>
             ${tiles([[t("attended_label"), client.activity_snapshot.total_sessions_attended], [t("cancelled_label"), client.activity_snapshot.total_sessions_cancelled]])}</section>
     </div>
-    ${historyHtml(t("packages_heading"), t("no_packages"), [t("packages_heading"), t("credits_label"), t("dates_label"), ""], client.packages.map((item) => [
+    ${folds([historyHtml("bookings", client, client.packages_count, t("packages_heading"), [t("packages_heading"), t("credits_label"), t("dates_label"), ""], client.packages.map((item) => [
         `<bdi class="font-medium">${esc(item.package_name ?? "—")}</bdi><span class="block text-sm text-muted">${esc(item.status_label ?? item.status)}</span>`,
         `<bdi dir="ltr">${item.remaining_credits}/${item.total_credits}</bdi>`,
         `${esc(dateText(item.purchased_at))} – ${esc(item.expires_at ? dateText(item.expires_at) : t("never"))}`,
         `<div class="flex flex-wrap justify-end gap-2">${button("sessions", t("view_classes"), "btn-sm", `data-id="${item.id}"`)}${item.can_edit ? button("dates", t("edit_modal_title"), "btn-sm", `data-id="${item.id}"`) : ""}</div>`,
-    ]))}
-    ${historyHtml(t("recent_store_purchases"), t("no_purchase_history"), [store("item"), store("quantity_label"), store("total_label"), store("purchase_date_label"), ""], client.store_purchases.map((order) => [
+    ])), historyHtml("store-orders", client, client.store_purchases_count, t("store_purchases"), [store("item"), store("quantity_label"), store("total_label"), store("purchase_date_label"), ""], client.store_purchases.map((order) => [
         `<bdi class="font-medium">${esc(order.item_name ?? "—")}</bdi>`,
         String(order.quantity),
         `<span class="font-bold">${paidHtml(order)}</span>`,
         esc(dateText(order.ordered_at)),
         window.OperationsCanRefund ? button("refund-order", t("refund_button"), "btn-sm btn-danger", `data-id="${order.id}"`) : "",
-    ]))}
+    ]))].filter(Boolean))}
+    ${bareHtml([[client.packages_count, t("packages_heading")], [client.store_purchases_count, t("store_purchases")]])}
 </div>`;
 
-const historyHtml = (title, emptyText, columns, rows) => `<section class="space-y-3"><h3 class="section-title">${esc(title)}</h3>
-    ${rows.length ? table(title, columns, rows) : `<p class="card empty">${esc(emptyText)}</p>`}</section>`;
+/** The newest, folded; `screen` has all of them, for staff who may open it. */
+const historyHtml = (screen, client, count, title, columns, rows) => (count ? fold(`client.${screen}`, esc(title), table(title, columns, rows)
+    + (count > rows.length && document.querySelector(`[data-tab="${screen}"]`) ? seeAll(`#${screen}/person=${client.id}`, count) : ""), { count }) : "");
+
+const bareHtml = (lists) => {
+    const names = lists.filter(([count]) => !count).map(([, title]) => title);
+
+    return names.length ? `<p class="hint">${esc(common("nothing_yet", { names: joined(names) }))}</p>` : "";
+};
 
 const pendingHtml = (pending) => `<div class="notice space-y-3" data-tone="warning">
     <div><p class="font-bold">${esc(t("pending_title"))}: <bdi>${esc(pending.name ?? "—")}</bdi></p>
