@@ -1,0 +1,125 @@
+/* Every dialog of the panel: a native modal <dialog> made by modules/shared/dialog.js. */
+.dialog {
+    width: calc(100% - 1rem);
+    max-width: 42rem;
+    max-height: calc(100dvh - 2rem);
+    margin: auto;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow-overlay);
+    overflow-y: auto;
+
+    &[data-size='sm'] { max-width: 28rem; }
+    &[data-size='lg'] { max-width: 56rem; }
+
+    /* The page behind it does not scroll, and keeps its scroll bar, so nothing moves sideways. */
+    &:modal { overscroll-behavior: contain; }
+
+    &::backdrop {
+        background: var(--backdrop);
+        overflow: hidden;
+        overscroll-behavior: contain;
+    }
+}
+
+.dialog-head {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 20;
+    padding: 0.5rem 1rem;
+    border-block-end: 1px solid var(--line);
+    background: var(--surface);
+
+    @media (width >= 40rem) {
+        padding-inline: 1.5rem;
+    }
+}
+
+.dialog-body {
+    padding: 1rem;
+
+    @media (width >= 40rem) {
+        padding: 1.5rem;
+    }
+}
+
+/* The buttons at the end of a form. */
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
+
+.toasts {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.toast {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0.5rem 0.5rem 1rem;
+    border-radius: var(--radius-control);
+    font-size: 0.875rem;
+    font-weight: 500;
+    background: var(--tone-solid);
+    color: white;
+    box-shadow: var(--shadow-overlay);
+
+    & .btn-icon {
+        margin-inline-start: auto;
+        color: inherit;
+    }
+
+    & .btn-icon:hover {
+        background: rgb(255 255 255 / 0.15);
+    }
+}
+
+[dir='rtl'] .toast {
+    padding: 0.5rem 1rem 0.5rem 0.5rem;
+}
+
+/* A <details data-menu> with a .menu inside: modules/menu.js closes it on Esc and on a press elsewhere. */
+details[data-menu] {
+    position: relative;
+}
+
+.menu {
+    position: absolute;
+    inset-inline-end: 0;
+    z-index: 50;
+    width: max-content;
+    min-width: 11rem;
+    max-width: min(24rem, calc(100vw - 1.5rem));
+    margin-block-start: 0.25rem;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    font-size: 0.875rem;
+    text-align: start;
+    background: var(--surface);
+    box-shadow: var(--shadow-overlay);
+}
+
+.menu-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: var(--control-height);
+    padding: 0.5rem 1rem;
+    text-align: start;
+
+    &:hover:not(:disabled) { background: var(--sunken); }
+    &:focus-visible { outline-offset: -3px; }
+    &[aria-current] { font-weight: 700; color: var(--accent-ink); }
+    &[data-danger] { color: var(--danger); }
+}

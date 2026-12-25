@@ -1,99 +1,49 @@
-{{-- filePath: resources/views/admin/operations/partials/tab-notifications.blade.php --}}
-<div class="space-y-6 ">
-    <div class="space-y-1">
-        <h2 class="text-2xl font-bold tracking-tight">{{ __('dashboard.operations_ui.notifications.title') }}</h2>
-        <p class="text-slate-600 dark:text-slate-300">{{ __('dashboard.operations_ui.notifications.description') }}</p>
-    </div>
-
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-
-        {{-- Compose Form --}}
-        <div class="glass-card rounded-2xl p-6 space-y-5">
-            <h3 class="text-lg font-bold flex items-center gap-2">
-                <span class="text-2xl">🔔</span> {{ __('dashboard.operations_ui.notifications.compose_title') }}
-            </h3>
-
-            <div class="space-y-1">
-                <label for="notif-title" class="text-sm font-semibold">{{ __('dashboard.notifications.field_title') }}</label>
-                <input type="text" id="notif-title" maxlength="255" placeholder="{{ __('dashboard.operations_ui.notifications.title_placeholder') }}"
-                    class="w-full px-4 py-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-400 dark:border-slate-600
-                           focus:ring-2 focus:ring-primary-500 outline-none text-sm">
-                <p class="text-xs text-slate-600 dark:text-slate-300 text-end"><span id="notif-title-count">0</span>/255</p>
+{{-- Filled by public/js/operations/modules/notifications.js --}}
+@php($t = fn (string $key) => __("dashboard.operations_ui.notifications.{$key}"))
+<div class="space-y-4">
+    <x-operations.page-header :title="$t('title')" :description="$t('description')" />
+    <div class="grid items-start gap-4 @4xl:grid-cols-2">
+        <form id="notification-form" novalidate class="card space-y-4">
+            <h3 class="section-title">{{ $t('compose_title') }}</h3>
+            <div data-alert role="alert"></div>
+            <div>
+                <label for="notif-title" class="label">{{ __('dashboard.notifications.field_title') }}</label>
+                <input id="notif-title" name="title" data-name="title" required maxlength="255" dir="auto" placeholder="{{ $t('title_placeholder') }}" aria-describedby="notif-error-title" class="input">
+                <p id="notif-error-title" data-error-for="title" class="field-error"></p>
+                <p class="hint text-end"><span data-count-for="title">0</span>/255</p>
             </div>
-
-            <div class="space-y-1">
-                <label for="notif-body" class="text-sm font-semibold">{{ __('dashboard.operations_ui.notifications.field_body') }}</label>
-                <textarea id="notif-body" rows="4" maxlength="1000"
-                    placeholder="{{ __('dashboard.operations_ui.notifications.body_placeholder') }}"
-                    class="w-full px-4 py-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-400 dark:border-slate-600
-                           focus:ring-2 focus:ring-primary-500 outline-none text-sm resize-none"></textarea>
-                <p class="text-xs text-slate-600 dark:text-slate-300 text-end"><span id="notif-body-count">0</span>/1000</p>
+            <div>
+                <label for="notif-body" class="label">{{ $t('field_body') }}</label>
+                <textarea id="notif-body" name="body" data-name="body" required rows="4" maxlength="1000" dir="auto" placeholder="{{ $t('body_placeholder') }}" aria-describedby="notif-error-body" class="input"></textarea>
+                <p id="notif-error-body" data-error-for="body" class="field-error"></p>
+                <p class="hint text-end"><span data-count-for="body">0</span>/1000</p>
             </div>
-
-            {{-- Target --}}
-            <fieldset class="space-y-2">
-                <legend class="text-sm font-semibold">{{ __('dashboard.operations_ui.notifications.target_audience') }}</legend>
-                <div class="flex flex-wrap gap-3">
-                    <label class="flex-1 flex items-center gap-3 p-3 rounded-xl cursor-pointer border-2 border-transparent
-                                  has-[:checked]:border-primary-500 has-[:checked]:bg-primary-50 dark:has-[:checked]:bg-primary-900/20
-                                  bg-slate-50 dark:bg-slate-800 transition-all">
-                        <input type="radio" name="notif-target" value="all" id="target-all" checked class="accent-primary-600">
-                        <div>
-                            <p class="text-sm font-bold">{{ __('dashboard.operations_ui.notifications.all_users') }}</p>
-                            <p class="text-xs text-slate-600 dark:text-slate-300">{{ __('dashboard.operations_ui.notifications.all_users_desc') }}</p>
-                        </div>
-                    </label>
-                    <label class="flex-1 flex items-center gap-3 p-3 rounded-xl cursor-pointer border-2 border-transparent
-                                  has-[:checked]:border-primary-500 has-[:checked]:bg-primary-50 dark:has-[:checked]:bg-primary-900/20
-                                  bg-slate-50 dark:bg-slate-800 transition-all">
-                        <input type="radio" name="notif-target" value="specific" id="target-specific" class="accent-primary-600">
-                        <div>
-                            <p class="text-sm font-bold">{{ __('dashboard.operations_ui.notifications.specific_users') }}</p>
-                            <p class="text-xs text-slate-600 dark:text-slate-300">{{ __('dashboard.operations_ui.notifications.specific_users_desc') }}</p>
-                        </div>
-                    </label>
+            <fieldset>
+                <legend class="label">{{ $t('target_audience') }}</legend>
+                <div class="grid gap-3 @lg:grid-cols-2">
+                    @foreach (['all', 'specific'] as $target)
+                        <label class="check-card">
+                            <input type="radio" name="target" value="{{ $target }}" @checked($target === 'all') class="check">
+                            <span><b>{{ $t("{$target}_users") }}</b><span class="hint block">{{ $t("{$target}_users_desc") }}</span></span>
+                        </label>
+                    @endforeach
                 </div>
             </fieldset>
-
-            {{-- User Search (shown when specific is selected) --}}
-            <div id="notif-user-picker" class="space-y-3 hidden">
+            <div id="notif-user-picker" hidden class="space-y-3">
                 <div>
-                    <label for="notif-user-search" class="mb-1 block text-sm font-semibold">{{ __('dashboard.operations_ui.notifications.specific_users') }}</label>
+                    <label for="notif-user-search" class="label">{{ $t('specific_users') }}</label>
                     <div id="notif-user-field"></div>
+                    <p id="notif-error-user_ids" data-error-for="user_ids" class="field-error"></p>
                 </div>
-                {{-- Selected user tags --}}
-                <div id="notif-selected-users" aria-live="polite" class="flex flex-wrap gap-2 min-h-[2rem]">
-                    <p class="text-sm text-slate-600 dark:text-slate-300">{{ __('dashboard.operations_ui.notifications.no_users_selected') }}</p>
-                </div>
+                <div id="notif-selected-users" aria-live="polite" class="flex min-h-9 flex-wrap items-center gap-2"></div>
             </div>
+            <button type="submit" class="btn btn-primary w-full">{{ $t('send_button') }}</button>
+        </form>
 
-            <button id="notif-send-btn" onclick="OperationsNotifications.send()"
-                class="w-full bg-primary-600 hover:bg-primary-700 active:scale-[0.98] text-white
-                       font-bold py-3 rounded-xl transition-all text-sm flex items-center justify-center gap-2 btn-single-action">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                          d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
-                </svg>
-                {{ __('dashboard.operations_ui.notifications.send_button') }}
-            </button>
+        <div class="card space-y-4">
+            <h3 class="section-title">{{ $t('dispatch_results') }}</h3>
+            <div id="notif-results-panel" role="status"><p class="empty">{{ $t('no_dispatch') }}</p></div>
+            <ul id="notif-history" class="max-h-64 space-y-2 overflow-y-auto"></ul>
         </div>
-
-        {{-- Results Panel --}}
-        <div class="glass-card rounded-2xl p-6 space-y-4">
-            <h3 class="text-lg font-bold flex items-center gap-2">
-                <span class="text-2xl">📊</span> {{ __('dashboard.operations_ui.notifications.dispatch_results') }}
-            </h3>
-            <div id="notif-results-panel" role="status"
-                class="h-64 flex items-center justify-center text-slate-600 dark:text-slate-300 text-sm text-center rounded-xl
-                       bg-slate-50 dark:bg-slate-800 border border-dashed border-slate-200 dark:border-slate-700">
-                <div>
-                    <p class="text-3xl mb-2">📭</p>
-                    <p>{{ __('dashboard.operations_ui.notifications.no_dispatch') }}</p>
-                </div>
-            </div>
-
-            <div id="notif-history" class="space-y-2 max-h-64 overflow-y-auto"></div>
-        </div>
-
     </div>
 </div>

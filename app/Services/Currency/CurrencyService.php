@@ -36,19 +36,6 @@ class CurrencyService
             ->value('id');
     }
 
-    public function getSymbol(?int $currencyId = null): string
-    {
-        $currency = $currencyId
-            ? Currency::find($currencyId)
-            : $this->getDefaultCurrency();
-
-        if (! $currency) {
-            throw CurrencyNotFoundException::forId($currencyId ?? 0);
-        }
-
-        return $currency->symbol;
-    }
-
     public function getCode(?int $currencyId = null): string
     {
         $currency = $currencyId
@@ -60,34 +47,6 @@ class CurrencyService
         }
 
         return $currency->code;
-    }
-
-    public function getDecimalPlaces(?int $currencyId = null): int
-    {
-        $currency = $currencyId
-            ? Currency::find($currencyId)
-            : $this->getDefaultCurrency();
-
-        if (! $currency) {
-            throw CurrencyNotFoundException::forId($currencyId ?? 0);
-        }
-
-        return $currency->decimal_places;
-    }
-
-    public function formatAmount(int $amount, ?int $currencyId = null): string
-    {
-        $currency = $currencyId
-            ? Currency::find($currencyId)
-            : $this->getDefaultCurrency();
-
-        if (! $currency) {
-            throw CurrencyNotFoundException::forId($currencyId ?? 0);
-        }
-
-        $formattedNumber = number_format($amount, $currency->decimal_places);
-
-        return $formattedNumber . ' ' . $currency->symbol;
     }
 
     public function getAllActiveCurrencies(): Collection

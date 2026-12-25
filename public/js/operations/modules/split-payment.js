@@ -1,541 +1,359 @@
-// public\js\operations\modules\split-payment.js
+// public/js/operations/modules/split-payment.js
 //
-// Shared multi-currency payment-lines editor (purchases, refund payouts, expenses).
+// The payment lines of every sale, refund and expense: one line per currency.
 //
-// The browser never decides anything financial: every total, difference and base value shown here
-// comes from POST /finance/payments/preview, and the server re-validates the whole payment on
-// submit (exact total, rates token, idempotency). This module only collects lines and displays
-// what the server computed. Lines never carry their own rate: "Update rate" changes the currency
-// rate app-wide (rate-modal.js) and every open editor refreshes in place, keeping its lines.
+// The browser never decides anything financial: every total, difference and base value shown here comes from
+// POST /finance/payments/preview, and the server checks the whole payment again on submit (exact total, rates token,
+// idempotency). Lines never carry their own rate: "Update rate" changes the currency rate for the whole app
+// (rate-modal.js) and every open editor counts again, keeping its lines.
 
-const t = (key) => window.__(`operations_ui.split_payment.${key}`);
-
-const esc = (value) =>
-    String(value ?? "").replace(/[&<>"']/g, (c) => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-    })[c]);
-
+import { optionsHtml } from "./shared/form.js";
+import { grouped, plainRate, wholeNumber, money } from "./shared/format.js";
+import { loading, onPress, showFailed } from "./shared/parts.js";
+import { common, esc, problemText, translator } from "./shared/text.js";
 import { openRateModal } from "./rate-modal.js";
 
-const instances = new Map();
-let sequence = 0;
+const t = translator("split_payment");
+const editors = new Set();
+let serial = 0;
 
-export function newIdempotencyKey() {
-    return crypto.randomUUID();
+/** The currencies with their rates, the token of those rates, and whether this admin may change them. */
+export const loadPaymentConfig = async () => (await OperationsAPI.getPaymentRates()).data;
+
+/**
+ * Puts an editor into `holder` as soon as the current rates are here. `onChange(editor)` hands it over: on every
+ * change of what it holds. Without the rates nothing can be paid, so the holder then offers to try again.
+ */
+export async function mountPayment(holder, options) {
+    holder.innerHTML = loading();
+    try {
+        const config = await loadPaymentConfig();
+        if (holder.isConnected) new SplitPayment(config, options).mount(holder);
+    } catch (error) {
+        if (holder.isConnected) showFailed(holder, error, () => mountPayment(holder, options), t("rates_failed"));
+    }
 }
 
-/** Server flag + current rates + rates token. */
-export async function loadPaymentConfig() {
-    const result = await OperationsAPI.getPaymentRates();
-
-    return result.data;
-}
-
-/** "15000.00000000" -> "15000", "0.90000000" -> "0.9" (display only; the stored/sent rate is untouched). */
-export function trimRate(rate) {
-    const text = String(rate ?? "");
-
-    return text.includes(".") ? text.replace(/\.?0+$/, "") : text;
-}
-
-/** Per-line base value: the server's display text, marked "≈" unless it already carries a sign. */
-function approx(text) {
-    const value = String(text ?? "");
-
-    return /^[≈<>]/.test(value) ? value : `≈ ${value}`;
-}
-
-/** Group digits only for display; the amount sent is always the plain integer. */
-function groupDigits(value) {
-    return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-}
+/** Per line: the server's text, marked "≈" unless it already carries a sign. */
+const approx = (text) => (/^[≈<>]/.test(String(text ?? "")) ? String(text) : `≈ ${text ?? ""}`);
 
 export class SplitPayment {
+    lines = [];
+    preview = null;
+    previewError = null;
+    isLoading = false;
+    /** The same for every try of this payment, so that trying again cannot pay twice. */
+    idempotencyKey = crypto.randomUUID();
+    #root = null;
+    #request = 0;
+    #timer = null;
+    #lastSaid = null;
+
     /**
-     * @param {object} config      result of loadPaymentConfig()
-     * @param {object} options
-     * @param {string} options.purpose        package | merchandise | refund_booking | refund_merchandise
-     * @param {() => object} options.params   extra preview params (package_id, quantity, refundable_id, ...)
-     * @param {string} [options.targetLabel]  label of the amount the lines must add up to
-     * @param {Record<number,string>} [options.originalRates]  refund: original rate per currency id
-     * @param {boolean} [options.allowEmpty]  free purchases need no lines
-     * @param {(state: object) => void} [options.onChange]
-     * @param {boolean} [options.showSummary=true]
+     * config         what loadPaymentConfig() answered
+     * purpose        package, merchandise, refund_booking, refund_merchandise or expense
+     * params()       what else the preview needs: package_id, quantity, refundable_id…
+     * targetName     name of the amount the lines must add up to; targetLabel says more about it
+     * originalRates  of a refund: the rate each currency was paid at, by currency id
+     * allowEmpty     a free purchase needs no lines; noTarget: any amount will do
+     * onChange       runs before and after each check
      */
-    constructor(config, options) {
-        this.id = `sp${++sequence}`;
-        this.config = config;
-        this.options = { showSummary: true, ...options };
-        this.lines = [];
-        this.preview = null;
-        this.previewError = null;
-        this.loading = false;
-        this.requestToken = 0;
-        this.timer = null;
-        this.ratesToken = config.rates_token;
-        this.idempotencyKey = newIdempotencyKey();
-        instances.set(this.id, this);
+    constructor(config, { purpose, params = () => ({}), targetName = t("required"), targetLabel = "", originalRates = {}, allowEmpty = false, noTarget = false, onChange = () => {} }) {
+        this.id = `payment-${++serial}`;
+        Object.assign(this, { config, ratesToken: config.rates_token, options: { purpose, params, targetName, targetLabel, originalRates, allowEmpty, noTarget, onChange } });
     }
 
-    get currencies() {
-        return this.config.currencies || [];
+    mount(holder) {
+        holder.innerHTML = `<div id="${this.id}" data-split-payment class="space-y-3"></div>`;
+        this.#root = holder.firstElementChild;
+        this.#root.addEventListener("input", ({ target }) => {
+            if (!("amount" in target.dataset)) return;
+            target.value = wholeNumber(target.value);
+            this.lines[target.closest("[data-row]").dataset.row].amount = target.value;
+            this.check();
+        });
+        this.#root.addEventListener("change", ({ target }) => {
+            if (!("currency" in target.dataset)) return;
+            this.lines[target.closest("[data-row]").dataset.row].currencyId = Number(target.value);
+            this.#render();
+            this.check();
+        });
+        onPress(this.#root, {
+            add: () => this.#add(),
+            remove: (button) => this.#remove(Number(button.closest("[data-row]").dataset.row)),
+            rates: () => openRateModal(),
+            retry: () => this.check(0),
+            close: ({ dataset }) => this.#closeWith(Number(dataset.currencyId), Number(dataset.amount)),
+        });
+        editors.add(this);
+        if (!this.lines.length) this.lines.push({ currencyId: this.#freeCurrency().id, amount: "" });
+        this.#render();
+        this.check(0);
     }
 
-    currencyById(id) {
-        return this.currencies.find((c) => Number(c.id) === Number(id)) || null;
+    get isMounted() {
+        return Boolean(this.#root?.isConnected);
     }
 
-    /** The rate a line uses: the original payment rate (refunds) or the current system rate. */
-    defaultRate(currencyId) {
-        return this.options.originalRates?.[currencyId] ?? this.currencyById(currencyId)?.rate ?? "1";
+    // ─── Lines ───────────────────────────────────────────────────────────
+
+    get #currencies() {
+        return this.config.currencies ?? [];
     }
 
-    html() {
-        return `<div id="${this.id}" class="space-y-3" data-split-payment></div>`;
+    get base() {
+        return this.#currencies.find((currency) => currency.is_base)?.code ?? "";
     }
 
-    mount() {
-        if (this.lines.length === 0) this.addLine(false);
-        this.render();
-        this.schedulePreview(0);
+    #inBase(amount) {
+        return money(amount ?? "", this.base, this.#currencies.find((currency) => currency.is_base)?.decimal_places);
     }
 
-    destroy() {
-        clearTimeout(this.timer);
-        instances.delete(this.id);
+    #freeCurrency() {
+        return this.#currencies.find((currency) => !this.lines.some((line) => line.currencyId === Number(currency.id)));
     }
 
-    addLine(rerender = true) {
-        const used = new Set(this.lines.map((l) => Number(l.currencyId)));
-        const free = this.currencies.find((c) => !used.has(Number(c.id)));
-        if (!free) return;
-
-        this.lines.push({ currencyId: free.id, amount: "" });
-        if (rerender) {
-            this.render();
-            this.schedulePreview();
-        }
+    #add() {
+        this.lines.push({ currencyId: Number(this.#freeCurrency().id), amount: "" });
+        this.#render();
+        document.getElementById(`${this.id}-amount-${this.lines.length - 1}`).focus();
+        this.check();
     }
 
-    removeLine(index) {
+    #remove(index) {
         this.lines.splice(index, 1);
-        this.render();
-        this.schedulePreview();
+        this.#render();
+        document.getElementById(`${this.id}-add`).focus();
+        this.check();
     }
 
-    setField(index, field, value) {
-        const line = this.lines[index];
-        if (!line) return;
-
-        if (field === "amount") {
-            // Whole units only: strip everything that is not a digit instead of rejecting late.
-            line.amount = String(value).replace(/\D/g, "");
-        } else if (field === "currencyId") {
-            line.currencyId = Number(value);
-            this.render();
-        } else {
-            line[field] = value;
-        }
-
-        this.schedulePreview();
+    /** What is offered is the amount still missing in that currency: it is added to what is already entered. */
+    #closeWith(currencyId, amount) {
+        const line = this.lines.find((candidate) => candidate.currencyId === currencyId);
+        if (line) line.amount = String(Number(line.amount) + amount);
+        else this.lines.push({ currencyId, amount: String(amount) });
+        this.#render();
+        this.check(0);
     }
 
-    applyClosing(currencyId, amount) {
-        // The option is "the amount still needed in this currency": add it to what is already entered.
-        const existing = this.lines.find((l) => Number(l.currencyId) === Number(currencyId));
-        if (existing) {
-            existing.amount = String((Number(existing.amount) || 0) + Number(amount));
-        } else {
-            this.lines.push({ currencyId, amount: String(amount) });
-        }
-        this.render();
-        this.schedulePreview(0);
+    /** A line without an amount is unfinished, not a payment. */
+    #filled() {
+        return this.lines.filter((line) => Number(line.amount) > 0);
     }
 
-    /** Rows with an amount; a blank row is an unfinished row, not a payment. */
-    filledLines() {
-        return this.lines.filter((l) => Number(l.amount) > 0);
+    // ─── What the forms send ─────────────────────────────────────────────
+
+    payment() {
+        return {
+            payments: this.#filled().map((line) => ({ currency_id: line.currencyId, amount: Number(line.amount) })),
+            rates_token: this.ratesToken,
+            idempotencyKey: this.idempotencyKey,
+        };
     }
 
-    /** Lines exactly as the API expects them. */
-    payments() {
-        return this.filledLines().map((l) => ({
-            currency_id: Number(l.currencyId),
-            amount: Number(l.amount),
-        }));
-    }
-
-    /** Body fields shared by every submit. */
-    payload() {
-        return { payments: this.payments(), rates_token: this.ratesToken };
-    }
-
-    /** True only when the server said the lines hit the target exactly. */
+    /** True only when the server said that these lines are exactly right. */
     isValid() {
-        return !this.loading && this.isValidAnswer();
+        return !this.isLoading && this.#isAccepted();
     }
 
-    /** Is the last server answer itself an exact match (ignoring a check still running)? */
-    isValidAnswer() {
+    #isAccepted() {
         if (!this.preview) return false;
-        if (this.options.noTarget) return this.filledLines().length > 0 && this.preview.valid === true;
-        if (this.options.allowEmpty && this.filledLines().length === 0 && this.preview.valid !== false) {
-            return true;
-        }
+        if (this.options.noTarget) return this.#filled().length > 0 && this.preview.valid === true;
+        if (this.options.allowEmpty && !this.#filled().length) return this.preview.valid !== false;
 
         return this.preview.valid === true;
     }
 
-    schedulePreview(delay = 300) {
-        clearTimeout(this.timer);
-        this.loading = true;
-        this.renderSummary();
-        // Tell the caller at once: its submit button must not stay enabled on the previous answer
-        // while this edit (or a rate change) is still being checked.
-        this.options.onChange?.(this);
-        this.timer = setTimeout(() => this.runPreview(), delay);
+    /** Sends the payment. A rate that changed meanwhile: the lines stay and are counted with the new one. */
+    async send(request) {
+        try {
+            return await request(this.payment());
+        } catch (error) {
+            if (error.code === "PAYMENT_RATE_STALE") this.applyRates(await loadPaymentConfig().catch(() => this.config));
+            throw error;
+        }
     }
 
-    async runPreview() {
-        const token = ++this.requestToken;
-        const body = {
-            purpose: this.options.purpose,
-            ...(this.options.params ? this.options.params() : {}),
-            payments: this.payments(),
-        };
+    // ─── Checking ────────────────────────────────────────────────────────
+
+    /** Tells the form at once: its button must not stay on because of an answer about other amounts. */
+    check(delay = 300) {
+        clearTimeout(this.#timer);
+        this.isLoading = true;
+        this.#renderResult();
+        this.options.onChange(this);
+        this.#timer = setTimeout(() => this.#ask(), delay);
+    }
+
+    async #ask() {
+        if (!this.isMounted) return;
+        const request = ++this.#request;
+        const { payments } = this.payment();
 
         try {
-            const result = await OperationsAPI.previewPayment(body);
-            if (token !== this.requestToken) return; // a newer edit superseded this answer
-            this.preview = result.data;
-            this.previewError = null;
-            if (result.data?.rates_token) {
-                this.ratesToken = result.data.rates_token;
-                // Another admin (or tab) changed a rate since this editor loaded its rates: the totals
-                // above already use the new rate, so refresh the "1 USD = ..." line text to match.
-                if (result.data.rates_token !== this.config.rates_token) this.refreshRates().catch(() => {});
+            const { data } = await OperationsAPI.previewPayment({ purpose: this.options.purpose, ...this.options.params(), payments });
+            if (request !== this.#request) return;
+            Object.assign(this, { preview: data, previewError: null });
+            if (data?.rates_token) {
+                this.ratesToken = data.rates_token;
+                // Someone changed a rate since these were loaded: the totals already use it, the lines must show it.
+                if (data.rates_token !== this.config.rates_token) loadPaymentConfig().then((config) => this.applyRates(config)).catch(() => {});
             }
-        } catch (e) {
-            if (token !== this.requestToken) return;
-            this.preview = null;
-            this.previewError = e.errors ? Object.values(e.errors).flat().join(" ") : e.message;
+        } catch (error) {
+            if (request !== this.#request) return;
+            Object.assign(this, { preview: null, previewError: problemText(error, t("check_failed")) });
         }
 
-        this.loading = false;
-        this.renderSummary();
-        this.options.onChange?.(this);
+        this.isLoading = false;
+        if (!this.isMounted) return;
+        this.#renderResult();
+        this.options.onChange(this);
     }
 
-    /** After PAYMENT_RATE_STALE: pull the current rates + token, keep the lines, recompute. */
-    async refreshRates() {
-        this.applyRates(await loadPaymentConfig());
-    }
-
-    /** New rates (after a save in the rate modal): keep the lines, recompute against the new rates. */
     applyRates(fresh) {
         this.config = { ...this.config, ...fresh };
         this.ratesToken = fresh.rates_token;
-        this.render();
-        this.schedulePreview(0);
+        if (!this.isMounted) return;
+        this.#render();
+        this.check(0);
     }
 
-    isMounted() {
-        return document.getElementById(this.id) !== null;
-    }
+    // ─── Drawing ─────────────────────────────────────────────────────────
 
-    // ------------------------------------------------------------------ rendering
-
-    render() {
-        const root = document.getElementById(this.id);
-        if (!root) return;
-
-        const used = new Set(this.lines.map((l) => Number(l.currencyId)));
-        const canAdd = this.currencies.some((c) => !used.has(Number(c.id)));
-
-        root.innerHTML = `
-            <div class="flex items-center justify-between">
-                <p class="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">${t("lines_title")}</p>
-                ${this.options.targetLabel ? `<p class="text-xs text-slate-500">${esc(this.options.targetLabel)}</p>` : ""}
+    #render() {
+        const focused = this.#root.contains(document.activeElement) ? document.activeElement.id : "";
+        this.#root.innerHTML = `
+            <div class="flex flex-wrap items-baseline justify-between gap-x-4">
+                <p class="label">${esc(t("lines_title"))}</p>
+                ${this.options.targetLabel ? `<p class="hint">${esc(this.options.targetLabel)}</p>` : ""}
             </div>
-            <div class="space-y-2" data-rows>
-                ${this.lines.map((l, i) => this.rowHtml(l, i)).join("")}
-            </div>
+            <div class="space-y-2">${this.lines.map((line, index) => this.#lineHtml(line, index)).join("")}</div>
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <button type="button" ${canAdd ? "" : "disabled"} onclick="window.SplitPay.add('${this.id}')"
-                        class="min-h-9 text-sm font-bold text-primary-600 dark:text-primary-300 hover:underline disabled:opacity-40 disabled:no-underline">
-                    + ${t("add_currency")}
-                </button>
-                ${this.config.can_override_rates ? `
-                <button type="button" aria-haspopup="dialog" onclick="window.SplitPay.updateRates()"
-                        class="min-h-9 text-sm font-bold text-amber-700 dark:text-amber-400 hover:underline">
-                    ${t("update_rate")}
-                </button>` : ""}
+                <button type="button" id="${this.id}-add" data-do="add" class="btn btn-sm btn-quiet" ${this.#freeCurrency() ? "" : "disabled"}>+ ${esc(t("add_currency"))}</button>
+                ${this.config.can_override_rates ? `<button type="button" id="${this.id}-rates" data-do="rates" aria-haspopup="dialog" class="btn btn-sm btn-quiet">${esc(t("update_rate"))}</button>` : ""}
             </div>
-            ${this.options.showSummary ? `<div id="${this.id}-summary"></div>` : ""}
-            <p id="${this.id}-status" role="status" class="sr-only"></p>`;
-        // A fresh status node starts empty: let the next settled result be announced.
-        this.lastAnnounced = null;
-
-        this.renderSummary();
+            <div data-summary></div>
+            <p data-status role="status" class="sr-only"></p>`;
+        // The new status element is empty: the next answer is read out again.
+        this.#lastSaid = null;
+        this.#renderResult();
+        if (focused) document.getElementById(focused)?.focus({ preventScroll: true });
     }
 
-    rowHtml(line, index) {
-        const taken = new Set(this.lines.filter((_, i) => i !== index).map((l) => Number(l.currencyId)));
-        const options = this.currencies
-            .filter((c) => !taken.has(Number(c.id)))
-            .map((c) => `<option value="${c.id}" ${Number(c.id) === Number(line.currencyId) ? "selected" : ""}>${esc(c.code)}</option>`)
-            .join("");
+    #lineHtml(line, index) {
+        const taken = this.lines.filter((other) => other !== line).map((other) => other.currencyId);
+        const currency = this.#currencies.find((candidate) => Number(candidate.id) === line.currencyId);
+        const original = this.options.originalRates?.[line.currencyId];
+        const rate = currency?.is_base ? t("base_currency") : `1 ${this.base} = ${grouped(plainRate(original ?? currency?.rate ?? "1"))} ${currency?.code ?? ""}`;
+        const choices = this.#currencies.filter((candidate) => !taken.includes(Number(candidate.id))).map(({ id, code }) => ({ value: id, label: code }));
 
-        const currency = this.currencyById(line.currencyId);
-        const rate = trimRate(this.defaultRate(line.currencyId));
-        const base = this.currencies.find((c) => c.is_base);
-        const rateText = currency?.is_base
-            ? t("base_currency")
-            : `1 ${esc(base?.code ?? "")} = ${esc(rate)} ${esc(currency?.code ?? "")}`;
-        const originalNote = this.options.originalRates?.[line.currencyId] !== undefined
-            ? ` <span class="text-slate-600 dark:text-slate-300">(${t("original_rate")})</span>` : "";
-
-        return `
-            <div class="rounded-xl border border-slate-200 dark:border-slate-700 p-3 space-y-2" data-row="${index}">
-                <div class="grid grid-cols-12 gap-2 items-center">
-                    <select aria-label="${t("currency")}" class="col-span-4 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent px-2 py-2 text-sm"
-                            onchange="window.SplitPay.field('${this.id}', ${index}, 'currencyId', this.value)">${options}</select>
-                    <input type="text" inputmode="numeric" autocomplete="off" aria-label="${t("amount")}" placeholder="${t("amount")}"
-                           value="${esc(line.amount)}"
-                           class="col-span-6 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-sm text-end tabular-nums"
-                           oninput="this.value=this.value.replace(/\\D/g,''); window.SplitPay.field('${this.id}', ${index}, 'amount', this.value)">
-                    <button type="button" aria-label="${t("remove")}" title="${t("remove")}"
-                            ${this.lines.length === 1 ? "disabled" : ""}
-                            onclick="window.SplitPay.remove('${this.id}', ${index})"
-                            class="col-span-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-lg py-2 text-sm disabled:opacity-30">&times;</button>
-                </div>
-                <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                    <span data-rate-text>${rateText}${originalNote}</span>
-                    <span class="value-skeleton font-semibold tabular-nums" data-base-value="${index}"><span data-value></span></span>
-                </div>
-            </div>`;
+        return `<div data-row="${index}" class="rounded-xl border border-line p-3">
+            <div class="flex items-center gap-2">
+                <select id="${this.id}-currency-${index}" data-currency aria-label="${esc(t("currency"))}" class="input max-w-28">${optionsHtml(choices, line.currencyId)}</select>
+                <input id="${this.id}-amount-${index}" data-amount type="text" inputmode="numeric" autocomplete="off" dir="ltr" aria-label="${esc(t("amount"))}" placeholder="${esc(t("amount"))}" value="${esc(line.amount)}" class="input text-end tabular-nums">
+                <button type="button" data-do="remove" aria-label="${esc(`${common("remove_row")}: ${currency?.code ?? ""}`)}" class="btn btn-icon btn-danger" ${this.lines.length === 1 ? "disabled" : ""}>&times;</button>
+            </div>
+            <div class="mt-1 flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
+                <span><bdi>${esc(rate)}</bdi>${original === undefined ? "" : ` (${esc(t("original_rate"))})`}</span>
+                <bdi data-base-value class="value-skeleton font-semibold tabular-nums"><span data-value></span></bdi>
+            </div>
+        </div>`;
     }
 
     /**
-     * What the payment values currently show. Derived from the last server answer, so the summary,
-     * the line values and the caller's button can never disagree:
-     *   loading   a check is running (values shimmer, nothing in the summary is clickable)
-     *   error     the check itself failed (network/server): retry offered
-     *   rejected  the server refused the lines (e.g. inactive currency): its message is shown
-     *   empty     no amount entered yet
-     *   mismatch  amounts entered but over or under the target
-     *   success   exact match: ready to confirm
-     *   idle      nothing checked yet (not mounted)
+     * What the last answer says, whatever is being checked now:
+     *   error     the check itself failed: trying again is offered
+     *   rejected  the server refused the lines (an inactive currency): its message is shown
+     *   empty     no amount yet          mismatch  too much or too little
+     *   success   exactly right          idle      nothing checked yet
      */
-    get status() {
-        return this.loading ? "loading" : this.settledStatus();
-    }
-
-    settledStatus() {
+    #answer() {
         if (this.previewError) return "error";
         if (!this.preview) return "idle";
         if (this.preview.valid === false && this.preview.message) return "rejected";
-        if (this.isValidAnswer()) return "success";
-        if (this.filledLines().length === 0) return "empty";
+        if (this.#isAccepted()) return "success";
 
-        return "mismatch";
+        return this.#filled().length ? "mismatch" : "empty";
     }
 
-    renderSummary() {
-        const status = this.status;
-        const busy = status === "loading";
-
-        this.renderLineValues(busy);
-
-        const box = document.getElementById(`${this.id}-summary`);
-        if (box) {
-            box.innerHTML = this.summaryHtml(busy ? this.settledStatus() : status, busy);
-            box.dataset.state = status;
-        }
-
-        if (!busy) this.announce(status);
+    #renderResult() {
+        this.#renderLineValues();
+        const answer = this.#answer();
+        const summary = this.#root.querySelector("[data-summary]");
+        summary.dataset.state = this.isLoading ? "loading" : answer;
+        summary.innerHTML = this.#summaryHtml(answer);
+        if (!this.isLoading) this.#say(answer);
     }
 
-    /** Per-line "≈ base value": kept in place and shimmering while a new answer is on its way. */
-    renderLineValues(busy) {
-        const rows = this.preview?.lines ?? [];
-        let n = 0;
+    /** The value of each line stays in place, shimmering, while a new one is on its way. */
+    #renderLineValues() {
+        const values = [...(this.preview?.lines ?? [])];
+        this.#root.querySelectorAll("[data-base-value]").forEach((holder, index) => {
+            const text = holder.querySelector("[data-value]");
+            const isFilled = Number(this.lines[index].amount) > 0;
+            const value = isFilled ? values.shift() : null;
 
-        this.lines.forEach((l, i) => {
-            const holder = document.querySelector(`#${this.id} [data-base-value="${i}"]`);
-            const value = holder?.querySelector("[data-value]");
-            if (!holder || !value) return;
-
-            const filled = Number(l.amount) > 0;
-            const row = filled ? rows[n++] : null;
-
-            if (busy && filled) {
-                // Keep the last text so the bar has the right width; a new line gets a placeholder.
-                if (!value.textContent.trim()) value.textContent = `≈ 0000 ${this.baseCode()}`;
+            holder.toggleAttribute("aria-busy", false);
+            if (this.isLoading && isFilled) {
+                text.textContent ||= `≈ 0000 ${this.base}`;
                 holder.setAttribute("aria-busy", "true");
-                return;
-            }
-
-            holder.removeAttribute("aria-busy");
-            value.textContent = filled && row && !this.previewError
-                ? `${approx(row.base_value_display ?? row.base_value)} ${this.baseCode()}`
-                : "";
+            } else text.textContent = value && !this.previewError ? this.#inBase(approx(value.base_value_display ?? value.base_value)) : "";
         });
     }
 
-    /**
-     * The summary component for one state. While busy it keeps the last answer's layout (or a
-     * placeholder on the first check) with every value shimmering and the closing chips inert, so
-     * nothing jumps and no stale amount can be clicked.
-     */
-    summaryHtml(state, busy) {
-        if (!busy && state === "error") {
-            return `
-                <div class="rounded-xl border-2 border-rose-300 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-                    <div class="min-w-0">
-                        <p class="text-sm font-semibold text-rose-600">${t("check_failed")}</p>
-                        ${this.previewError ? `<p class="text-xs text-rose-600 dark:text-rose-400 mt-0.5">${esc(this.previewError)}</p>` : ""}
-                    </div>
-                    <button type="button" onclick="window.SplitPay.retry('${this.id}')"
-                            class="shrink-0 px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-900/20 text-rose-700 dark:text-rose-300 text-xs font-bold hover:bg-rose-100">
-                        ${t("retry")}
-                    </button>
-                </div>`;
-        }
+    #sentence(answer) {
+        const { difference_direction: direction, difference_display: shown, difference } = this.preview ?? {};
 
-        if (!busy && state === "rejected") {
-            return `
-                <div class="rounded-xl border-2 border-rose-300 px-4 py-3">
-                    <p class="text-sm text-rose-600">${esc(this.preview.message)}</p>
-                </div>`;
-        }
-
-        if (!busy && state === "idle") return "";
-
-        // Value states (loading / empty / mismatch / success). On a first check or after an error
-        // there is no previous answer to keep: show the same layout with placeholders.
-        const p = ["empty", "mismatch", "success"].includes(state) ? this.preview : null;
-        const base = this.baseCode();
-        const placeholder = "0000";
-        const value = (v) => `<span data-value>${p ? esc(v) : placeholder} ${base}</span>`;
-        const success = !busy && state === "success";
-        const tone = busy || state === "empty"
-            ? "border-slate-200 dark:border-slate-700"
-            : success ? "border-emerald-400" : "border-rose-300";
-        const busyAttrs = busy ? `aria-busy="true"` : "";
-
-        if (this.options.noTarget) {
-            return `
-                <div class="value-skeleton rounded-xl border-2 ${tone} px-4 py-3" ${busyAttrs}>
-                    <p class="text-xs text-slate-500">${t("total_in_base")}</p>
-                    <p class="text-sm font-bold tabular-nums">${value(p?.total_display ?? p?.total)}</p>
-                </div>`;
-        }
-
-        const diffZero = p?.difference === "0";
-        const rawDifference = p?.difference_display ?? p?.difference ?? "";
-        const difference = esc(rawDifference);
-        const diffTone = busy || !p ? "" : diffZero ? "text-emerald-600" : state === "empty" ? "" : "text-rose-600";
-
-        let message;
-        let messageTone;
-        if (busy) {
-            message = t("checking");
-            messageTone = "text-slate-600 dark:text-slate-300";
-        } else if (success) {
-            message = `<span aria-hidden="true">✓</span> ${t("exact_match")}`;
-            messageTone = "text-emerald-600";
-        } else if (state === "empty") {
-            message = t("enter_lines");
-            messageTone = "text-slate-500";
-        } else {
-            message = p.difference_direction === "below"
-                ? `${t("underpaid")} ${difference} ${base}`
-                : `${t("overpaid")} ${difference} ${base}`;
-            messageTone = "text-rose-600";
-        }
-
-        const options = p?.closing_options ?? [];
-        const chips = options.length ? `
-            <div class="mt-2 flex flex-wrap gap-2 items-center" ${busy ? "inert" : ""}>
-                <span class="text-xs text-slate-500">${t("close_with")}</span>
-                ${options.map((o) => `
-                    <button type="button" data-value class="px-2 py-1 rounded-lg bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300 text-xs font-bold hover:bg-primary-100"
-                            onclick="window.SplitPay.close('${this.id}', ${o.currency_id}, ${o.amount})">
-                        ${esc(o.code)} ${groupDigits(o.amount)}
-                    </button>`).join("")}
-            </div>` : "";
-
-        return `
-            <div class="value-skeleton rounded-xl border-2 ${tone} px-4 py-3 transition-colors" ${busyAttrs}>
-                <div class="grid grid-cols-3 gap-2 text-center">
-                    <div><p class="text-[10px] uppercase text-slate-600 dark:text-slate-300 font-bold">${esc(this.options.targetName || t("required"))}</p>
-                         <p class="text-sm font-bold tabular-nums">${value(p?.target_display ?? p?.target)}</p></div>
-                    <div><p class="text-[10px] uppercase text-slate-600 dark:text-slate-300 font-bold">${t("entered")}</p>
-                         <p class="text-sm font-bold tabular-nums">${value(p?.total_display ?? p?.total)}</p></div>
-                    <div><p class="text-[10px] uppercase text-slate-600 dark:text-slate-300 font-bold">${t("difference")}</p>
-                         <p class="text-sm font-bold tabular-nums ${diffTone}">${value(diffZero ? "0" : rawDifference)}</p></div>
-                </div>
-                <p class="mt-2 text-xs font-semibold ${messageTone}">${message}</p>
-                ${chips}
-            </div>`;
-    }
-
-    /**
-     * One persistent role="status" node per editor. Only settled results are announced, and only when
-     * they change, so typing digit by digit does not make a screen reader repeat "Checking…".
-     */
-    announce(status) {
-        const node = document.getElementById(`${this.id}-status`);
-        if (!node) return;
-
-        const p = this.preview;
-        const base = this.currencies.find((c) => c.is_base)?.code ?? "";
-        const difference = p?.difference_display ?? p?.difference ?? "";
-        const message = {
+        return {
             error: t("check_failed"),
-            rejected: p?.message ?? "",
+            rejected: this.preview?.message ?? "",
             empty: t("enter_lines"),
             success: t("exact_match"),
-            mismatch: p?.difference_direction === "below"
-                ? `${t("underpaid")} ${difference} ${base}`
-                : `${t("overpaid")} ${difference} ${base}`,
-        }[status] ?? "";
-
-        if (message === this.lastAnnounced) return;
-        this.lastAnnounced = message;
-        node.textContent = message;
+            mismatch: `${t(direction === "below" ? "underpaid" : "overpaid")} ${this.#inBase(shown ?? difference)}`,
+        }[answer] ?? "";
     }
 
-    baseCode() {
-        return esc(this.currencies.find((c) => c.is_base)?.code ?? "");
+    /** While something is checked the last layout stays, with its values shimmering and nothing to press. */
+    #summaryHtml(answer) {
+        const busy = this.isLoading;
+        if (!busy && answer === "error") {
+            return `<div class="notice flex flex-wrap items-center justify-between gap-2" data-tone="danger">
+                <p class="min-w-0">${esc([t("check_failed"), this.previewError].filter((text, index, all) => all.indexOf(text) === index).join(" "))}</p>
+                <button type="button" data-do="retry" class="btn btn-sm">${esc(common("retry"))}</button></div>`;
+        }
+        if (!busy && answer === "rejected") return `<p class="notice" data-tone="danger">${esc(this.preview.message)}</p>`;
+        if (!busy && answer === "idle") return "";
+
+        const known = ["empty", "mismatch", "success"].includes(answer) ? this.preview : null;
+        const figure = (name, value) => `<div class="tile"><dt>${esc(name)}</dt><dd><bdi data-value>${esc(this.#inBase(known ? value : "0000"))}</bdi></dd></div>`;
+        const total = known?.total_display ?? known?.total;
+        const attributes = `class="value-skeleton well space-y-2" ${busy ? 'aria-busy="true"' : ""}`;
+        if (this.options.noTarget) return `<dl ${attributes}>${figure(t("total_in_base"), total)}</dl>`;
+
+        const difference = known?.difference === "0" ? "0" : known?.difference_display ?? known?.difference;
+        const tone = busy || answer === "empty" ? "muted" : answer === "success" ? "success" : "danger";
+        const offers = (known?.closing_options ?? []).map((offer) => `
+            <button type="button" data-do="close" data-currency-id="${offer.currency_id}" data-amount="${offer.amount}" class="btn btn-sm"><bdi data-value>${esc(money(offer.amount, offer.code))}</bdi></button>`).join("");
+
+        return `<div ${attributes}>
+            <dl class="grid grid-cols-3 gap-2">
+                ${figure(this.options.targetName, known?.target_display ?? known?.target)}${figure(t("entered"), total)}${figure(t("difference"), difference)}
+            </dl>
+            <p class="text-sm font-semibold text-${tone}">${esc(busy ? t("checking") : this.#sentence(answer))}</p>
+            ${offers ? `<div class="flex flex-wrap items-center gap-2" ${busy ? "inert" : ""}><span class="text-sm text-muted">${esc(t("close_with"))}</span>${offers}</div>` : ""}
+        </div>`;
+    }
+
+    /** Only settled answers, and only when they change: typing digit by digit must not be read out each time. */
+    #say(answer) {
+        const text = this.#sentence(answer);
+        if (text === this.#lastSaid) return;
+        this.#lastSaid = text;
+        this.#root.querySelector("[data-status]").textContent = text;
     }
 }
 
-export const RATE_STALE_CODE = "PAYMENT_RATE_STALE";
-
-/** Map a failed API call to one readable sentence (server message wins; its codes are stable). */
-export function paymentErrorMessage(error) {
-    const fields = error?.errors && typeof error.errors === "object" ? Object.values(error.errors).flat() : [];
-    const first = fields.find((v) => typeof v === "string");
-
-    return first || error?.message || t("generic_error");
-}
-
-// Inline-handler bridge. Modal HTML is re-rendered wholesale, so handlers resolve the instance by id.
-window.SplitPay = {
-    add: (id) => instances.get(id)?.addLine(),
-    remove: (id, i) => instances.get(id)?.removeLine(i),
-    field: (id, i, f, v) => instances.get(id)?.setField(i, f, v),
-    updateRates: () => openRateModal(),
-    retry: (id) => instances.get(id)?.schedulePreview(0),
-    close: (id, currencyId, amount) => instances.get(id)?.applyClosing(currencyId, amount),
-};
-
-// A rate saved anywhere on the page (sidebar or another editor's "Update rate"): every mounted
-// editor takes the new rates + token at once, so its next submit is not rejected as stale.
+// A rate saved anywhere on the page: every open editor takes it at once, so its payment is not refused as outdated.
 document.addEventListener("operations:rates-updated", (event) => {
-    for (const editor of instances.values()) {
-        if (editor.isMounted()) editor.applyRates(event.detail);
-    }
+    editors.forEach((editor) => (editor.isMounted ? editor.applyRates(event.detail) : editors.delete(editor)));
 });

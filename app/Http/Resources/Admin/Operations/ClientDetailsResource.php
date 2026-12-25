@@ -9,6 +9,7 @@ use App\Models\PaymentEntry;
 use App\Support\Finance\PaymentEntryPresenter;
 use App\Support\Operations\BookingPackageMapper;
 use App\Support\Operations\ClientDisplayStatusResolver;
+use App\Support\Time\StudioTime;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -27,7 +28,7 @@ class ClientDetailsResource extends JsonResource
             'fullname' => $this->fullname,
             'phone_number' => $this->phone_number,
             'email' => $this->email,
-            'member_since' => $this->created_at?->format('M Y'),
+            'member_since' => $this->created_at === null ? null : StudioTime::local($this->created_at)->toDateString(),
             'is_active' => $this->isActive(),
             'status' => ClientDisplayStatusResolver::resolve($this->resource),
             'active_package' => BookingPackageMapper::toArray($this->activeCreditBooking),
@@ -39,7 +40,7 @@ class ClientDetailsResource extends JsonResource
                 'package_id' => $pending->package_id,
                 'name' => $pending->package?->getTranslation('name', app()->getLocale()),
                 'price_base_amount' => $pending->price_base_amount,
-                'requested_at' => $pending->purchased_at?->format('M d, Y H:i'),
+                'requested_at' => $pending->purchased_at === null ? null : StudioTime::local($pending->purchased_at)->format('Y-m-d\TH:i'),
             ],
             // Drives the Client Workspace "Waitlists" button: shown only when the client is waiting or has an offer.
             'live_waitlist_count' => $this->waitlistEntries()->live()->count(),
@@ -71,7 +72,7 @@ class ClientDetailsResource extends JsonResource
                     'currency_id' => $order->currency_id,
                     'payments' => PaymentEntryPresenter::incomingFor($order, PaymentEntry::TYPE_MERCHANDISE_ORDER),
                     'price_base_amount' => $order->price_base_amount,
-                    'ordered_at' => $order->ordered_at?->format('M d, Y'),
+                    'ordered_at' => $order->ordered_at === null ? null : StudioTime::local($order->ordered_at)->toDateString(),
                 ]),
         ];
     }

@@ -53,7 +53,7 @@ final class ClassLookupEndpointTest extends TestCase
     #[Test]
     public function it_enforces_per_page_bounds(): void
     {
-        $this->getLookup('type=instructor&per_page=2')->assertUnprocessable();
+        $this->getLookup('type=instructor&per_page=500')->assertUnprocessable();
     }
 
     #[Test]
@@ -64,7 +64,7 @@ final class ClassLookupEndpointTest extends TestCase
 
         $this->getLookup('type=instructor&search=sArAh')
             ->assertOk()
-            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('meta.pagination.total', 1)
             ->assertJsonPath('data.0.display_name', 'Sarah Jrame');
     }
 
@@ -75,7 +75,7 @@ final class ClassLookupEndpointTest extends TestCase
 
         $this->getLookup('type=instructor&search=' . urlencode('جريم'))
             ->assertOk()
-            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('meta.pagination.total', 1)
             ->assertJsonPath('data.0.id', Instructor::query()->value('id'));
     }
 
@@ -87,7 +87,7 @@ final class ClassLookupEndpointTest extends TestCase
 
         $this->getLookup('type=category&search=REF')
             ->assertOk()
-            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('meta.pagination.total', 1)
             ->assertJsonPath('data.0.display_name', 'Reformer');
     }
 
@@ -111,17 +111,15 @@ final class ClassLookupEndpointTest extends TestCase
 
         $this->getLookup('type=instructor&per_page=5&page=1')
             ->assertOk()
-            ->assertJsonPath('meta.per_page', 5)
-            ->assertJsonPath('meta.current_page', 1)
-            ->assertJsonPath('meta.last_page', 2)
-            ->assertJsonPath('meta.total', 6)
+            ->assertJsonPath('meta.pagination.per_page', 5)
+            ->assertJsonPath('meta.pagination.current_page', 1)
+            ->assertJsonPath('meta.pagination.total_pages', 2)
+            ->assertJsonPath('meta.pagination.total', 6)
             ->assertJsonCount(5, 'data');
 
         $response = $this->getLookup('type=instructor&per_page=5&page=99');
 
         $response->assertOk();
         $this->assertCount(0, $response->json('data'));
-        $this->assertNull($response->json('meta.from'));
-        $this->assertNull($response->json('meta.to'));
     }
 }

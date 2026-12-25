@@ -12,7 +12,7 @@ use App\Notifications\UrgentVacancyNotification;
 use App\Repositories\Eloquent\Language\LanguageEloquentRepository;
 use App\Repositories\Eloquent\Waitlist\WaitlistVacancyEloquentRepository;
 use App\Services\Log\LoggingService;
-use Carbon\Carbon;
+use App\Support\Time\StudioTime;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Traits\Localizable;
 use Throwable;
@@ -60,7 +60,7 @@ final readonly class WaitlistAdminAlertService
                 body: __('waitlist.admin.urgent_body', [
                     'class' => $session->class?->title ?? '#' . $session->class_id,
                     'date' => $session->date?->format('M j, Y') ?? '',
-                    'time' => Carbon::parse($session->start_time)->format('g:i A'),
+                    'time' => StudioTime::clock($session->start_time),
                     'waiting' => $vacancy->waiting_count_at_open,
                 ]),
                 url: '/admin/scheduler?date=' . ($session->date?->format('Y-m-d') ?? '') . '&session=' . $session->id,

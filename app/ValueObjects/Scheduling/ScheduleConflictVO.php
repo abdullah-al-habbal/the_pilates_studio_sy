@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\ValueObjects\Scheduling;
 
-use Illuminate\Support\Carbon;
+use App\Support\Time\StudioTime;
 
 class ScheduleConflictVO
 {
@@ -35,8 +35,8 @@ class ScheduleConflictVO
     {
         return __('dashboard.resources.classes.validation.conflict_line', [
             'date' => $this->date,
-            'start' => Carbon::parse($this->startTime)->format('g:i A'),
-            'end' => Carbon::parse($this->endTime)->format('g:i A'),
+            'start' => StudioTime::clock($this->startTime),
+            'end' => StudioTime::clock($this->endTime),
             'class' => $this->classTitle,
             'reason' => __('dashboard.resources.classes.validation.conflict_reason_' . $this->reason),
         ]);

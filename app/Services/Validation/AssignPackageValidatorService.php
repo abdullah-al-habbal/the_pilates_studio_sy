@@ -7,6 +7,7 @@ namespace App\Services\Validation;
 use App\Models\Currency;
 use App\Models\Package;
 use App\Services\Currency\PricingService;
+use App\Support\Finance\MoneyText;
 use Illuminate\Validation\ValidationException;
 
 final readonly class AssignPackageValidatorService
@@ -39,9 +40,7 @@ final readonly class AssignPackageValidatorService
         $computedAmount = $this->pricingService->calculateAmount($basePrice, $currencyId);
 
         if ($clientSentAmount !== null && $clientSentAmount !== $computedAmount) {
-            $currency = Currency::findOrFail($currencyId);
-            $symbol = $currency->symbol;
-            $formatted = number_format($computedAmount, $currency->decimal_places) . ' ' . $symbol;
+            $formatted = MoneyText::of($computedAmount, Currency::findOrFail($currencyId));
 
             throw ValidationException::withMessages([
                 'paid_amount' => "The paid amount must equal the package price ({$formatted}).",

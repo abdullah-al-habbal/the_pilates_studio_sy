@@ -17,6 +17,7 @@ use App\Records\Field;
 use App\Records\Lookup;
 use App\Records\Screen;
 use App\Services\Merchandise\MerchandiseOrderService;
+use App\Support\Finance\MoneyText;
 use App\Support\Operations\ListedPrice;
 use App\Support\Time\StudioTime;
 use Illuminate\Database\Eloquent\Builder;
@@ -65,7 +66,7 @@ final class StoreOrdersScreen extends Screen
                 ['name'],
                 fn (CenterMerchandise $item): string => $this->translated($item, 'name') . ' — ' . $this->text('item_option', [
                     'stock' => $item->stock_quantity,
-                    'price' => ListedPrice::of($item) === null ? '—' : number_format(ListedPrice::of($item)) . ' ' . strtoupper((string) config('currency.base_currency')),
+                    'price' => MoneyText::of(ListedPrice::of($item)),
                 ]),
             ),
         ];
@@ -90,18 +91,13 @@ final class StoreOrdersScreen extends Screen
         return (string) ($snapshot[app()->getLocale()] ?? $snapshot['en'] ?? $this->translated($record->merchandise, 'name') ?: '—');
     }
 
-    private function money(Model $record, ?int $amount): string
-    {
-        return $amount === null ? '—' : number_format($amount) . ' ' . ($record->currency?->code ?? strtoupper((string) config('currency.base_currency')));
-    }
-
     public function card(Model $record): array
     {
         return [
             'title' => $this->item($record) . " × {$record->quantity}",
             'subtitle' => $record->customer?->fullname ?? $this->text('walk_in'),
             'lines' => [
-                [$this->text('total'), $this->money($record, (int) $record->total_price)],
+                [$this->text('total'), MoneyText::of((int) $record->total_price, $record->currency)],
                 [$this->text('ordered'), $this->date($record->ordered_at, true)],
             ],
         ];
@@ -216,9 +212,9 @@ final class StoreOrdersScreen extends Screen
             ['title' => $this->text('details'), 'items' => [
                 [$this->text('item'), $this->item($record)],
                 [$this->text('quantity'), (string) $record->quantity],
-                [$this->text('unit_price'), $this->money($record, $record->merchandise_unit_price_snapshot)],
-                [$this->text('total'), $this->money($record, (int) $record->total_price)],
-                [$this->text('paid'), $this->money($record, $record->paid_amount)],
+                [$this->text('unit_price'), MoneyText::of($record->merchandise_unit_price_snapshot, $record->currency)],
+                [$this->text('total'), MoneyText::of((int) $record->total_price, $record->currency)],
+                [$this->text('paid'), MoneyText::of($record->paid_amount, $record->currency)],
                 [$this->text('rate'), $record->exchange_rate_snapshot === null ? '—' : (string) $record->exchange_rate_snapshot],
                 [$this->text('ordered'), $this->date($record->ordered_at, true)],
             ]],

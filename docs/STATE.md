@@ -19,6 +19,11 @@ Details: [finance/payment-ledger.md](finance/payment-ledger.md).
 filters, one native dialog, shared pickers and pagers. Coverage, tests and open items:
 [operations-panel/12-ui-audit.md](operations-panel/12-ui-audit.md).
 
+## Operation Panel design system (2026-12-25)
+Branch `feature/operations-design-system`, not merged: one set of colours, buttons, fields, dialog, list, form, formats and
+words for every screen; the separate class edit page and the package endpoints are replaced by the shared dialogs. No
+migration. How to build with it: [operations-panel/13-design-system.md](operations-panel/13-design-system.md).
+
 ## Accurate statistics (2026-12-25)
 Every figure of Overview, Reports and the client screens follows [features/statistics.md](features/statistics.md): paid
 packages only, attendance only when somebody recorded it, dates on the studio clock. New Business Health figures. The

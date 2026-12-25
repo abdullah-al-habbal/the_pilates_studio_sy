@@ -25,7 +25,7 @@ return [
         'amount' => 'Amount',
         'features' => 'Features',
         'feature' => 'Feature',
-        'feature_name' => 'Label (optional)',
+        'feature_name' => 'Label',
         'bookings' => 'Bookings',
         'counts' => ':total in all, :active active',
         'person' => 'Client',

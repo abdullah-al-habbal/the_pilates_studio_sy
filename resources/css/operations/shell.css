@@ -1,0 +1,147 @@
+/* Menu beside the content on large screens. Narrow (sidebar.js): icons only, names stay for screen readers. */
+.shell {
+    display: grid;
+    gap: 1rem 1.5rem;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.nav-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: var(--control-height);
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--radius-control);
+    text-align: start;
+}
+
+.nav-item:hover {
+    background: var(--sunken);
+}
+
+.nav-item[aria-current='page'] {
+    background: var(--accent);
+    color: var(--on-accent);
+}
+
+.nav-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 2.5rem;
+    margin-block-start: 0.5rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-align: start;
+    color: var(--muted);
+}
+
+.nav-heading:hover {
+    background: var(--sunken);
+}
+
+/* The section of the current page. */
+[data-nav-section][data-current] .nav-heading {
+    color: var(--accent-ink);
+}
+
+.nav-item:focus-visible,
+.nav-heading:focus-visible {
+    outline-offset: -3px;
+}
+
+/* Small windows: the menu button stays under the header, and the opened menu scrolls on its own. */
+@media (width < 64rem) {
+    /* Not a grid: a sticky grid item cannot leave its own row. */
+    .shell {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .shell > aside {
+        position: sticky;
+        inset-block-start: 4.625rem;
+        z-index: 40;
+        gap: 0.5rem;
+    }
+
+    .shell > aside > .card {
+        box-shadow: 0 4px 12px rgb(15 23 42 / 0.12);
+    }
+
+    .nav {
+        max-height: calc(100dvh - 9.75rem);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+}
+
+@media (min-width: 64rem) {
+    .shell {
+        grid-template-columns: 17rem minmax(0, 1fr);
+    }
+
+    /* Stays on screen however long the page is: its column must keep the full height of the row to stick in. */
+    .nav {
+        position: sticky;
+        inset-block-start: 5.625rem;
+        max-height: calc(100dvh - 7.125rem);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    html[data-menu='narrow'] .shell {
+        grid-template-columns: 4.75rem minmax(0, 1fr);
+    }
+
+    html[data-menu='narrow'] .nav [data-nav-label],
+    html[data-menu='narrow'] .nav [data-nav-badge] {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    html[data-menu='narrow'] .nav-item,
+    html[data-menu='narrow'] .nav-heading {
+        position: relative;
+        justify-content: center;
+        padding-inline: 0;
+    }
+
+    html[data-menu='narrow'] .nav-heading {
+        min-height: 1.75rem;
+        border-block-start: 1px solid var(--line);
+        border-radius: 0;
+    }
+}
+
+@media (forced-colors: active) {
+    .nav-item[aria-current='page'] {
+        border: 2px solid Highlight;
+    }
+}
+
+/* The header stays on top: what is scrolled to must not end under it. */
+#tab-content-container,
+#tab-content-container [id] {
+    scroll-margin-top: 6rem;
+}
+
+@media (width < 64rem) {
+    #tab-content-container,
+    #tab-content-container [id] {
+        scroll-margin-top: 9.5rem;
+    }
+}
+
+#tab-content-container {
+    min-width: 0;
+}

@@ -9,10 +9,14 @@ use App\Enums\BookingSessionStatusEnum;
 use App\Enums\ClassSessionStatusEnum;
 use App\Enums\ClassStatusEnum;
 use App\Enums\WeekdayEnum;
+use App\Handlers\Admin\Operations\ListClassesHandler;
 use App\Http\Requests\Admin\Operations\ClassImageUploadRequest;
 use App\Http\Requests\Admin\Operations\ClassPreviewRequest;
 use App\Http\Requests\Admin\Operations\ClassSessionUpsertRequest;
 use App\Http\Requests\Admin\Operations\ClassUpsertRequest;
+use App\Http\Requests\Admin\Operations\ListClassesRequest;
+use App\Http\Requests\Admin\Operations\ListPageRequest;
+use App\Http\Requests\Admin\Operations\LookupClassOptionsRequest;
 use App\Http\Resources\Admin\Operations\ClassManagementResource;
 use App\Models\ClassCategory;
 use App\Models\Classes;
@@ -24,6 +28,8 @@ use App\Services\Classes\ClassLifecycleService;
 use App\Services\Classes\ClassSchedulePreviewService;
 use App\Services\Classes\ClassSessionManagementService;
 use App\Support\Operations\DatabaseSearch;
+use App\Support\Time\StudioTime;
+use App\Traits\ApiResponseTrait;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,7 +40,7 @@ use Illuminate\View\View;
 
 final readonly class ClassesManagementAction
 {
-    private const SORTS = ['newest', 'oldest', 'title', 'instructor', 'start_date', 'start_time', 'spots', 'status'];
+    use ApiResponseTrait;
 
     public function __construct(
         private ClassLifecycleService $lifecycle,
@@ -43,75 +49,16 @@ final readonly class ClassesManagementAction
         private ClassSessionManagementService $sessions,
     ) {}
 
-    public function index(Request $request): JsonResponse
+    public function index(ListClassesRequest $request, ListClassesHandler $handler): JsonResponse
     {
-        $data = $request->validate([
-            'search' => ['nullable', 'string', 'max:255'],
-            'status' => ['nullable', Rule::enum(ClassStatusEnum::class)],
-            'instructor_id' => ['nullable', 'integer'],
-            'category_id' => ['nullable', 'integer'],
-            'scope' => ['nullable', Rule::in(['active', 'all', 'trashed'])],
-            'page' => ['nullable', 'integer', 'min:1'],
-            'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
-            'sort' => ['nullable', Rule::in(self::SORTS)],
-            'upcoming' => ['nullable', Rule::in(['yes', 'no'])],
-        ]);
-
-        $query = Classes::query()
-            ->with(['instructor:id,name', 'category:id,name', 'recurrencePattern:id,name,label,interval_days,frequency_unit,frequency_interval', 'primaryImage'])
-            ->withCount([
-                'bookingSessions',
-                'sessions as upcoming_sessions_count' => fn (Builder $query) => $query
-                    ->whereDate('date', '>=', now()->toDateString())
-                    ->where('status', ClassSessionStatusEnum::SCHEDULED->value),
-            ]);
-
-        if (($data['scope'] ?? 'active') === 'all') {
-            $query->withTrashed();
-        } elseif (($data['scope'] ?? 'active') === 'trashed') {
-            $query->onlyTrashed();
-        }
-
-        $query
-            ->when($data['search'] ?? null, fn (Builder $query, string $search) => $query->dashboardSearch($search))
-            ->when($data['status'] ?? null, fn (Builder $query, string $status) => $query->where('status', $status))
-            ->when($data['instructor_id'] ?? null, fn (Builder $query, int $id) => $query->where('instructor_id', $id))
-            ->when($data['category_id'] ?? null, fn (Builder $query, int $id) => $query->where('class_category_id', $id));
-
-        if ($data['upcoming'] ?? null) {
-            $upcoming = fn (Builder $sessions) => $sessions
-                ->whereDate('date', '>=', now()->toDateString())
-                ->where('status', ClassSessionStatusEnum::SCHEDULED->value);
-
-            $data['upcoming'] === 'yes' ? $query->whereHas('sessions', $upcoming) : $query->whereDoesntHave('sessions', $upcoming);
-        }
-
-        $locale = app()->getLocale();
-
-        match ($data['sort'] ?? 'newest') {
-            'oldest' => $query->oldest()->oldest('id'),
-            'title' => $query->orderBy("title->{$locale}")->orderBy('id'),
-            'instructor' => $query->orderBy(Instructor::query()->select("name->{$locale}")->whereColumn('instructors.id', 'classes.instructor_id')->limit(1))->orderBy('id'),
-            'start_date' => $query->orderByDesc('start_date')->orderByDesc('id'),
-            'start_time' => $query->orderBy('start_time')->orderBy('id'),
-            'spots' => $query->orderByDesc('total_spots')->orderBy('id'),
-            'status' => $query->orderBy('status')->orderBy('id'),
-            default => $query->latest()->latest('id'),
-        };
-
-        return ClassManagementResource::collection(
-            $query->paginate(
-                perPage: (int) ($data['per_page'] ?? 20),
-                page: $data['page'] ?? null,
-            ),
-        )->response();
+        return $this->paginated($handler->handle($request->toCommand()), ClassManagementResource::class);
     }
 
     /** Several classes at once, each through the same lifecycle rules as one. */
     public function bulk(Request $request, string $action): JsonResponse
     {
         $ids = array_map(intval(...), $request->validate([
-            'ids' => ['required', 'array', 'max:100'],
+            'ids' => ['required', 'array', 'max:' . ListPageRequest::MAX_PER_PAGE],
             'ids.*' => ['integer'],
         ])['ids']);
 
@@ -124,43 +71,23 @@ final readonly class ClassesManagementAction
         return response()->json(['data' => ['count' => $count]]);
     }
 
-    public function lookup(Request $request): JsonResponse
+    public function lookup(LookupClassOptionsRequest $request): JsonResponse
     {
-        $data = $request->validate([
-            'type' => ['required', Rule::in(['instructor', 'category'])],
-            'search' => ['nullable', 'string', 'max:255'],
-            'page' => ['nullable', 'integer', 'min:1'],
-            'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
-        ]);
-
-        $query = $data['type'] === 'instructor'
-            ? Instructor::query()
-            : ClassCategory::query();
-
-        DatabaseSearch::apply($query, ['name'], (string) ($data['search'] ?? ''));
-
-        $paginator = $query->orderBy('name->' . app()->getLocale())->orderBy('id')->paginate(
-            perPage: (int) ($data['per_page'] ?? 10),
-            page: $data['page'] ?? null,
-        );
-
+        $query = $request->validated('type') === 'instructor' ? Instructor::query() : ClassCategory::query();
         $locale = app()->getLocale();
 
-        return response()->json([
-            'data' => collect($paginator->items())->map(fn ($item) => [
+        DatabaseSearch::apply($query, ['name'], $request->search());
+
+        $page = $query->orderBy("name->{$locale}")->orderBy('id')->paginate($request->perPage(), page: $request->page());
+
+        return $this->success(
+            data: array_map(fn (Instructor|ClassCategory $item): array => [
                 'id' => $item->id,
                 'name' => $item->getTranslations('name'),
                 'display_name' => $item->getTranslation('name', $locale, false) ?: $item->getTranslation('name', 'en'),
-            ]),
-            'meta' => [
-                'current_page' => $paginator->currentPage(),
-                'from' => $paginator->firstItem(),
-                'to' => $paginator->lastItem(),
-                'last_page' => $paginator->lastPage(),
-                'per_page' => $paginator->perPage(),
-                'total' => $paginator->total(),
-            ],
-        ]);
+            ], $page->items()),
+            meta: ['pagination' => $this->pageMeta($page)],
+        );
     }
 
     public function options(): JsonResponse
@@ -215,15 +142,6 @@ final readonly class ClassesManagementAction
             ->withQueryString();
 
         return view('admin.operations.classes.detail', compact('class', 'sessions'));
-    }
-
-    public function editPage(int $classId): View
-    {
-        $class = $this->detailQuery()->withTrashed()->findOrFail($classId);
-
-        abort_if($class->trashed(), 404);
-
-        return view('admin.operations.classes.edit', compact('class'));
     }
 
     public function preview(ClassPreviewRequest $request): JsonResponse
@@ -390,7 +308,7 @@ final readonly class ClassesManagementAction
             ->withCount([
                 'bookingSessions',
                 'sessions as upcoming_sessions_count' => fn (Builder $query) => $query
-                    ->whereDate('date', '>=', now()->toDateString())
+                    ->whereDate('date', '>=', StudioTime::now()->toDateString())
                     ->where('status', ClassSessionStatusEnum::SCHEDULED->value),
             ]);
     }

@@ -18,11 +18,9 @@ class SetLocaleMiddleware
     {
         $locale = null;
 
-        if (session()->has('locale')) {
-            $candidate = session('locale');
-            if ($this->languageRepository->existsActiveByCode($candidate)) {
-                $locale = $candidate;
-            }
+        $candidate = $request->cookie('locale') ?? session('locale');
+        if (is_string($candidate) && $this->languageRepository->existsActiveByCode($candidate)) {
+            $locale = $candidate;
         }
 
         if ($request->hasHeader('x-locale')) {

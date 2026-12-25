@@ -23,6 +23,7 @@ use App\Services\Booking\BookingEditService;
 use App\Services\Booking\BookingService;
 use App\Services\Currency\PricingService;
 use App\Services\Finance\Payments\PurchasePaymentService;
+use App\Support\Finance\MoneyText;
 use App\Support\Operations\ListedPrice;
 use App\Support\Time\StudioTime;
 use Illuminate\Database\Eloquent\Builder;
@@ -87,7 +88,7 @@ final class BookingsScreen extends Screen
                 ['name'],
                 fn (Package $package): string => $this->translated($package, 'name') . ' — ' . $this->text('package_option', [
                     'credits' => $package->total_credits,
-                    'price' => ListedPrice::of($package) === null ? '—' : number_format(ListedPrice::of($package)) . ' ' . strtoupper((string) config('currency.base_currency')),
+                    'price' => MoneyText::of(ListedPrice::of($package)),
                 ]),
             ),
         ];
@@ -115,12 +116,11 @@ final class BookingsScreen extends Screen
         $entries = $record->parent_booking_id === null
             ? $record->paymentEntries
             : PaymentEntry::query()->where('payable_type', PaymentEntry::TYPE_BOOKING)->whereIn('payable_id', $record->paid_amount === null ? $record->paymentChainIds() : [])->get();
-        $lines = $entries->where('direction', PaymentDirectionEnum::IN)
-            ->map(fn (PaymentEntry $line): string => number_format($line->amount, $line->decimal_places) . ' ' . $line->currency_code)->implode(' + ');
+        $lines = MoneyText::lines($entries->where('direction', PaymentDirectionEnum::IN));
 
         return $record->paid_amount === null
             ? ($lines ?: '—')
-            : number_format((float) $record->paid_amount, $record->currency?->decimal_places ?? 0) . ' ' . $record->currency?->symbol;
+            : MoneyText::of($record->paid_amount, $record->currency);
     }
 
     public function card(Model $record): array

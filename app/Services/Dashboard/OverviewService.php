@@ -18,9 +18,8 @@ use App\Models\Instructor;
 use App\Models\Language;
 use App\Models\Package;
 use App\Models\User;
-use App\Services\Currency\CurrencyService;
+use App\Support\Finance\MoneyText;
 use App\Support\Time\StudioTime;
-use Illuminate\Support\Carbon;
 
 /** The figures of the overview tab. Each tile is [label, value, note]. */
 final class OverviewService
@@ -28,7 +27,6 @@ final class OverviewService
     public function __construct(
         private readonly StatsService $stats,
         private readonly BusinessHealthService $health,
-        private readonly CurrencyService $currencies,
     ) {}
 
     /** @return array<string, mixed> */
@@ -84,7 +82,6 @@ final class OverviewService
         $owed = $this->health->owed();
         $expiring = $this->health->expiring();
         $trials = $this->health->trials();
-        $base = $this->currencies->getBaseCurrency();
         $tile = fn (string $key, string $value, array $replace = []): array => [__("widgets.health.{$key}"), $value, __("widgets.health.{$key}_desc", $replace)];
 
         return [
@@ -94,7 +91,7 @@ final class OverviewService
                 'seats' => $times->sum('seats'), 'spots' => $times->sum('spots'), 'overbooked' => $times->sum('overbooked'),
             ]),
             $tile('owed', number_format($owed['sessions']), [
-                'value' => number_format($owed['value'], $base->decimal_places) . ' ' . $base->symbol, 'unpriced' => $owed['unpriced'],
+                'value' => MoneyText::of($owed['value']), 'unpriced' => $owed['unpriced'],
             ]),
             $tile('expiring', number_format($expiring['packages']), $expiring),
             $tile('lost', number_format($this->health->lost())),
@@ -194,7 +191,7 @@ final class OverviewService
         $package = Package::withTrashed()->withCount(['bookings' => fn ($bookings) => $bookings->purchases()->paid()])->orderByDesc('bookings_count')->first();
         $times = $this->health->seatsByStartTime()->filter(fn (object $time): bool => $time->spots > 0)->sortByDesc(fn (object $time): float => $time->seats / $time->spots);
         // Isolated left to right, or Arabic pages would scramble the time and the percentage.
-        $at = fn (?object $time): string => $time === null ? $na : "\u{2066}" . Carbon::parse($time->start_time)->format('g:i A') . ' (' . $this->percent($time->seats, $time->spots) . ")\u{2069}";
+        $at = fn (?object $time): string => $time === null ? $na : "\u{2066}" . StudioTime::clock($time->start_time) . ' (' . $this->percent($time->seats, $time->spots) . ")\u{2069}";
         $of = fn (?object $time): string => $time === null ? $label('no_classes') : $label('start_time_desc', ['seats' => $time->seats, 'spots' => $time->spots, 'sessions' => $time->sessions]);
 
         return [
@@ -228,7 +225,7 @@ final class OverviewService
             : $name . ' (' . $label($suffix, ['count' => $count]) . ')';
 
         $class = Classes::withTrashed()->withCount(['bookingSessions as attended_count' => fn ($seats) => $seats->attended()])->orderByDesc('attended_count')->first();
-        $title = $class === null ? null : $class->getTranslation('title', app()->getLocale()) . ($class->start_time ? ' · ' . Carbon::parse($class->start_time)->format('g:i A') : '');
+        $title = $class === null ? null : $class->getTranslation('title', app()->getLocale()) . ($class->start_time ? ' · ' . StudioTime::clock($class->start_time) : '');
         $buyer = User::query()->customers()->withCount(['bookings' => fn ($bookings) => $bookings->purchases()->paid()])->orderByDesc('bookings_count')->first();
         $regular = User::query()->customers()->withCount(['bookingSessions as attended_count' => fn ($seats) => $seats->attended()])->orderByDesc('attended_count')->first();
 

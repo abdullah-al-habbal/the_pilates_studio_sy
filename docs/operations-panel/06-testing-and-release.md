@@ -11,11 +11,13 @@ Feature: changes,`tests/Feature/AppSettingChangesTest.php`,"Only changed fields 
 Feature: exposure,`tests/Feature/AppSettingExposureTest.php`,"Public API allowlist, unknown keys hidden, website output escaped"
 Feature: readers,"`AppSettingTypedValuesTest`, `AppSettingTranslationTest`, `SchedulerWalkInTest`","Typed reads, defaults on bad data, every reader that depends on the data"
 Unit,"`tests/Unit/OpeningHoursTest.php`, `tests/Unit/UploadLimitTest.php`",Parsers and small rules
-Browser,"`tests/Browser/run.sh [name…]`, `seed.php`, `settings.mjs`","Real Chrome on a temporary database and storage: search, groups, dialog, every editor, unsaved guard, Back and Forward, conflict, focus return, Arabic layout"
+Design,`tests/Unit/OperationsDesignSystemTest.php`,"No colours, corners, tables, dialogs, formats or handlers of a page's own"
+Browser,"`tests/Browser/run.sh [name…]`, `seed.php`, `harness.mjs`, `settings.mjs`","Real Chrome on a temporary database and storage: search, groups, dialog, every editor, unsaved guard, Back and Forward, conflict, focus return, Arabic layout"
 ```
 
 The browser runner creates its own database, storage folder and CSS build, and removes them at the end. It refuses to run
-with a cached config, so it cannot write to the real database. Add a new `.mjs` file per screen and reuse the runner.
+with a cached config, so it cannot write to the real database. Add a new `.mjs` file per screen, reuse the runner, and
+add the screen and its dialogs to `design.mjs`, which checks that they are made of the shared parts.
 
 ## Before the commit
 

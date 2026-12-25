@@ -36,6 +36,15 @@ export function initSidebar() {
         });
     });
 
+    // Small screens: a button opens the menu, and it folds again once something in it is chosen.
+    const toggle = document.getElementById("nav-toggle");
+    const setMenu = (isOpen) => {
+        panel.classList.toggle("max-lg:hidden", !isOpen);
+        toggle.setAttribute("aria-expanded", String(isOpen));
+    };
+    toggle.addEventListener("click", () => setMenu(toggle.getAttribute("aria-expanded") !== "true"));
+    panel.addEventListener("click", (event) => event.target.closest("[data-tab], [data-action]") && setMenu(false));
+
     const width = document.getElementById("nav-width");
     const showWidth = () => {
         const narrow = document.documentElement.dataset.menu === "narrow";

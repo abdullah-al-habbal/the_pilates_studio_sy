@@ -23,7 +23,7 @@ Tests,"`tests/Feature`, `tests/Unit`"
 ```
 
 Frontend conventions: all admin AJAX goes through `OperationsAPI` (e.g.
-`OperationsAPI.refundBooking()`); modals via `OperationsUI.openModal()`, toasts
-via `OperationsUI.toast()`. Tailwind v4 + Vite build `resources/css|js` only.
+`OperationsAPI.refundBooking()`); everything shown comes from
+the [design system](../operations-panel/13-design-system.md). Tailwind v4 + Vite build `resources/css|js` only.
 
 Domain: [domain.md](domain.md). Commands: [../ops/commands.md](../ops/commands.md).

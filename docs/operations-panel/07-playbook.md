@@ -38,7 +38,8 @@ Order that worked for App Settings:
 1. Definition source and domain services (rules, codec, search) with unit tests.
 2. Migrations, model changes, repository.
 3. Requests, commands, handlers, actions, resource, routes, gate, with feature tests.
-4. Blade template, sidebar entry, `tabs.js` wiring, `api.js` methods, the ES module, translations in both languages.
+4. Blade template, sidebar entry, `tabs.js` wiring, `api.js` methods, the ES module, translations in both languages,
+   from the parts of the [design system](13-design-system.md) only.
 5. Readers hardened where the audit found problems (typed reads, defaults, escaping), with tests.
 6. Docs: feature page, `docs/index.md`, `docs/STATE.md`, known gaps.
 - Rules while building: server-side search and filters, layer model, `declare(strict_types=1)`, transactions for

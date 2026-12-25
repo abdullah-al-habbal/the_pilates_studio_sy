@@ -23,7 +23,7 @@ final readonly class RecordsService
     public function __construct(private LoggingService $logger) {}
 
     /** @param array<string, string> $filters */
-    public function list(Screen $screen, string $search, array $filters, ?string $sort, int $page, int $perPage = Screen::PER_PAGE): LengthAwarePaginator
+    public function list(Screen $screen, string $search, array $filters, ?string $sort, int $page, int $perPage): LengthAwarePaginator
     {
         $query = $screen->query();
 

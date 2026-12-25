@@ -113,7 +113,7 @@ final class BaseConversionReportTest extends PaymentTestCase
         $this->actingAs($this->mainAdmin);
         $url = '/admin/operations/insights/report?period=daily';
 
-        $this->get($url)->assertSee('SYP — Financial Summary')->assertSee('USD — Financial Summary');
-        $this->get("{$url}&currencies[]=USD")->assertSee('USD — Financial Summary')->assertDontSee('SYP — Financial Summary');
+        $this->get($url)->assertSee('SYP — financial summary')->assertSee('USD — financial summary');
+        $this->get("{$url}&currencies[]=USD")->assertSee('USD — financial summary')->assertDontSee('SYP — financial summary');
     }
 }

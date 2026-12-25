@@ -1,360 +1,135 @@
-// public\js\operations\modules\refund-modal.js
+// public/js/operations/modules/refund-modal.js
 //
-// Refund preview + execution for package bookings and store orders (multi-currency, partial).
-// All numbers come from the server (refund-preview endpoint and payments/preview); the formula and
-// the proportional suggestion are informational — the admin decides the final amount and payout.
-import { SplitPayment, loadPaymentConfig, newIdempotencyKey, paymentErrorMessage, trimRate, RATE_STALE_CODE } from "./split-payment.js";
+// Giving money back for a package or a store order, all of it or a part, in any currencies.
+// Every number comes from the server (refund-preview and payments/preview). Its suggestion only informs: the admin
+// decides how much, and in what.
 
-const t = (key) => window.__(`operations_ui.refund.${key}`);
+import { modal } from "./shared/dialog.js";
+import { checkHtml, fieldHtml, formActions, formAlert, showProblems } from "./shared/form.js";
+import { money, plainRate, wholeNumber } from "./shared/format.js";
+import { loading, notice, showFailed, tiles } from "./shared/parts.js";
+import { esc, translator } from "./shared/text.js";
+import { toast } from "./shared/toast.js";
+import { SplitPayment, loadPaymentConfig } from "./split-payment.js";
 
-const esc = (value) =>
-    String(value ?? "").replace(/[&<>"']/g, (c) => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-    })[c]);
+const t = translator("refund");
+const PREFIX = "refund";
 
-const state = {
-    kind: "booking",
-    id: null,
-    userId: null,
-    config: null,
-    preview: null,
-    split: null,
-    wholeAmount: "",
-    fullRemaining: false,
-    reason: "",
-    legacyLines: {},
-    idempotencyKey: null,
-    submitting: false,
-    onDone: null,
-};
-
-const stat = (label, value, tone = "") => `
-    <div class="glass-card rounded-xl px-3 py-2 text-center">
-        <p class="text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">${esc(label)}</p>
-        <p class="text-sm font-bold tabular-nums truncate ${tone}">${esc(value)}</p>
-    </div>`;
-
-const baseCode = () => (state.config?.currencies || []).find((c) => c.is_base)?.code ?? "";
-
-/**
- * @param {{kind:'booking'|'merchandise', id:number, userId:number, onDone?:()=>void}} opts
- */
-export async function openRefundModal({ kind, id, userId, onDone = null }) {
-    state.split?.destroy();
-    Object.assign(state, {
-        kind, id, userId, onDone,
-        config: null, preview: null, split: null,
-        wholeAmount: "", fullRemaining: false, closeBooking: true, reason: "", legacyLines: {},
-        idempotencyKey: newIdempotencyKey(), submitting: false,
-    });
-
-    OperationsUI.openModal(
-        t("title"),
-        `<div class="space-y-3">${Array(4).fill('<div class="shimmer-cell w-full" style="height:44px;border-radius:12px;"></div>').join("")}</div>`,
-    );
+/** kind: booking or merchandise. context = { back, done }: see client-details.js. */
+export async function openRefund(kind, id, context) {
+    modal.show(t("title"), loading(), { back: context.back });
+    const { version } = modal;
 
     try {
-        const [config, preview] = await Promise.all([
-            loadPaymentConfig(),
-            kind === "booking" ? OperationsAPI.getRefundPreview(id) : OperationsAPI.getMerchandiseRefundPreview(id),
-        ]);
-        state.config = config;
-        state.preview = preview.data;
-        state.config.rates_token = preview.data.rates_token;
-        render();
-    } catch (e) {
-        OperationsUI.openModal(
-            t("title"),
-            `<p class="text-sm text-rose-600">${esc(paymentErrorMessage(e))}</p>
-             <button onclick="OperationsUI.closeModal()" class="mt-4 px-4 py-2 bg-slate-100 dark:bg-slate-800 rounded-xl text-sm font-medium">${esc(t("close"))}</button>`,
-        );
+        const [config, { data }] = await Promise.all([loadPaymentConfig(), kind === "booking" ? OperationsAPI.getRefundPreview(id) : OperationsAPI.getMerchandiseRefundPreview(id)]);
+        if (version !== modal.version) return;
+        // Free: nothing to pay out. Legacy: the rate of a payment is unknown, so each currency is refunded by itself.
+        const mode = data.is_free ? free : data.mode === "legacy_same_currency" ? perCurrency : byValue;
+        mode({ kind, id, data, config: { ...config, rates_token: data.rates_token }, context });
+    } catch (error) {
+        if (version === modal.version) showFailed(modal.body, error, () => openRefund(kind, id, context));
     }
 }
 
-function suggestedWhole() {
-    const s = state.preview?.suggestion;
-    if (state.kind !== "booking") return state.preview?.remaining_refundable ? String(Math.floor(Number(state.preview.remaining_refundable))) : "";
+/** What every refund has: a reason, what happens to the package, and one key for all tries of this refund. */
+function show(refund, html) {
+    const { kind, id, context } = refund;
+    const key = crypto.randomUUID();
+    const form = modal.show(t("title"), `<form novalidate class="space-y-5">
+        ${formAlert()}
+        ${html}
+        ${fieldHtml({ prefix: PREFIX, name: "reason", label: t("reason_label"), required: false, max: 1000 })}
+        ${kind === "booking" ? `<div>${checkHtml({ name: "close_booking", label: t("close_booking"), checked: true })}<p class="hint">${esc(t("close_booking_hint"))}</p></div>` : notice(t("warning_merchandise"))}
+        ${formActions({ save: t("confirm"), danger: true })}</form>`, { back: context.back }).querySelector("form");
 
-    return s?.available && s.mode === "whole_base" ? String(s.suggested_base_amount ?? "") : "";
+    const send = (body, idempotencyKey = key) => {
+        const { reason, close_booking: close } = form.elements;
+        const all = { ...body, ...(reason.value.trim() ? { reason: reason.value.trim() } : {}), ...(close ? { close_booking: close.checked } : {}) };
+
+        return kind === "booking" ? OperationsAPI.refundBooking(id, all, idempotencyKey) : OperationsAPI.refundMerchandiseOrder(id, all, idempotencyKey);
+    };
+    /** `request(send)` runs on submit, unless `problems()` finds some. */
+    const onSubmit = (request, problems = () => ({})) => form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (!showProblems(form, problems())) return;
+        modal.submit(form, async () => {
+            await request(send);
+            toast(t("success"), "success");
+            context.done();
+        });
+    });
+
+    return { form, onSubmit };
 }
 
-function render() {
-    const p = state.preview;
-    const s = p.suggestion || {};
-    const base = baseCode();
-
-    if (p.is_free) return renderFree();
-    if (p.mode === "legacy_same_currency") return renderLegacyPerCurrency();
-
-    if (state.wholeAmount === "" && !state.fullRemaining) state.wholeAmount = suggestedWhole();
-
-    const entries = (p.entries || [])
-        .map((e) => `<li class="flex justify-between"><span>${esc(e.currency_code)}</span><span class="tabular-nums">${esc(e.amount)} @ ${esc(trimRate(e.rate))}</span></li>`)
-        .join("");
-
-    const sessionStats = state.kind === "booking" ? `
-        <div class="grid grid-cols-2 md:grid-cols-5 gap-2">
-            ${stat(t("total_sessions"), s.total_sessions ?? "—")}
-            ${stat(t("consumed_sessions"), s.consumed_sessions ?? "—")}
-            ${stat(t("remaining_sessions"), s.remaining_sessions ?? "—", "text-emerald-600")}
-            ${stat(t("value_paid"), `${p.value_paid} ${base}`)}
-            ${stat(t("value_per_session"), s.value_per_session ? `${s.value_per_session} ${base}` : "—")}
-        </div>` : `
-        <div class="grid grid-cols-2 md:grid-cols-3 gap-2">
-            ${stat(t("quantity"), p.quantity ?? "—")}
-            ${stat(t("value_paid"), `${p.value_paid} ${base}`)}
-            ${stat(t("remaining_refundable"), `${p.remaining_refundable} ${base}`, "text-emerald-600")}
-        </div>`;
-
-    const formula = state.kind === "booking" && s.available && s.mode === "whole_base"
-        ? `<p class="text-xs text-slate-500">${esc(t("formula"))}: ${esc(s.value_paid)} × ${esc(s.remaining_sessions)} ÷ ${esc(s.total_sessions)} = ${esc(s.suggested_exact)} → <strong>${esc(s.suggested_base_amount)} ${esc(base)}</strong>
-             <span class="block text-slate-600 dark:text-slate-300">${esc(t("suggestion_note"))}</span></p>`
-        : "";
-
-    OperationsUI.openModal(t("title"), `
-        <div class="space-y-5">
-            ${sessionStats}
-            <details class="text-xs text-slate-500"><summary class="cursor-pointer py-2 text-sm font-bold">${esc(t("original_payment"))}</summary>
-                <ul class="mt-2 space-y-1">${entries}</ul></details>
-            ${formula}
-
-            <div class="space-y-2">
-                <label class="text-xs font-bold text-slate-500 uppercase" for="rf-amount">${esc(t("amount_label"))} (${esc(base)})</label>
-                <input type="text" inputmode="numeric" id="rf-amount" autocomplete="off" value="${esc(state.wholeAmount)}" ${state.fullRemaining ? "disabled" : ""}
-                       oninput="window.RefundModal.amount(this.value)"
-                       class="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 rounded-xl border-transparent focus:ring-2 focus:ring-primary-500 outline-none tabular-nums">
-                <label class="flex min-h-9 items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
-                    <input type="checkbox" ${state.fullRemaining ? "checked" : ""} onchange="window.RefundModal.full(this.checked)" class="accent-primary-600">
-                    ${esc(t("full_remaining"))} (${esc(p.remaining_refundable)} ${esc(base)})
-                </label>
-                <p class="text-xs text-slate-600 dark:text-slate-300">${esc(t("max"))}: ${esc(p.remaining_refundable)} ${esc(base)}</p>
-            </div>
-
-            <div id="rf-split">${splitHtml()}</div>
-
-            <div class="space-y-1">
-                <label class="text-xs font-bold text-slate-500 uppercase" for="rf-reason">${esc(t("reason_label"))}</label>
-                <input type="text" id="rf-reason" maxlength="1000" value="${esc(state.reason)}" oninput="window.RefundModal.reason(this.value)"
-                       class="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 rounded-xl border-transparent focus:ring-2 focus:ring-primary-500 outline-none">
-            </div>
-
-            ${footer()}
-        </div>`);
-
-    state.split.mount();
-    updateSubmit();
+function free(refund) {
+    show(refund, `<p>${esc(t("free_note"))}</p>`).onSubmit((send) => send({}));
 }
 
-function splitHtml() {
-    state.split?.destroy();
-    state.split = new SplitPayment(state.config, {
-        purpose: state.kind === "booking" ? "refund_booking" : "refund_merchandise",
-        params: () => ({
-            refundable_id: state.id,
-            ...(state.fullRemaining
-                ? { target_kind: "full_remaining" }
-                : { target_kind: "whole_base", target_amount: Number(state.wholeAmount) || 1 }),
-        }),
-        originalRates: state.preview.original_rates || {},
+function perCurrency(refund) {
+    const { entries = [], suggestion, remaining_by_currency: remaining = {} } = refund.data;
+    const suggested = (currencyId) => suggestion?.per_currency?.find((line) => Number(line.currency_id) === Number(currencyId))?.suggested ?? "";
+    const { form, onSubmit } = show(refund, `${notice(t("legacy_note"))}
+        <div class="grid gap-4 md:grid-cols-2">${entries.map(({ currency_id: id, currency_code: code }) => fieldHtml({
+            prefix: PREFIX, name: `currency_${id}`, label: `${t("amount_label")} (${code})`, required: true, hint: `${t("max")}: ${remaining[id] ?? 0}`,
+            value: suggested(id), dir: "ltr", attributes: `inputmode="numeric" data-legacy-currency="${id}" data-max="${remaining[id] ?? 0}"`,
+        })).join("")}</div>`);
+    const inputs = [...form.querySelectorAll("[data-legacy-currency]")];
+    const button = form.querySelector("[type=submit]");
+    const check = () => { button.disabled = !inputs.some((input) => Number(input.value) > 0); };
+
+    inputs.forEach((input) => input.addEventListener("input", () => {
+        input.value = wholeNumber(input.value);
+        check();
+    }));
+    check();
+    onSubmit((send) => send({
+        lines: inputs.filter((input) => Number(input.value) > 0).map((input) => ({ currency_id: Number(input.dataset.legacyCurrency), amount: Number(input.value) })),
+        rates_token: refund.config.rates_token,
+    }), () => Object.fromEntries(inputs.map((input) => [input.name, Number(input.value) > Number(input.dataset.max) ? `${t("max")}: ${input.dataset.max}` : ""])));
+}
+
+function byValue(refund) {
+    const { kind, id, data, config } = refund;
+    const { suggestion = {} } = data;
+    const { code: base = "", decimal_places: decimals = 0 } = config.currencies.find((currency) => currency.is_base) ?? {};
+    const inBase = (value) => (value === null || value === undefined || value === "" ? "—" : money(value, base, decimals));
+    const isSuggested = kind === "booking" && suggestion.available && suggestion.mode === "whole_base";
+    const start = kind === "booking" ? (isSuggested ? suggestion.suggested_base_amount : "") : Math.floor(Number(data.remaining_refundable ?? 0)) || "";
+
+    const { form, onSubmit } = show(refund, `
+        ${tiles(kind === "booking" ? [
+            [t("total_sessions"), suggestion.total_sessions ?? "—"], [t("consumed_sessions"), suggestion.consumed_sessions ?? "—"],
+            [t("remaining_sessions"), suggestion.remaining_sessions ?? "—", "success"], [t("value_paid"), inBase(data.value_paid)], [t("value_per_session"), inBase(suggestion.value_per_session)],
+        ] : [[t("quantity"), data.quantity ?? "—"], [t("value_paid"), inBase(data.value_paid)], [t("remaining_refundable"), inBase(data.remaining_refundable), "success"]])}
+        <details><summary class="disclosure"><span class="chevron" aria-hidden="true"></span>${esc(t("original_payment"))}</summary>
+            <ul class="space-y-1 text-sm">${(data.entries ?? []).map((entry) => `<li class="flex justify-between gap-3"><span>${esc(entry.currency_code)}</span><bdi dir="ltr" class="tabular-nums">${esc(entry.amount)} @ ${esc(plainRate(entry.rate))}</bdi></li>`).join("")}</ul></details>
+        ${isSuggested ? `<p class="hint">${esc(t("formula"))}: <bdi dir="ltr">${esc(`${suggestion.value_paid} × ${suggestion.remaining_sessions} ÷ ${suggestion.total_sessions} = ${suggestion.suggested_exact}`)}</bdi> → <b>${esc(inBase(suggestion.suggested_base_amount))}</b><br>${esc(t("suggestion_note"))}</p>` : ""}
+        <div>${fieldHtml({ prefix: PREFIX, name: "amount", label: `${t("amount_label")} (${base})`, value: start, required: true, dir: "ltr", hint: `${t("max")}: ${inBase(data.remaining_refundable)}`, attributes: 'inputmode="numeric"' })}
+            ${checkHtml({ name: "full", label: `${t("full_remaining")} (${inBase(data.remaining_refundable)})` })}</div>
+        <div data-payment></div>`);
+    const { amount, full } = form.elements;
+    const button = form.querySelector("[type=submit]");
+    const isAsked = () => full.checked || Number(amount.value) > 0;
+    const payment = new SplitPayment(config, {
+        purpose: `refund_${kind}`,
+        params: () => ({ refundable_id: id, ...(full.checked ? { target_kind: "full_remaining" } : { target_kind: "whole_base", target_amount: Number(amount.value) || 1 }) }),
+        originalRates: data.original_rates ?? {},
         targetName: t("payout_target"),
         targetLabel: t("payout_lines_hint"),
-        onChange: () => updateSubmit(),
+        onChange: (editor) => { button.disabled = !(isAsked() && editor.isValid()); },
     });
-    // The split object keeps the idempotency key of the whole refund so a retry cannot pay twice.
-    state.split.idempotencyKey = state.idempotencyKey;
+    payment.mount(form.querySelector("[data-payment]"));
 
-    return state.split.html();
-}
-
-function footer() {
-    return `
-        ${state.kind === "booking" ? `
-        <label class="flex items-start gap-2 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 px-4 py-3 text-xs text-amber-700 dark:text-amber-300">
-            <input type="checkbox" ${state.closeBooking ? "checked" : ""} onchange="window.RefundModal.close(this.checked)" class="mt-0.5 accent-primary-600">
-            <span>⚠ ${esc(t("close_booking"))}<span class="block text-amber-700 dark:text-amber-400/80">${esc(t("close_booking_hint"))}</span></span>
-        </label>` : `
-        <div class="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 px-4 py-3 text-xs text-amber-700 dark:text-amber-300">
-            ⚠ ${esc(t("warning_merchandise"))}
-        </div>`}
-        <p id="rf-error" class="hidden text-sm font-medium text-rose-600 rounded-xl bg-rose-50 dark:bg-rose-900/20 px-4 py-3"></p>
-        <button id="rf-submit" onclick="window.RefundModal.submit()" disabled
-                class="w-full bg-rose-600 text-white py-3 rounded-xl font-bold text-sm hover:bg-rose-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
-            ${esc(t("confirm"))}
-        </button>`;
-}
-
-function updateSubmit() {
-    const btn = document.getElementById("rf-submit");
-    if (!btn || state.submitting) return;
-
-    const amountOk = state.fullRemaining || Number(state.wholeAmount) > 0;
-    btn.disabled = !(amountOk && state.split?.isValid());
-}
-
-function showError(message) {
-    const el = document.getElementById("rf-error");
-    if (!el) return;
-    el.textContent = message ?? "";
-    el.classList.toggle("hidden", !message);
-}
-
-// ------------------------------------------------------------ other modes
-
-/** Free purchase: nothing to pay out; the booking is simply cancelled. */
-function renderFree() {
-    OperationsUI.openModal(t("title"), `
-        <div class="space-y-4">
-            <p class="text-sm text-slate-600">${esc(t("free_note"))}</p>
-            ${reasonField()}
-            ${footer()}
-        </div>`);
-    const btn = document.getElementById("rf-submit");
-    if (btn) btn.disabled = false;
-}
-
-/** Some payment has no knowable rate: refund per currency, never converted. */
-function renderLegacyPerCurrency() {
-    const p = state.preview;
-    const per = p.suggestion?.per_currency || [];
-    const rows = (p.entries || []).map((e) => {
-        const left = p.remaining_by_currency?.[e.currency_id] ?? 0;
-        const sug = per.find((x) => Number(x.currency_id) === Number(e.currency_id))?.suggested;
-
-        return `
-            <div class="flex items-center gap-3">
-                <span class="w-16 text-sm font-bold">${esc(e.currency_code)}</span>
-                <input type="text" inputmode="numeric" autocomplete="off" data-legacy-currency="${e.currency_id}"
-                       value="${esc(state.legacyLines[e.currency_id] ?? sug ?? "")}"
-                       oninput="window.RefundModal.legacy(${e.currency_id}, this.value, ${left})"
-                       class="flex-1 px-3 py-2 bg-slate-50 dark:bg-slate-800 rounded-lg outline-none tabular-nums">
-                <span class="text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">${esc(t("max"))} ${esc(left)}</span>
-            </div>`;
-    }).join("");
-
-    (p.entries || []).forEach((e) => {
-        const sug = per.find((x) => Number(x.currency_id) === Number(e.currency_id))?.suggested;
-        if (state.legacyLines[e.currency_id] === undefined && sug) state.legacyLines[e.currency_id] = String(sug);
+    amount.addEventListener("input", () => {
+        amount.value = wholeNumber(amount.value);
+        payment.check();
     });
-
-    OperationsUI.openModal(t("title"), `
-        <div class="space-y-4">
-            <div class="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 px-4 py-3 text-xs text-amber-700 dark:text-amber-300">${esc(t("legacy_note"))}</div>
-            <div class="space-y-2">${rows}</div>
-            ${reasonField()}
-            ${footer()}
-        </div>`);
-    updateLegacySubmit();
+    full.addEventListener("change", () => {
+        amount.disabled = full.checked;
+        payment.check();
+    });
+    onSubmit((send) => payment.send(({ payments, rates_token, idempotencyKey }) => send({
+        lines: payments, rates_token, target: full.checked ? { kind: "full_remaining" } : { kind: "whole_base", amount: Number(amount.value) },
+    }, idempotencyKey)));
 }
-
-function reasonField() {
-    return `
-        <div class="space-y-1">
-            <label class="text-xs font-bold text-slate-500 uppercase" for="rf-reason">${esc(t("reason_label"))}</label>
-            <input type="text" id="rf-reason" maxlength="1000" value="${esc(state.reason)}" oninput="window.RefundModal.reason(this.value)"
-                   class="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 rounded-xl border-transparent focus:ring-2 focus:ring-primary-500 outline-none">
-        </div>`;
-}
-
-function updateLegacySubmit() {
-    const btn = document.getElementById("rf-submit");
-    if (!btn) return;
-    btn.disabled = !Object.values(state.legacyLines).some((v) => Number(v) > 0);
-}
-
-// ------------------------------------------------------------ submit
-
-async function submit() {
-    if (state.submitting) return;
-
-    const p = state.preview;
-    const body = state.reason.trim() ? { reason: state.reason.trim() } : {};
-    let mode = "value";
-    if (state.kind === "booking") body.close_booking = state.closeBooking;
-
-    if (p.is_free) {
-        mode = "free";
-    } else if (p.mode === "legacy_same_currency") {
-        mode = "legacy";
-        body.lines = Object.entries(state.legacyLines)
-            .filter(([, v]) => Number(v) > 0)
-            .map(([currencyId, v]) => ({ currency_id: Number(currencyId), amount: Number(v) }));
-        body.rates_token = state.config.rates_token;
-    } else {
-        if (!state.split?.isValid()) {
-            showError(window.__("operations_ui.split_payment.fix_before_submit"));
-            return;
-        }
-        const payload = state.split.payload();
-        body.lines = payload.payments;
-        body.rates_token = payload.rates_token;
-        body.target = state.fullRemaining
-            ? { kind: "full_remaining" }
-            : { kind: "whole_base", amount: Number(state.wholeAmount) };
-    }
-
-    const btn = document.getElementById("rf-submit");
-    state.submitting = true;
-    if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = `<span class="btn-spinner"></span>${esc(t("confirm"))}`;
-    }
-    showError("");
-
-    try {
-        if (state.kind === "booking") {
-            await OperationsAPI.refundBookingSplit(state.id, body, state.idempotencyKey);
-        } else {
-            await OperationsAPI.refundMerchandiseOrder(state.id, body, state.idempotencyKey);
-        }
-        OperationsUI.toast(t("success"), "success");
-        state.split?.destroy();
-        OperationsUI.closeModal();
-        state.onDone?.();
-    } catch (e) {
-        if (state.split && e.code === RATE_STALE_CODE) {
-            await state.split.refreshRates().catch(() => {});
-        }
-        const message = paymentErrorMessage(e);
-        showError(message);
-        OperationsUI.toast(message, "error");
-    } finally {
-        state.submitting = false;
-        if (btn) {
-            btn.innerHTML = esc(t("confirm"));
-            btn.disabled = false;
-            if (state.split) updateSubmit();
-        }
-    }
-}
-
-window.RefundModal = {
-    amount(value) {
-        state.wholeAmount = String(value).replace(/\D/g, "");
-        const input = document.getElementById("rf-amount");
-        if (input && input.value !== state.wholeAmount) input.value = state.wholeAmount;
-        state.split?.schedulePreview();
-        updateSubmit();
-    },
-    full(checked) {
-        state.fullRemaining = Boolean(checked);
-        const input = document.getElementById("rf-amount");
-        if (input) input.disabled = state.fullRemaining;
-        state.split?.schedulePreview();
-        updateSubmit();
-    },
-    reason(value) {
-        state.reason = value;
-    },
-    close(checked) {
-        state.closeBooking = Boolean(checked);
-    },
-    legacy(currencyId, value, max) {
-        let n = String(value).replace(/\D/g, "");
-        if (Number(n) > max) n = String(max);
-        state.legacyLines[currencyId] = n;
-        const input = document.querySelector(`[data-legacy-currency="${currencyId}"]`);
-        if (input && input.value !== n) input.value = n;
-        updateLegacySubmit();
-    },
-    submit,
-};

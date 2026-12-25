@@ -31,10 +31,7 @@ final readonly class GetClientsHandler
 
         return User::query()
             ->customers()
-            ->when($command->withValidFcm, fn ($q) => $q->whereHas('settings', function ($q) {
-                $q->whereNotNull('fcm_token')->where('fcm_token', '!=', '');
-            }))
-            ->tap(fn ($q) => DatabaseSearch::apply($q, self::SEARCHABLE, (string) $command->search))
+            ->tap(fn ($q) => DatabaseSearch::apply($q, self::SEARCHABLE, $command->search))
             ->select(['id', 'fullname', 'phone_number'])
             ->orderBy('id')
             ->cursorPaginate(
@@ -53,10 +50,7 @@ final readonly class GetClientsHandler
                 'bookingSessions as sessions_attended_count' => fn ($q) => $q->attended(),
                 'bookingSessions as sessions_cancelled_count' => fn ($q) => $q->where('booking_sessions.status', 'cancelled'),
             ])
-            ->when($command->withValidFcm, fn ($q) => $q->whereHas('settings', function ($q) {
-                $q->whereNotNull('fcm_token')->where('fcm_token', '!=', '');
-            }))
-            ->tap(fn ($q) => DatabaseSearch::apply($q, self::SEARCHABLE, (string) $command->search))
+            ->tap(fn ($q) => DatabaseSearch::apply($q, self::SEARCHABLE, $command->search))
             ->when($command->filter === 'most_attended' || $command->filter === 'best_user', function ($q) {
                 $q->orderByDesc('sessions_attended_count');
             })

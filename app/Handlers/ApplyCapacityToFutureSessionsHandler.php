@@ -11,7 +11,7 @@ use App\Models\Classes;
 use App\Repositories\Eloquent\Classes\ClassesEloquentRepository;
 use App\Repositories\Eloquent\ClassSession\ClassSessionEloquentRepository;
 use App\Services\Waitlist\WaitlistService;
-use Illuminate\Support\Carbon;
+use App\Support\Time\StudioTime;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -55,7 +55,7 @@ final readonly class ApplyCapacityToFutureSessionsHandler
                     ->count();
 
                 if ($reserved > $newCapacity) {
-                    $failures[] = "Session on {$session->date->format('M j, Y')} at " . Carbon::parse($session->start_time)->format('g:i A') . " has {$reserved} reserved booking(s), which exceeds the new capacity of {$newCapacity}.";
+                    $failures[] = "Session on {$session->date->format('M j, Y')} at " . StudioTime::clock($session->start_time) . " has {$reserved} reserved booking(s), which exceeds the new capacity of {$newCapacity}.";
                 }
             }
 
@@ -100,7 +100,7 @@ final readonly class ApplyCapacityToFutureSessionsHandler
             'sessions' => $futureSessions->map(fn ($s) => [
                 'id' => $s->id,
                 'date' => $s->date->format('M j, Y'),
-                'time' => Carbon::parse($s->start_time)->format('g:i A'),
+                'time' => StudioTime::clock($s->start_time),
             ])->toArray(),
         ];
     }

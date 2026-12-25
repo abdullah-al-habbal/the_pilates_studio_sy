@@ -1,76 +1,22 @@
+// public/js/operations/modules/pickers.js
+//
+// The calendar and the clock of every [data-operations-picker] field, also of the ones drawn later. The page keeps the
+// value the server wants; the field shows it in the page's language. Without flatpickr the browser's own is used.
+
+import { isArabic } from './shared/text.js';
+
 const PICKER_SELECTOR = '[data-operations-picker]';
 
-function isBlank(value) {
-    return value === null || value === undefined || String(value).trim() === '';
-}
-
-export function parseTime24(value) {
-    if (isBlank(value)) return null;
-
-    const match = String(value)
-        .trim()
-        .match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
-
-    if (!match) return null;
-
-    const hour = Number.parseInt(match[1], 10);
-    const minute = Number.parseInt(match[2], 10);
-    const second = Number.parseInt(match[3] ?? '0', 10);
-
-    if (hour > 23 || minute > 59 || second > 59) return null;
-
-    return { hour, minute, second };
-}
-
-export function normalizeTime24(value) {
-    const parsed = parseTime24(value);
-    if (!parsed) return null;
-
-    return [parsed.hour, parsed.minute, parsed.second]
-        .map((part) => String(part).padStart(2, '0'))
-        .join(':');
-}
-
-export function formatTime12(value) {
-    const parsed = parseTime24(value);
-    if (!parsed) return '';
-
-    const period = parsed.hour >= 12 ? 'PM' : 'AM';
-    const hour = parsed.hour % 12 || 12;
-
-    return `${hour}:${String(parsed.minute).padStart(2, '0')} ${period}`;
-}
-
-export function localDateValue(date = new Date()) {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-
-    return `${year}-${month}-${day}`;
-}
-
-function currentLocale() {
-    const language = document.documentElement.lang.toLowerCase();
-
-    if (language.startsWith('ar') && window.flatpickr?.l10ns?.ar) {
-        return window.flatpickr.l10ns.ar;
-    }
-
-    return window.flatpickr?.l10ns?.default ?? 'default';
-}
-
-function localizedDateFormat() {
-    return document.documentElement.lang.toLowerCase().startsWith('ar')
-        ? 'j F Y'
-        : 'F j, Y';
-}
+const locale = () => (isArabic() && window.flatpickr.l10ns.ar) || window.flatpickr.l10ns.default;
+/** Like dateText() of shared/format.js. The Arabic short names of flatpickr are numbers. */
+const dateFormat = () => (isArabic() ? 'j F Y' : 'j M Y');
 
 function pickerOptions(type) {
     const common = {
         allowInput: true,
         altInput: true,
         disableMobile: true,
-        locale: currentLocale(),
+        locale: locale(),
         onReady(_dates, _value, instance) {
             const original = instance.input;
             const display = instance.altInput;
@@ -104,7 +50,7 @@ function pickerOptions(type) {
             noCalendar: true,
             time_24hr: false,
             dateFormat: 'H:i:S',
-            altFormat: 'h:i K',
+            altFormat: 'G:i K',
         };
     }
 
@@ -115,7 +61,7 @@ function pickerOptions(type) {
             enableSeconds: false,
             time_24hr: false,
             dateFormat: 'Y-m-d H:i:S',
-            altFormat: `${localizedDateFormat()} h:i K`,
+            altFormat: `${dateFormat()}, G:i K`,
         };
     }
 
@@ -123,7 +69,7 @@ function pickerOptions(type) {
         ...common,
         enableTime: false,
         dateFormat: 'Y-m-d',
-        altFormat: localizedDateFormat(),
+        altFormat: dateFormat(),
     };
 }
 
@@ -131,8 +77,7 @@ function applyNativeFallback(input, type) {
     input.type = type === 'datetime' ? 'datetime-local' : type;
 
     if (type === 'time') {
-        const normalized = normalizeTime24(input.value);
-        input.value = normalized?.slice(0, 5) ?? '';
+        input.value = input.value.slice(0, 5);
     }
 
     if (type === 'datetime' && input.value.includes(' ')) {
@@ -140,7 +85,7 @@ function applyNativeFallback(input, type) {
     }
 }
 
-export function initializeOperationsPicker(input) {
+function initializePicker(input) {
     if (!(input instanceof HTMLInputElement) || input.dataset.pickerInitialized === 'true') {
         return null;
     }
@@ -167,7 +112,7 @@ export function initializeOperationsPicker(input) {
     return window.flatpickr(input, options);
 }
 
-export function initializeOperationsPickers(root = document) {
+function initializePickers(root = document) {
     const inputs = [];
 
     if (root instanceof HTMLInputElement && root.matches(PICKER_SELECTOR)) {
@@ -178,13 +123,13 @@ export function initializeOperationsPickers(root = document) {
         inputs.push(...root.querySelectorAll(PICKER_SELECTOR));
     }
 
-    inputs.forEach(initializeOperationsPicker);
+    inputs.forEach(initializePicker);
 }
 
 let observer = null;
 
-export function observeOperationsPickers() {
-    initializeOperationsPickers(document);
+export function observePickers() {
+    initializePickers(document);
 
     if (observer !== null) return;
 
@@ -192,7 +137,7 @@ export function observeOperationsPickers() {
         mutations.forEach((mutation) => {
             mutation.addedNodes.forEach((node) => {
                 if (node instanceof Element) {
-                    initializeOperationsPickers(node);
+                    initializePickers(node);
                 }
             });
         });

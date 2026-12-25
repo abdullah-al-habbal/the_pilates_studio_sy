@@ -8,6 +8,7 @@ namespace App\Traits;
 
 use App\Enums\Api\ErrorCodeEnum;
 use App\Enums\Api\SuccessCodeEnum;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator as LengthAwarePaginatorContract;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
@@ -24,16 +25,20 @@ trait ApiResponseTrait
             data: $resourceClass::collection($paginator->items()),
             code: $code,
             message: $message,
-            meta: [
-                'pagination' => [
-                    'total' => $paginator->total(),
-                    'count' => $paginator->count(),
-                    'per_page' => $paginator->perPage(),
-                    'current_page' => $paginator->currentPage(),
-                    'total_pages' => $paginator->lastPage(),
-                ],
-            ],
+            meta: ['pagination' => $this->pageMeta($paginator)],
         );
+    }
+
+    /** @return array{total: int, count: int, per_page: int, current_page: int, total_pages: int} where a list is: the same for every list */
+    protected function pageMeta(LengthAwarePaginatorContract $page): array
+    {
+        return [
+            'total' => $page->total(),
+            'count' => count($page->items()),
+            'per_page' => $page->perPage(),
+            'current_page' => $page->currentPage(),
+            'total_pages' => $page->lastPage(),
+        ];
     }
 
     protected function success(

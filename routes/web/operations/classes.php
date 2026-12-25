@@ -13,7 +13,6 @@ Route::prefix('classes')->name('classes.')->controller(ClassesManagementAction::
     Route::post('/bulk/{action}', 'bulk')->whereIn('action', ['delete', 'restore', 'force'])->name('bulk');
     Route::post('/', 'store')->name('store');
     Route::get('/{classId}/view', 'detail')->name('detail');
-    Route::get('/{classId}/edit', 'editPage')->name('edit-page');
     Route::get('/{classId}', 'show')->name('show');
     Route::put('/{classId}', 'update')->name('update');
     Route::post('/{classId}/status', 'setStatus')->name('status');

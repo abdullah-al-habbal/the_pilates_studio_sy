@@ -20,11 +20,6 @@ use Illuminate\Support\Facades\Storage;
  */
 abstract class Screen
 {
-    public const PER_PAGE = 20;
-
-    /** What staff can choose to see on a page. */
-    public const PAGE_SIZES = [10, 20, 50, 100];
-
     /** The address: /admin/operations#{key} */
     abstract public function key(): string;
 
@@ -374,7 +369,7 @@ abstract class Screen
     /** On the studio clock. A plain date is stored at midnight, which is still the same day there. */
     protected function date(?\DateTimeInterface $date, bool $time = false): string
     {
-        return $date === null ? '—' : StudioTime::local($date)->locale(app()->getLocale())->isoFormat($time ? 'lll' : 'll');
+        return $time ? StudioTime::dateTimeText($date) : StudioTime::dateText($date === null ? null : StudioTime::local($date));
     }
 
     /** @return array{title: string, items: list<array{0: string, 1: string}>} */

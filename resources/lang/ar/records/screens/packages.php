@@ -25,7 +25,7 @@ return [
         'amount' => 'المبلغ',
         'features' => 'المزايا',
         'feature' => 'الميزة',
-        'feature_name' => 'تسمية (اختياري)',
+        'feature_name' => 'تسمية',
         'bookings' => 'الحجوزات',
         'counts' => ':total إجمالاً، :active فعّالة',
         'person' => 'العميل',

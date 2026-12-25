@@ -8,7 +8,6 @@ use App\Http\Requests\Admin\Operations\ListRecordsRequest;
 use App\Records\Action;
 use App\Records\Screen;
 use App\Services\Records\RecordsService;
-use App\Support\Uploads\UploadLimit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 
@@ -26,11 +25,11 @@ final readonly class ListRecordsAction
             $chosen = array_map(strval(...), $request->validated('filters') ?? []);
             $page = $this->records->list(
                 $screen,
-                (string) $request->validated('search'),
+                $request->search(),
                 $chosen,
                 $request->validated('sort'),
-                (int) ($request->validated('page') ?? 1),
-                (int) ($request->validated('per_page') ?? Screen::PER_PAGE),
+                $request->page(),
+                $request->perPage(),
             );
 
             return $this->success(
@@ -51,12 +50,7 @@ final readonly class ListRecordsAction
                     ])->values(),
                     'sorts' => collect($screen->sorts())->map(fn (array $sort, string $key): array => ['value' => $key, 'label' => $sort[0]])->values(),
                     'bulk' => array_map(fn (Action $action): array => $action->toArray(), $screen->bulkActions()),
-                    'current_page' => $page->currentPage(),
-                    'per_page' => $page->perPage(),
-                    'page_sizes' => Screen::PAGE_SIZES,
-                    'total_pages' => $page->lastPage(),
-                    'found' => $page->total(),
-                    'limits' => ['photo_bytes' => UploadLimit::imageBytes(), 'photo_megabytes' => UploadLimit::imageMegabytes()],
+                    'pagination' => $this->pageMeta($page),
                 ],
             );
         });

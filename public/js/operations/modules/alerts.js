@@ -1,4 +1,9 @@
 // public/js/operations/modules/alerts.js
+
+import { problemText, translator } from './shared/text.js';
+import { announce, toast } from './shared/toast.js';
+
+const t = translator('alerts');
 const REFRESH_MS = 30_000;
 
 /** The bell: alerts for the signed-in admin (a seat freed too close to its class). */
@@ -22,29 +27,29 @@ export function initAlerts() {
     };
 
     const row = (alert) => {
-        const item = element('li', `flex items-start gap-3 px-4 py-3 text-sm ${alert.read ? '' : 'bg-primary-50 dark:bg-primary-900/20'}`);
+        const item = element('li', `flex items-start gap-3 px-4 py-3 text-sm ${alert.read ? '' : 'bg-(--accent-soft)'}`);
         const text = element('div', 'min-w-0 flex-1');
-        text.append(element('p', 'font-bold', alert.title), element('p', 'mt-1 text-slate-600 dark:text-slate-300', alert.body));
+        text.append(element('p', 'font-bold', alert.title), element('p', 'mt-1 text-muted', alert.body));
 
         // Only pages of this site.
         if (alert.url?.startsWith('/') && !alert.url.startsWith('//')) {
-            const link = element('a', 'mt-2 inline-block font-semibold text-primary-700 hover:underline dark:text-primary-400', alert.url_label ?? alert.url);
+            const link = element('a', 'link link-onward', alert.url_label ?? alert.url);
             link.href = alert.url;
             text.append(link);
         }
-        text.append(element('p', 'mt-1 text-xs text-slate-500 dark:text-slate-400', alert.when ?? ''));
+        text.append(element('p', 'hint', alert.when ?? ''));
 
-        const dismiss = element('button', 'rounded-lg px-2 py-1 text-lg leading-none text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800', '×');
+        const dismiss = element('button', 'btn btn-icon btn-sm', '×');
         dismiss.type = 'button';
         dismiss.dataset.alertDismiss = alert.id;
-        dismiss.setAttribute('aria-label', `${window.__('operations_ui.alerts.dismiss')}: ${alert.title}`);
+        dismiss.setAttribute('aria-label', `${t('dismiss')}: ${alert.title}`);
         item.append(text, dismiss);
         return item;
     };
 
     const draw = (data) => {
         // Only news that arrives while the page is open is read out, not what was already there.
-        if (unread !== null && data.unread > unread) OperationsUI.announce(window.__('operations_ui.alerts.new'), true);
+        if (unread !== null && data.unread > unread) announce(t('new'), true);
         unread = data.unread;
         count.hidden = unread === 0;
         count.textContent = unread > 99 ? '99+' : String(unread);
@@ -67,7 +72,7 @@ export function initAlerts() {
             menu.querySelector('summary').focus();
             await load();
         } catch (error) {
-            OperationsUI.toast(error.message, 'error');
+            toast(problemText(error, t('failed')), 'error');
         }
     };
 

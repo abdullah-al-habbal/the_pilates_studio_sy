@@ -31,7 +31,7 @@ What made the Settings screen easy for non-technical staff. Apply all of it to e
 ## 3. Viewing and editing
 
 - **List shows a preview** of each value: color swatch, image thumbnail, On/Off with its meaning, number with unit.
-- **One native `<dialog>`** for details and editing. It does not close on an outside click.
+- **One native `<dialog>`** for details and editing. A press outside closes it only when nothing would be lost.
 - **The right control for each kind of value:**
 
 ```csv
@@ -73,6 +73,6 @@ Risky value,Extra confirmation tick box before saving
 
 ## 6. Consistency with the rest of the panel
 
-- Reuse the panel's glass cards, button classes, toasts and dialog style.
+- Build it from the [design system](13-design-system.md) only.
 - Keep the address in step with the screen (`#settings`), so Back, Forward and reload behave as staff expect.
 - Check that other tabs still behave after switching to and from the new tab.

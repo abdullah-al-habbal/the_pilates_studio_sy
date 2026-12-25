@@ -1,0 +1,106 @@
+# Design system
+
+The Operation Panel has one of everything. A new page is built from the parts below, without new CSS. If a part does not
+fit, change the part, so that every page gets it. `tests/Unit/OperationsDesignSystemTest.php` fails when a page brings its
+own colour, corner, shadow, table, dialog, date format or inline handler.
+
+## Where things are
+
+```csv
+What,Where
+"Colours, corners, shadows, control height",`resources/css/operations/tokens.css`. The only file with colour values; dark mode is set here and nowhere else
+"Buttons, links, fields, checks, switch",`controls.css`
+"Cards, titles, badges, notices, tiles, empty, skeleton",`surfaces.css`
+"Dialogs, form actions, toasts, menus",`overlays.css`
+"Tables, pages, search and filter bar",`tables.css`
+"Page frame, menu",`shell.css`
+Calendar,`pickers.css`
+Blade parts,`resources/views/components/operations/`
+Browser parts,`public/js/operations/modules/shared/`
+Words,"`operations_ui.records.*` (`resources/lang/{en,ar}/records/common.php`): Save, Cancel, Close, Edit, Delete, Try again…"
+```
+
+## One winner for each thing
+
+```csv
+Need,Use,Not
+Main action of a page or form,`.btn .btn-primary`,A colour of its own
+Other action,`.btn`; in a tight row `.btn-sm`; only an icon `.btn-icon` with an `aria-label`,
+Quiet action beside others,`.btn .btn-quiet`,
+Something that cannot be undone,"`.btn .btn-danger`; in the question itself, `.btn-solid` too",
+"Pressed, current, chosen, working","`aria-pressed`, `aria-current`, a checked input inside, `aria-busy`: the look follows",A class for the state
+Status,"`badge(text, tone)`, tone: success, danger, warning, info, muted",Colours per page
+A message in the page,"`notice(text, tone)`, `empty()`, `loading()`, `showFailed()`",
+Text colours,"`text-ink`, `text-muted`, `text-accent-ink`, `text-success`, `text-warning`, `text-danger`","`text-slate-500`, `dark:`"
+Surfaces,"`.card`, `.well` inside a card, `border-line`",
+Page title,`<x-operations.page-header>`: the same words as in the menu,
+Figures,`<x-operations.tiles>` or `tiles()`,
+Names and values,`facts()`,
+Money,"`money()` and `MoneyText`: 1,234.00 USD (the currency's `decimal_places` and code)",`number_format` and a symbol
+"Date, time","`dateText()`, `dateTimeText()`, `timeText()` and `StudioTime`: 25 Dec 2026, 9:05 AM. Latin digits in both languages",`toLocaleString`
+```
+
+## A list
+
+Server: a request that extends `ListPageRequest` (page, per_page, search, sort, filters), a query that ends its order with
+the id, `DatabaseSearch` for the search, and `{ data, meta: { pagination } }` as the answer.
+
+```blade
+<x-operations.page-header :title="$t('title')" :description="$t('description')" />
+<div class="toolbar">
+    <x-operations.search id="things-search" />
+    <x-operations.filter list="things" name="status" :label="$common('status')" :options="$statuses" />
+</div>
+<x-operations.list name="things" :title="$t('title')" :columns="[$t('name'), $t('status')]" />
+```
+
+```js
+const list = new List("things", {
+    address: "things", params, columns: 3,      // the address keeps search, filters, sort and page
+    source: OperationsAPI.getThings,
+    item: (thing) => tableRow(COLUMNS, [esc(thing.name), badge(thing.status), `<button type="button" data-do="open" data-id="${thing.id}" class="btn">…</button>`]),
+});
+onPress(list.root, { open: ({ dataset }) => openThing(Number(dataset.id), () => list.load()) });
+list.load();
+```
+
+`List` does the rest: waiting while someone types, dropping late answers, paging, page size, Back and refresh, selecting
+several, the empty, loading and failed states, and keeping the keyboard where it was.
+
+## A dialog and a form
+
+```js
+const form = modal.show(t("edit_title"), `<form novalidate class="space-y-5">
+    ${formAlert()}
+    ${fieldHtml({ prefix: "thing", name: "price", type: "number", label: t("price"), value: thing.price, required: true })}
+    ${formActions()}</form>`).querySelector("form");
+modal.watch(form);                              // unsaved changes are never lost without asking
+form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!requireFilled(form)) return;
+    modal.submit(form, async () => {            // once, however often it is pressed; errors go beside their fields
+        await OperationsAPI.saveThing(thing.id, Object.fromEntries(new FormData(form)));
+        modal.close();
+        toast(common("saved"), "success");
+    });
+});
+```
+
+- **Question before something happens:** `await confirm({ title, text, action, run })`. `run` works while the question is
+  open, so a refusal is read where it was asked.
+- **Another content in the same dialog:** `modal.show()` again, with `back: { label, run }`.
+- **A dialog above it** (currency rates): its own `new Dialog(id)`. Esc closes only the one on top.
+- **Too many choices for a dropdown:** `lookupHtml()` and `wireLookup()`, searched by the server.
+- **Dates:** `type: "date"`, `"time"` or `"datetime"`. **Two languages:** `bilingualHtml()`. **Payment:** `mountPayment()`.
+
+## Behaviour that is the same everywhere
+
+- Every button in script-made markup has `data-do="name"`; `onPress(root, { name })` says what it does. No `onclick`.
+- Every value goes through `esc()`; every name that may be in the other language is inside `<bdi>`.
+- Sides are `start` and `end`, never left and right, so Arabic needs nothing of its own.
+- Rows of a table become cards when the box is narrow, not when the window is.
+
+## Proof
+
+`tests/Browser/run.sh design:en design:ar edges flows lists` opens every screen and dialog in both languages on a desktop
+and a phone, light and dark, and fails on a button, field, link or table that is not a shared part.

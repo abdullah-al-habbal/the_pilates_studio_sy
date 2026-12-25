@@ -31,10 +31,7 @@ final readonly class ListTestimonialsAction
             return $this->success(
                 data: TestimonialResource::collection($page->items()),
                 meta: [
-                    'current_page' => $page->currentPage(),
-                    'per_page' => $page->perPage(),
-                    'total_pages' => $page->lastPage(),
-                    'found' => $page->total(),
+                    'pagination' => $this->pageMeta($page),
                     'total' => $result['total'],
                     'shown' => $result['shown'],
                     'first_id' => $result['firstId'],

@@ -7,16 +7,18 @@ namespace App\Http\Actions\Web\Admin\Operations;
 use App\Enums\ClassSessionStatusEnum;
 use App\Models\ClassSession;
 use App\Models\Currency;
+use App\Services\Currency\CurrencyService;
 use App\Support\Time\StudioTime;
 use Illuminate\View\View;
 
 final class OperationsIndexAction
 {
-    public function __invoke(): View
+    public function __invoke(CurrencyService $currencies): View
     {
         $locale = app()->getLocale();
 
         return view('admin.operations.index', [
+            'defaultCurrency' => $currencies->getDefaultCurrency(),
             'sessionsToday' => ClassSession::query()
                 ->where('status', ClassSessionStatusEnum::SCHEDULED->value)
                 ->whereDate('date', StudioTime::now()->toDateString())

@@ -12,12 +12,12 @@ use App\Models\Booking;
 use App\Models\BookingSession;
 use App\Models\ClubExpense;
 use App\Models\MerchandiseOrder;
-use App\Models\PaymentEntry;
 use App\Models\Refund;
 use App\Models\User;
 use App\Models\WaitlistEntry;
 use App\Records\Field;
 use App\Records\Screen;
+use App\Support\Finance\MoneyText;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
@@ -228,9 +228,7 @@ final class UsersScreen extends Screen
     /** What was given back, in the currencies it was given back in. */
     private function refunded(Refund $refund): string
     {
-        $lines = $refund->paymentEntries->map(fn (PaymentEntry $line): string => number_format($line->amount, $line->decimal_places) . ' ' . $line->currency_code);
-
-        return $lines->isEmpty() ? number_format((float) $refund->amount) . ' ' . $refund->currency?->code : $lines->implode(' + ');
+        return MoneyText::lines($refund->paymentEntries) ?: MoneyText::of($refund->amount, $refund->currency);
     }
 
     private function tables(User $user): array
@@ -241,7 +239,7 @@ final class UsersScreen extends Screen
             $expenses = $user->expenses()->with(['category', 'currency'])->latest()->limit($limit)->get();
 
             return [$this->table($this->text('expenses'), [$this->text('category'), $this->text('amount'), $this->text('notes'), $this->text('date')], $expenses, fn (ClubExpense $expense): array => [
-                'cells' => [(string) ($expense->category?->name ?? '—'), number_format((float) $expense->amount) . ' ' . $expense->currency?->code, (string) $expense->notes, $this->date($expense->expense_date ?? $expense->created_at)],
+                'cells' => [(string) ($expense->category?->name ?? '—'), MoneyText::of($expense->amount, $expense->currency), (string) $expense->notes, $this->date($expense->expense_date ?? $expense->created_at)],
             ], $user->expenses()->count())];
         }
 
@@ -271,9 +269,9 @@ final class UsersScreen extends Screen
             $this->table(
                 $this->text('orders'),
                 [$this->text('item'), $this->text('quantity'), $this->text('total'), $this->text('date')],
-                $user->merchandiseOrders()->latest('ordered_at')->limit($limit)->get(),
+                $user->merchandiseOrders()->with('currency')->latest('ordered_at')->limit($limit)->get(),
                 fn (MerchandiseOrder $order): array => [
-                    'cells' => [(string) ($order->merchandise_name_snapshot[$locale] ?? $order->merchandise_name_snapshot['en'] ?? '—'), (string) $order->quantity, number_format((int) $order->total_price), $this->date($order->ordered_at)],
+                    'cells' => [(string) ($order->merchandise_name_snapshot[$locale] ?? $order->merchandise_name_snapshot['en'] ?? '—'), (string) $order->quantity, MoneyText::of((int) $order->total_price, $order->currency), $this->date($order->ordered_at)],
                     'url' => "/admin/operations#store-orders/{$order->id}",
                 ],
                 $user->merchandiseOrders()->count(),

@@ -47,7 +47,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
-use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -131,18 +130,6 @@ class ApplicationServiceProvider extends ServiceProvider
         $this->configureModelProtections();
         $this->configureDatabase();
         $this->configurePasswordDefaults();
-        $this->shareViewData();
-    }
-
-    protected function shareViewData(): void
-    {
-        View::composer('layouts.operations', function ($view) {
-            $currencyService = app(CurrencyService::class);
-            $view->with([
-                'currencyService' => $currencyService,
-                'defaultCurrency' => $currencyService->getDefaultCurrency(),
-            ]);
-        });
     }
 
     protected function configureModelProtections(): void

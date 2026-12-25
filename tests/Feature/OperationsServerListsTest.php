@@ -167,7 +167,7 @@ final class OperationsServerListsTest extends TestCase
         }
 
         $page = $this->getJson(self::URL . '/testimonials?status=shown&sort=oldest&search=guest&per_page=10&page=2')->assertOk();
-        $page->assertJsonCount(2, 'data')->assertJsonPath('meta.found', 12)->assertJsonPath('meta.total', 25)->assertJsonPath('meta.shown', 12);
+        $page->assertJsonCount(2, 'data')->assertJsonPath('meta.pagination.total', 12)->assertJsonPath('meta.total', 25)->assertJsonPath('meta.shown', 12);
         $this->assertSame([], $this->ids('/testimonials?search=quote'));
         $this->assertCount(20, $this->ids('/testimonials'));
         $this->assertCount(1, $this->ids('/testimonials?search=' . urlencode('ضيفه 17')));
@@ -189,7 +189,7 @@ final class OperationsServerListsTest extends TestCase
             $this->assertCount(24, array_unique($seen), $sort);
         }
 
-        $this->getJson(self::URL . "{$url}")->assertJsonPath('meta.found', 24)->assertJsonPath('meta.per_page', 10)->assertJsonPath('meta.total_pages', 3);
+        $this->getJson(self::URL . "{$url}")->assertJsonPath('meta.pagination.total', 24)->assertJsonPath('meta.pagination.per_page', 10)->assertJsonPath('meta.pagination.total_pages', 3);
         $this->getJson(self::URL . '/records/instructors?per_page=100000')->assertUnprocessable();
         $this->assertSame([], $this->ids('/records/instructors?search=en'), 'the language key is not a text');
         $this->assertCount(20, $this->ids('/records/instructors?sort=' . urlencode('id;drop table users')), 'an unknown order falls back to the first');

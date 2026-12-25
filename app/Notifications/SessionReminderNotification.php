@@ -9,10 +9,10 @@ use App\Models\NotificationTemplate;
 use App\Models\User;
 use App\Notifications\Channels\AppNotificationChannel;
 use App\Notifications\Channels\FcmChannel;
+use App\Support\Time\StudioTime;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
-use Illuminate\Support\Carbon;
 
 class SessionReminderNotification extends Notification implements ShouldQueue
 {
@@ -75,7 +75,7 @@ class SessionReminderNotification extends Notification implements ShouldQueue
         $instructor = $class->instructor?->name ?? 'Instructor';
 
         $date = $this->session->date->format('M d, Y');
-        $time = Carbon::parse($this->session->start_time)->format('g:i A');
+        $time = StudioTime::clock($this->session->start_time);
 
         $template = NotificationTemplate::query()
             ->where('key', 'session_reminder')

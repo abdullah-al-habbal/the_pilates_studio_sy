@@ -6,10 +6,13 @@ namespace App\Http\Requests\Admin\Operations;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-/** What every plain list of the panel accepts: a search and a page. */
+/** What every list of the panel accepts: a search, a page and its size. The subclasses add who may ask and their own filters. */
 class ListPageRequest extends FormRequest
 {
     public const PER_PAGE = 20;
+
+    /** Also the most that can be selected at once. */
+    public const MAX_PER_PAGE = 100;
 
     public function authorize(): bool
     {
@@ -21,8 +24,15 @@ class ListPageRequest extends FormRequest
         return [
             'search' => ['nullable', 'string', 'max:100'],
             'page' => ['nullable', 'integer', 'min:1'],
-            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:' . self::MAX_PER_PAGE],
+            ...$this->filterRules(),
         ];
+    }
+
+    /** @return array<string, mixed> */
+    protected function filterRules(): array
+    {
+        return [];
     }
 
     public function search(): string

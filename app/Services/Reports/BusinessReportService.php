@@ -12,6 +12,7 @@ use App\Repositories\Eloquent\MerchandiseOrder\MerchandiseOrderEloquentRepositor
 use App\Services\Currency\CurrencyService;
 use App\Services\Finance\DailyBalanceService;
 use App\Services\Finance\LedgerBaseValueService;
+use App\Support\Finance\MoneyText;
 use App\Support\Time\StudioTime;
 use Illuminate\Support\Carbon;
 
@@ -77,18 +78,14 @@ final class BusinessReportService
             'orders' => $this->orders->getTotalCount($start, $end),
             'classes' => $this->classes->getPopularClassesSummary(5, $start, $end)->values()->map(fn (object $class): array => [
                 // Several classes share a title: the time tells them apart.
-                'title' => $name($class->title) . ($class->start_time ? ' · ' . Carbon::parse($class->start_time)->format('g:i A') : ''),
+                'title' => $name($class->title) . ($class->start_time ? ' · ' . StudioTime::clock($class->start_time) : ''),
                 'attendees' => $class->total_attendance,
                 'sessions' => $class->sessions_count,
                 'average' => $class->avg_attendance,
             ])->all(),
             'merchandise' => $this->orders->getTopSellingSummary(5, $start, $end)->map(fn (object $item): array => [
                 'name' => $name($item->name),
-                'revenue' => collect($item->revenue)->map(function (int $amount, int $currencyId): string {
-                    $currency = Currency::findOrFail($currencyId);
-
-                    return number_format($amount, $currency->decimal_places) . " {$currency->symbol} ({$currency->code})";
-                })->implode(' + '),
+                'revenue' => collect($item->revenue)->map(fn (int $amount, int $currencyId): string => MoneyText::of($amount, Currency::findOrFail($currencyId)))->implode(' + '),
                 'quantity' => $item->quantity,
             ])->all(),
         ];
@@ -97,11 +94,10 @@ final class BusinessReportService
     /** Today's revenue less refunds, of all currencies, in the base currency at each payment's own rate. For the sidebar. */
     public function todayBadge(): string
     {
-        $base = $this->currencies->getBaseCurrency();
         $today = StudioTime::now();
         $net = collect($this->baseValues->forRange($today->startOfDay(), $today->endOfDay(), null))
             ->sum(fn (array $currency): int => $currency['revenue'] - $currency['refunds']);
 
-        return number_format($net, $base->decimal_places) . ' ' . $base->symbol;
+        return MoneyText::of($net);
     }
 }

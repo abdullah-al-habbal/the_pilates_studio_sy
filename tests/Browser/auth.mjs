@@ -1,27 +1,7 @@
 // Started by run.sh. Signing in and out, the way to the scheduler, the bell and the account page, on a phone and a desktop.
-import { createRequire } from "node:module";
-import fs from "node:fs";
-import path from "node:path";
+import { BASE, start } from "./harness.mjs";
 
-const { BASE, BUILD, PLAYWRIGHT_DIR, CHROME, SHOTS } = process.env;
-const { chromium } = createRequire(path.resolve(PLAYWRIGHT_DIR) + "/")("playwright-core");
-
-const browser = await chromium.launch({ executablePath: CHROME, headless: true });
-const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-const page = await context.newPage();
-page.setDefaultTimeout(20_000);
-const pageErrors = [];
-page.on("pageerror", (error) => pageErrors.push(error.message));
-
-const css = fs.readFileSync(path.join(BUILD, "assets", fs.readdirSync(path.join(BUILD, "assets")).find((f) => /^operations-.*\.css$/.test(f))));
-await context.route("**/build/assets/operations-*.css", (route) => route.fulfill({ contentType: "text/css", body: css }));
-
-let failed = 0;
-const check = (condition, text) => {
-    if (!condition) failed++;
-    console.log(`${condition ? "ok  " : "FAIL"} ${text}`);
-};
-const shot = async (name) => SHOTS && page.screenshot({ path: path.join(SHOTS, `auth-${name}.png`) });
+const { page, check, shot, finish } = await start("auth", { height: 900 });
 const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 const size = (width) => page.setViewportSize({ width, height: width < 500 ? 800 : 900 });
 const signIn = async (password) => {
@@ -54,7 +34,8 @@ const light = await page.locator("nav summary, #theme-toggle").evaluateAll((all)
     const canvas = document.createElement("canvas").getContext("2d");
     canvas.fillStyle = getComputedStyle(element).color;
     canvas.fillRect(0, 0, 1, 1);
-    return canvas.getImageData(0, 0, 1, 1).data[0] > 150;
+    const [red, green, blue] = canvas.getImageData(0, 0, 1, 1).data;
+    return red * 0.3 + green * 0.6 + blue * 0.1 > 150;
 }));
 check(light, "the header is readable in the dark theme");
 await shot("login-dark");
@@ -97,7 +78,7 @@ for (const locale of ["ar", "en"]) {
         await page.reload();
         await page.waitForSelector("#overview-body dl");
         check((await page.getAttribute("html", "dir")) === (locale === "ar" ? "rtl" : "ltr"), `${locale}: the panel is in that language on a ${label}`);
-        const header = await page.locator("body > nav").evaluate((nav) => nav.scrollWidth <= nav.clientWidth);
+        const header = await page.locator("body > header").evaluate((nav) => nav.scrollWidth <= nav.clientWidth);
         check(header, `${locale}: the header fits a ${label}`);
         await page.click("#alerts-menu summary");
         await page.waitForSelector("#alerts-list li");
@@ -116,7 +97,7 @@ await page.waitForURL("**/admin/operations**");
 check(true, "and the scheduler leads back");
 
 // ─── Own account, signing out ─────────────────────────────────────────
-await page.locator("details[data-header-menu] summary").last().click();
+await page.locator("header details[data-menu] summary").last().click();
 await shot("account-menu");
 await page.click("a[href$='/admin/profile']");
 await page.waitForSelector("#profile-form");
@@ -135,12 +116,9 @@ await Promise.all([page.waitForEvent("load"), page.click("#profile-form [type=su
 check(await page.locator("p[role=status]", { hasText: "updated" }).isVisible(), "a new name is saved");
 await page.fill("#fullname", "Browser Admin"); // the next scripts look for it
 await Promise.all([page.waitForEvent("load"), page.click("#profile-form [type=submit]")]);
-await page.locator("details[data-header-menu] summary").last().click();
+await page.locator("header details[data-menu] summary").last().click();
 await Promise.all([page.waitForEvent("load"), page.click("form[action$='/admin/logout'] button")]);
 check(page.url().endsWith("/admin/login"), "signing out leads to the sign-in page");
 await page.goto(`${BASE}/admin/scheduler`);
 check(page.url().endsWith("/admin/login"), "and closes both panels");
-check(pageErrors.length === 0, `no script errors ${pageErrors.join(" | ")}`);
-
-await browser.close();
-process.exit(failed ? 1 : 0);
+await finish();

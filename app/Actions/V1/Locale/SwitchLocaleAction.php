@@ -17,6 +17,10 @@ final readonly class SwitchLocaleAction
     {
         if ($this->languageService->isValidLocale($code)) {
             session(['locale' => $code]);
+
+            // Also by itself: a request that started before this one writes its own copy of the session back when it
+            // ends, with the old language in it.
+            return redirect()->back()->withCookie(cookie()->forever('locale', $code));
         }
 
         return redirect()->back();

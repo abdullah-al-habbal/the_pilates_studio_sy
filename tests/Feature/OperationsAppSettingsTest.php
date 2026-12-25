@@ -470,11 +470,10 @@ final class OperationsAppSettingsTest extends TestCase
     {
         $script = (string) file_get_contents(public_path('js/operations/modules/settings.js'));
         preg_match_all('/\bt\(\s*"([a-z_.]+)"/', $script, $matches);
-        $keys = array_unique([...$matches[1], 'on', 'off', 'english', 'arabic', 'replace_image', 'upload_image', 'image_current',
-            'image_new', 'not_set', 'purpose', 'current_value', 'used_in_label', 'updated_at', ...array_map(fn ($g) => "groups.{$g}", SettingCatalog::GROUPS),
+        $keys = array_unique([...$matches[1], 'on', 'off', ...array_map(fn ($g) => "groups.{$g}", SettingCatalog::GROUPS),
             ...array_map(fn ($field) => "fields.{$field}", ['value', 'value_en', 'value_ar', 'description_en', 'description_ar'])]);
 
-        $this->assertGreaterThan(30, count($keys));
+        $this->assertGreaterThan(25, count($keys));
 
         foreach ($keys as $key) {
             foreach (['en', 'ar'] as $locale) {

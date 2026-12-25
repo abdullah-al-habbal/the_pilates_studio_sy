@@ -19,13 +19,17 @@ the default language. The panel shows title and text as plain text, never as HTM
 Migration `2026_12_25_000100_convert_stored_admin_alerts` rewrites alerts stored before it to
 `{title, body, url, url_label}`. It cannot be undone (`down()` does nothing).
 
+## Language
+The chosen language is kept in a cookie of its own (`locale`), read before the session: a slower request that ends after the
+switch writes an old copy of the session back. Test: `tests/Feature/LocaleSwitchTest.php`.
+
 ## Code
 ```csv
 Piece,Where
 Routes,"`routes/web/auth.php`, `routes/web/operations/alerts.php`"
 Actions,"`app/Http/Actions/Web/Admin/Auth/`, `app/Http/Actions/Web/Admin/Operations/Alerts/`"
 Rules,"`app/Services/Auth/AdminAuthService.php`, `app/Handlers/Admin/Auth/`, `app/Handlers/Admin/Operations/*Alert*`"
-Views,"`resources/views/layouts/operations-guest.blade.php`, `resources/views/admin/operations/auth/`, `partials/{alerts-menu,account-menu}.blade.php`"
-Browser,"`public/js/operations/guest.js`, `modules/{alerts,header-menu,password-toggle}.js`"
+Views,"`resources/views/layouts/operations-guest.blade.php`, `resources/views/admin/operations/auth/`, `partials/alerts-menu.blade.php`"
+Browser,"`public/js/operations/guest.js`, `modules/{alerts,menu,password-toggle}.js`"
 Tests,"`tests/Feature/OperationsSignInTest.php`, `tests/Feature/OperationsAlertsTest.php`, `tests/Browser/auth.mjs`"
 ```

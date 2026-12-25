@@ -1,0 +1,311 @@
+/*
+ * Buttons. The plain one is for everything that is not one of these:
+ *   btn-primary  the main action of the page or form, one of each
+ *   btn-danger   leads to something that takes away (it asks first)
+ *   btn-solid    with btn-danger: the button that really does it, inside the question
+ *   btn-quiet    beside a stronger one: reset, back, show more
+ *   btn-sm       inside a dense row          btn-icon  only an icon: needs an aria-label
+ * State comes from ARIA: aria-busy shows a spinner, aria-pressed and aria-current show what is chosen.
+ */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: var(--control-height);
+    padding: 0.5rem 1rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-align: center;
+    background: var(--sunken);
+    color: var(--ink);
+    transition: background-color 150ms;
+
+    &:hover:not(:disabled) {
+        background: var(--sunken-hover);
+    }
+
+    &:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    &[aria-busy='true'] {
+        cursor: progress;
+    }
+
+    &[aria-busy='true']::before {
+        content: '';
+        flex: none;
+        width: 1em;
+        height: 1em;
+        border: 0.15em solid currentColor;
+        border-inline-end-color: transparent;
+        border-radius: 50%;
+        animation: spin 600ms linear infinite;
+    }
+}
+
+.btn-primary,
+.btn:is([aria-pressed='true'], [aria-current]:not([aria-current='false']), :has(:checked)) {
+    background: var(--accent);
+    color: var(--on-accent);
+
+    &:hover:not(:disabled) {
+        background: var(--accent-hover);
+    }
+}
+
+.btn-danger {
+    color: var(--danger);
+}
+
+.btn-danger.btn-solid {
+    background: var(--color-rose-700);
+    color: white;
+
+    &:hover:not(:disabled) {
+        background: var(--color-rose-800);
+    }
+}
+
+.btn-quiet {
+    background: transparent;
+    color: var(--accent-ink);
+
+    &:hover:not(:disabled) {
+        background: var(--sunken);
+    }
+}
+
+.btn-quiet.btn-danger {
+    color: var(--danger);
+}
+
+.btn-sm {
+    min-height: 2.25rem;
+    padding: 0.25rem 0.75rem;
+}
+
+.btn-icon {
+    flex: none;
+    width: var(--control-height);
+    padding: 0;
+    font-size: 1.5rem;
+    line-height: 1;
+    background: transparent;
+
+    &:hover:not(:disabled) {
+        background: var(--sunken);
+    }
+}
+
+.btn-icon.btn-sm {
+    width: 2.25rem;
+    font-size: 1.25rem;
+}
+
+.link {
+    color: var(--accent-ink);
+    font-weight: 600;
+
+    &:hover {
+        text-decoration: underline;
+    }
+}
+
+/* The arrow points to where the link leads, in both directions of writing. */
+.link-back,
+.link-onward {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 2.25rem;
+    font-size: 0.875rem;
+}
+
+.link-back::before {
+    content: '←';
+    content: '←' / '';
+}
+
+.link-onward::after {
+    content: '→';
+    content: '→' / '';
+}
+
+[dir='rtl'] .link-back::before,
+[dir='rtl'] .link-onward::after {
+    scale: -1 1;
+}
+
+/* ─── Fields ──────────────────────────────────────────────────────────── */
+
+.input {
+    display: block;
+    width: 100%;
+    min-height: var(--control-height);
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-control);
+    font-size: 1rem; /* smaller makes iOS zoom into the field */
+    font-weight: 400;
+    background: var(--surface);
+    color: var(--ink);
+
+    &::placeholder {
+        color: var(--muted);
+        opacity: 0.8;
+    }
+
+    /* An empty dir="auto" field counts as left to right, which turns an Arabic placeholder around. */
+    [dir='rtl'] &[dir='auto']:placeholder-shown { direction: rtl; }
+
+    &:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    &[aria-invalid='true'] {
+        border-color: var(--danger);
+        box-shadow: 0 0 0 1px var(--danger);
+    }
+}
+
+textarea.input {
+    line-height: 1.5;
+}
+
+input[type='color'].input {
+    width: 4rem;
+    padding: 0.25rem;
+}
+
+.label {
+    display: block;
+    margin-block-end: 0.25rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+/* A label that wraps its field. */
+label.label:has(> .input, > .flatpickr-wrapper) > :is(.input, .flatpickr-wrapper) {
+    margin-block-start: 0.25rem;
+}
+
+.sublabel {
+    display: block;
+    margin-block-end: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.hint {
+    margin-block-start: 0.25rem;
+    font-size: 0.8125rem;
+    color: var(--muted);
+}
+
+.field-error {
+    margin-block-start: 0.25rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--danger);
+
+    &:empty {
+        display: none;
+    }
+}
+
+.check {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+/* A checkbox or radio with its words: the whole line can be pressed. */
+.check-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: var(--control-height);
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+/* The same with a second line of explanation, as a card. */
+.check-card {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+
+    &:has(:checked) {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+    }
+}
+
+/* On/off switch: a native checkbox with role="switch". Logical insets, so it mirrors in Arabic. */
+.switch {
+    appearance: none;
+    position: relative;
+    flex: none;
+    width: 3.25rem;
+    height: 1.875rem;
+    border-radius: 9999px;
+    background: var(--color-slate-500);
+    cursor: pointer;
+    transition: background-color 150ms;
+
+    &::before {
+        content: '';
+        position: absolute;
+        inset-block-start: 0.1875rem;
+        inset-inline-start: 0.1875rem;
+        width: 1.5rem;
+        height: 1.5rem;
+        border-radius: 9999px;
+        background: white;
+        transition: inset-inline-start 150ms;
+    }
+
+    &:checked {
+        background: var(--accent);
+    }
+
+    &:checked::before {
+        inset-inline-start: 1.5625rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .btn,
+    .switch,
+    .switch::before {
+        transition: none;
+    }
+}
+
+@media (forced-colors: active) {
+    .btn {
+        border-color: ButtonText;
+    }
+
+    .btn:is([aria-pressed='true'], [aria-current], :has(:checked)) {
+        border: 2px solid Highlight;
+    }
+
+    .switch {
+        border: 1px solid ButtonText;
+    }
+
+    .switch::before {
+        background: ButtonText;
+    }
+}

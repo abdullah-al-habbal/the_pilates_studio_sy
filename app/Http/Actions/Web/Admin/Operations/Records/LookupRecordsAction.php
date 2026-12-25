@@ -15,7 +15,7 @@ final readonly class LookupRecordsAction
     public function __invoke(LookupRecordsRequest $request): JsonResponse
     {
         return $this->respond(function () use ($request): JsonResponse {
-            $found = $request->lookup()->page((string) $request->validated('search'), (int) ($request->validated('page') ?? 1));
+            $found = $request->lookup()->page($request->search(), $request->page());
 
             return $this->success(data: $found['items'], meta: ['has_more' => $found['more']]);
         });

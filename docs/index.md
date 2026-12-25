@@ -9,7 +9,7 @@
 - API: [mobile package purchase](api/mobile-bookings.md) · [mobile waitlist](api/mobile-waitlist.md) · [Flutter changes](api/mobile-changes.md)
 - Features: [session waitlist](features/waitlist.md), [app settings](features/app-settings.md), [testimonials](features/testimonials.md), [statistics](features/statistics.md),
   [staff sign-in, account and alerts](features/sign-in.md)
-- Operation Panel: [overview and playbook](operations-panel/README.md)
+- Operation Panel: [overview and playbook](operations-panel/README.md) · [design system](operations-panel/13-design-system.md)
 - Records screens in the Operation Panel: [features/records-screens.md](features/records-screens.md)
 - Ops: [commands](ops/commands.md) · [known gaps](ops/known-gaps.md) ·
   [Hostinger status](ops/hostinger.md)

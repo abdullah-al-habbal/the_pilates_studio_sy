@@ -1,0 +1,116 @@
+/* Tables: rows become cards when their box is narrow. Each cell repeats its heading from data-label. */
+.table-box {
+    container-type: inline-size;
+}
+
+.data-table {
+    display: table;
+    width: 100%;
+    font-size: 0.9375rem;
+    text-align: start;
+
+    & th {
+        padding: 0.75rem 1rem;
+        font-size: 0.8125rem;
+        font-weight: 700;
+        text-align: start;
+        color: var(--muted);
+        background: var(--sunken);
+    }
+
+    & thead th:first-child { border-start-start-radius: calc(var(--radius-card) - 1px); }
+    & thead th:last-child { border-start-end-radius: calc(var(--radius-card) - 1px); }
+
+    & td {
+        padding: 0.75rem 1rem;
+        vertical-align: middle;
+        overflow-wrap: anywhere;
+    }
+
+    & td[colspan] {
+        padding-block: 2.5rem;
+        text-align: center;
+        color: var(--muted);
+    }
+
+    & tbody tr + tr { border-block-start: 1px solid var(--line); }
+
+    & .cell-end { text-align: end; }
+}
+
+@container (width < 44rem) {
+    .data-table {
+        &,
+        & tbody,
+        & tr {
+            display: block;
+        }
+
+        /* Column titles are read with each cell instead. */
+        & thead { display: none; }
+
+        & tr { padding-block: 0.625rem; }
+
+        & td {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 0.25rem 1rem;
+            padding: 0.375rem 1rem;
+            text-align: end;
+        }
+
+        & td > * { min-width: 0; }
+        & td[colspan] { display: block; }
+
+        & td[data-label]::before {
+            content: attr(data-label);
+            font-size: 0.8125rem;
+            font-weight: 600;
+            color: var(--muted);
+        }
+
+        /* Buttons, and the menus that open from them, start from the end side as in the table. */
+        & .cell-end { justify-content: flex-end; }
+
+        /* The first cell names the row. */
+        & .cell-name {
+            justify-content: flex-start;
+            text-align: start;
+            font-size: 1.0625rem;
+        }
+    }
+}
+
+/* Previous, next, page size. */
+.pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    font-size: 0.875rem;
+
+    & .input { width: auto; }
+}
+
+/* Search, filters and sorting above a list. */
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem;
+
+    & > * { min-width: 0; }
+    & > [data-search] { flex: 1 1 15rem; max-width: 24rem; }
+    & > [data-filter-field] { flex: 0 1 12rem; }
+
+    @media (width < 40rem) {
+        & > [data-search],
+        & > [data-filter-field] {
+            flex-basis: 100%;
+            max-width: none;
+        }
+    }
+}

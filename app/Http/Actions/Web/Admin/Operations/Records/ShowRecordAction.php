@@ -8,6 +8,7 @@ use App\Http\Requests\Admin\Operations\RecordsRequest;
 use App\Records\Action;
 use App\Records\Field;
 use App\Services\Records\RecordsService;
+use App\Support\Uploads\UploadLimit;
 use Illuminate\Http\JsonResponse;
 
 /** Without an id: the empty form. With one: its details, its form and what can be done with it. */
@@ -28,12 +29,15 @@ final readonly class ShowRecordAction
             $data = [
                 'fields' => array_map(fn (Field $field): array => $field->toArray(), $fields),
                 'values' => $record === null || ! $editable ? null : (object) $screen->values($record),
+                'title' => $screen->canCreate() ? $screen->text('add') : $screen->text('title'),
+                'limits' => ['photo_bytes' => UploadLimit::imageBytes(), 'photo_megabytes' => UploadLimit::imageMegabytes()],
             ];
 
             if ($record !== null) {
                 $card = $screen->card($record);
                 $blocked = $screen->trashed($record) ? $screen->canForceDelete($record) : $screen->canDelete($record);
-                $data += [
+                $data = [
+                    ...$data,
                     'id' => $record->getKey(),
                     'title' => $card['title'],
                     'image' => $card['image'] ?? null,

@@ -1,0 +1,49 @@
+/* The date picker (flatpickr) in the panel's colours. Inside a dialog the field gets a wrapper: it keeps the field's width. */
+.flatpickr-wrapper {
+    display: block;
+    width: 100%;
+}
+
+.flatpickr-calendar {
+    font-family: var(--font-sans);
+    direction: inherit;
+}
+
+[dir='rtl'] :is(.flatpickr-calendar, .flatpickr-months, .flatpickr-weekdays) {
+    direction: rtl;
+}
+
+.dark {
+    & .flatpickr-calendar,
+    & .flatpickr-months .flatpickr-month,
+    & .flatpickr-current-month .flatpickr-monthDropdown-months,
+    & .flatpickr-current-month input.cur-year,
+    & .flatpickr-time input,
+    & .flatpickr-time .flatpickr-am-pm {
+        background: var(--surface);
+        color: var(--ink);
+    }
+
+    & .flatpickr-day,
+    & span.flatpickr-weekday,
+    & .flatpickr-time .flatpickr-time-separator {
+        color: var(--muted);
+    }
+
+    & .flatpickr-day.flatpickr-disabled {
+        opacity: 0.4;
+    }
+
+    & .flatpickr-day:is(:hover, :focus),
+    & .flatpickr-time :is(input, .flatpickr-am-pm):hover {
+        background: var(--sunken);
+        border-color: var(--line);
+    }
+}
+
+.flatpickr-day.selected,
+.flatpickr-day.selected:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+}

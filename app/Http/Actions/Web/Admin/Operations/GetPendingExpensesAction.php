@@ -45,12 +45,7 @@ final readonly class GetPendingExpensesAction
                     'created_at' => $e->created_at?->toDateTimeString(),
                 ]);
 
-            return $this->success(data: $expenses->all(), meta: ['pagination' => [
-                'total' => $page->total(),
-                'per_page' => $page->perPage(),
-                'current_page' => $page->currentPage(),
-                'total_pages' => $page->lastPage(),
-            ]]);
+            return $this->success(data: $expenses->all(), meta: ['pagination' => $this->pageMeta($page)]);
         } catch (\Throwable $e) {
             $this->logger->error('Operations - GetPendingExpenses failed: ' . $e->getMessage(), ['exception' => $e]);
 

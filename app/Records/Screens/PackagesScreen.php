@@ -12,6 +12,7 @@ use App\Models\Package;
 use App\Models\User;
 use App\Records\Field;
 use App\Records\Screen;
+use App\Support\Finance\MoneyText;
 use App\Support\Operations\ListedPrice;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -75,9 +76,7 @@ final class PackagesScreen extends Screen
 
     private function price(Model $record): string
     {
-        $base = ListedPrice::of($record);
-
-        return $base === null ? '—' : number_format($base) . ' ' . strtoupper((string) config('currency.base_currency'));
+        return MoneyText::of(ListedPrice::of($record));
     }
 
     private function validity(Model $record): string

@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Http\Resources\Admin\Operations;
 
 use App\Models\ClassSession;
+use App\Support\Time\StudioTime;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use Illuminate\Support\Carbon;
 
 /**
  * One selectable past session in the historical backfill picker.
@@ -27,8 +27,8 @@ final class BackfillSessionResource extends JsonResource
         return [
             'id' => $session->id,
             'date' => $session->date->toDateString(),
-            'start_time' => Carbon::parse($session->start_time)->format('g:i A'),
-            'end_time' => Carbon::parse($session->end_time)->format('g:i A'),
+            'start_time' => StudioTime::clock($session->start_time),
+            'end_time' => StudioTime::clock($session->end_time),
             'class_title' => $class?->getTranslation('title', app()->getLocale()),
             'instructor_name' => $class?->instructor?->name,
             'category_name' => $class?->category?->getTranslation('name', app()->getLocale(), false)

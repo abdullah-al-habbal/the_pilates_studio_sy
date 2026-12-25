@@ -127,9 +127,9 @@ final class OperationsClassSessionsTest extends TestCase
             app()->setLocale($locale);
 
             $this->get($this->url('view'))->assertOk()
-                ->assertSee('data-session-add', false)
-                ->assertSee('data-session-delete="' . $free->id . '"', false)
-                ->assertDontSee('data-session-delete="' . $booked->id . '"', false)
+                ->assertSee('data-do="session-add"', false)
+                ->assertSee('data-do="session-delete" data-id="' . $free->id . '"', false)
+                ->assertDontSee('data-do="session-delete" data-id="' . $booked->id . '"', false)
                 ->assertSee('data-image-upload', false)
                 ->assertSee(ClassSessionStatusEnum::COMPLETED->getLabel())
                 ->assertDontSee('dashboard.operations_ui');

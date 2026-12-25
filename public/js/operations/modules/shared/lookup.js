@@ -3,25 +3,24 @@
 // A picker for lists too long for a dropdown: the server searches and sends one page at a time. Follows the ARIA
 // combobox pattern: the text field keeps the focus, the arrow keys move through the list, Enter chooses.
 
-import { INPUT, esc, translator } from "./records.js";
+import { common as t, esc } from "./text.js";
 
-const t = translator("records");
 let serial = 0;
 
 /**
  * `name` is what the form sends (the value). `key` marks the visible field for error messages and "is it filled in".
  */
-export function lookupHtml({ id = `lookup-${++serial}`, name = "", key = "", value = "", text = "", label = "", placeholder = "", required = false, disabled = false, describedBy = "", hiddenAttributes = "", css = INPUT }) {
+export function lookupHtml({ id = `lookup-${++serial}`, name = "", key = "", value = "", text = "", label = "", placeholder = "", required = false, disabled = false, describedBy = "", hiddenAttributes = "" }) {
     return `<div data-lookup class="relative font-normal">
         <input type="hidden" data-lookup-value ${name ? `name="${esc(name)}"` : ""} value="${esc(value)}" ${hiddenAttributes} ${disabled ? "disabled" : ""}>
         <input type="text" id="${esc(id)}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${esc(id)}-list" autocomplete="off" dir="auto"
             ${label ? `aria-label="${esc(label)}"` : ""} ${key ? `data-name="${esc(key)}"` : ""} ${describedBy ? `aria-describedby="${esc(describedBy)}"` : ""}
-            placeholder="${esc(placeholder || t("search"))}" value="${esc(text)}" ${required ? "required" : ""} ${disabled ? "disabled" : ""} class="${css} ltr:!pr-11 rtl:!pl-11">
+            placeholder="${esc(placeholder || t("search"))}" value="${esc(text)}" ${required ? "required" : ""} ${disabled ? "disabled" : ""} class="input pe-11!">
         <button type="button" data-lookup-clear aria-label="${esc(label ? `${t("clear")}: ${label}` : t("clear"))}" ${value && !disabled ? "" : "hidden"}
-            class="absolute end-1 top-1 h-9 w-9 rounded-lg text-xl leading-none hover:bg-slate-100 dark:hover:bg-slate-800">&times;</button>
-        <div data-lookup-panel hidden class="absolute inset-x-0 top-full z-30 mt-1 max-h-60 overflow-y-auto overscroll-contain rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 shadow-lg">
+            class="btn btn-icon btn-sm absolute end-1 top-1">&times;</button>
+        <div data-lookup-panel hidden class="menu absolute inset-x-0 top-full z-30 mt-1 max-h-60 w-auto overflow-y-auto overscroll-contain">
             <ul role="listbox" id="${esc(id)}-list" aria-label="${esc(label || t("search"))}"></ul>
-            <p data-lookup-message role="status" class="px-4 py-3 text-sm text-slate-600 dark:text-slate-300"></p>
+            <p data-lookup-message role="status" class="px-4 py-3 text-sm text-muted"></p>
         </div>
     </div>`;
 }
@@ -54,8 +53,8 @@ export function wireLookup(box, source, { onPick = () => {}, keep = true } = {})
     const render = () => {
         list.innerHTML = state.items.map((item, index) => `
             <li role="option" id="${esc(field.id)}-option-${index}" data-index="${index}" aria-selected="${String(item.value) === hidden.value}"
-                class="flex min-h-11 cursor-pointer items-center justify-between gap-3 px-4 py-2 text-sm hover:bg-primary-50 dark:hover:bg-primary-900/30 data-active:bg-primary-100 dark:data-active:bg-primary-900/60 aria-selected:font-bold">
-                <bdi class="min-w-0 break-words">${esc(item.label)}</bdi>${item.hint ? `<bdi dir="ltr" class="shrink-0 text-xs text-slate-500 dark:text-slate-400">${esc(item.hint)}</bdi>` : ""}
+                class="menu-item cursor-pointer justify-between data-active:bg-(--accent-soft) aria-selected:font-bold">
+                <bdi class="min-w-0 break-words">${esc(item.label)}</bdi>${item.hint ? `<bdi dir="ltr" class="shrink-0 text-xs text-muted">${esc(item.hint)}</bdi>` : ""}
             </li>`).join("");
         setActive(Math.min(state.active, state.items.length - 1));
     };
@@ -112,6 +111,7 @@ export function wireLookup(box, source, { onPick = () => {}, keep = true } = {})
         field.value = state.text;
         clear.hidden = !hidden.value;
         hidden.dispatchEvent(new Event("input", { bubbles: true }));
+        hidden.dispatchEvent(new Event("change", { bubbles: true }));
         field.dispatchEvent(new Event("input", { bubbles: true }));
         onPick(item);
     };
@@ -123,6 +123,11 @@ export function wireLookup(box, source, { onPick = () => {}, keep = true } = {})
         set(item);
     };
 
+    // Its value was changed from outside: by "Reset filters", or by Back. `detail` is its text.
+    hidden.addEventListener("synced", ({ detail }) => {
+        state.text = field.value = hidden.value ? detail ?? field.value : "";
+        clear.hidden = !hidden.value;
+    });
     field.addEventListener("click", open);
     field.addEventListener("input", (event) => {
         if (!event.isTrusted || event.isComposing) return;
@@ -178,19 +183,19 @@ export function wireLookup(box, source, { onPick = () => {}, keep = true } = {})
 }
 
 /** Clients, by name, phone or email. */
-export const clientSource = (options = {}) => async (search, page, cursor) => {
-    const { data, meta } = await OperationsAPI.getClientsCursor(search, cursor, 20, options);
+export async function clientSource(search, _page, cursor) {
+    const { data, meta } = await OperationsAPI.getClientsCursor(search, cursor);
 
     return {
-        items: (data ?? []).map((user) => ({ value: user.id, label: user.fullname ?? "—", hint: user.phone_number })),
-        more: Boolean(meta?.has_more && meta?.next_cursor),
-        cursor: meta?.next_cursor,
+        items: data.map((user) => ({ value: user.id, label: user.fullname ?? "—", hint: user.phone_number })),
+        more: Boolean(meta.has_more && meta.next_cursor),
+        cursor: meta.next_cursor,
     };
-};
+}
 
 /** `instructor` or `category` of a class. */
 export const classOptionSource = (type) => async (search, page) => {
-    const { data, meta } = await OperationsAPI.searchClassOptions(type, { search, page, perPage: 20 });
+    const { data, meta: { pagination } } = await OperationsAPI.searchClassOptions(type, { search, page });
 
-    return { items: (data ?? []).map((item) => ({ value: item.id, label: item.display_name })), more: meta.current_page < meta.last_page };
+    return { items: data.map((item) => ({ value: item.id, label: item.display_name })), more: pagination.current_page < pagination.total_pages };
 };

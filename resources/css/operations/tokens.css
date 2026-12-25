@@ -1,0 +1,147 @@
+/* Tier 1: the brand. Everything else comes from Tailwind's own palette. */
+@theme {
+    --font-sans: 'Outfit', sans-serif;
+
+    --color-primary-50: #f0f9ff;
+    --color-primary-100: #e0f2fe;
+    --color-primary-200: #bae6fd;
+    --color-primary-300: #7dd3fc;
+    --color-primary-400: #38bdf8;
+    --color-primary-500: #0ea5e9;
+    --color-primary-600: #0277b5; /* dark enough for white text on it and for links on white (4.5:1) */
+    --color-primary-700: #0369a1;
+    --color-primary-800: #075985;
+    --color-primary-900: #0c4a6e;
+    --color-primary-950: #082f49;
+}
+
+/*
+ * Tier 2: what a colour is for. Pages use these names (text-muted, bg-sunken, border-line, text-danger…) and never a
+ * shade: both themes are decided here and nowhere else.
+ */
+@theme inline {
+    --color-canvas: var(--canvas);
+    --color-surface: var(--surface);
+    --color-sunken: var(--sunken);
+    --color-ink: var(--ink);
+    --color-muted: var(--muted);
+    --color-line: var(--line);
+    --color-line-strong: var(--line-strong);
+    --color-accent: var(--accent);
+    --color-accent-ink: var(--accent-ink);
+    --color-success: var(--success);
+    --color-warning: var(--warning);
+    --color-danger: var(--danger);
+}
+
+:root {
+    color-scheme: light;
+
+    --canvas: var(--color-slate-50);
+    --surface: white;
+    --sunken: var(--color-slate-100);
+    --sunken-hover: var(--color-slate-200);
+    --ink: var(--color-slate-900);
+    --muted: var(--color-slate-600);
+    --line: var(--color-slate-200);
+    --line-strong: var(--color-slate-500); /* the edge of a control: 3:1 and more on every surface */
+
+    --accent: var(--color-primary-600);
+    --accent-hover: var(--color-primary-700);
+    --accent-ink: var(--color-primary-700);
+    --accent-soft: var(--color-primary-50);
+    --on-accent: white;
+    --focus: var(--color-primary-500);
+
+    --success: var(--color-emerald-700);
+    --warning: var(--color-amber-800);
+    --danger: var(--color-rose-700);
+
+    --radius-control: 0.75rem;
+    --radius-card: 1rem;
+    --control-height: 2.75rem; /* 44px: comfortable for a finger */
+    --shadow-overlay: 0 20px 40px rgb(15 23 42 / 0.2);
+    --backdrop: rgb(2 6 23 / 0.5);
+}
+
+.dark {
+    color-scheme: dark;
+
+    --canvas: var(--color-slate-950);
+    --surface: var(--color-slate-900);
+    --sunken: var(--color-slate-800);
+    --sunken-hover: var(--color-slate-700);
+    --ink: var(--color-slate-100);
+    --muted: var(--color-slate-300);
+    --line: var(--color-slate-700);
+    --line-strong: var(--color-slate-500);
+
+    --accent-ink: var(--color-primary-300);
+    --accent-soft: color-mix(in oklab, var(--color-primary-900) 40%, transparent);
+    --focus: var(--color-primary-400);
+
+    --success: var(--color-emerald-300);
+    --warning: var(--color-amber-300);
+    --danger: var(--color-rose-300);
+
+    --shadow-overlay: 0 20px 40px rgb(0 0 0 / 0.6);
+}
+
+/*
+ * Tier 3: tones. One meaning, one look, wherever it appears (badge, notice, toast). Same names as the server sends:
+ * success, danger, warning, info, muted.
+ */
+[data-tone] {
+    --tone-soft: var(--color-slate-200);
+    --tone-ink: var(--color-slate-700);
+    --tone-solid: var(--color-slate-700);
+}
+
+[data-tone='success'] {
+    --tone-soft: var(--color-emerald-100);
+    --tone-ink: var(--color-emerald-900);
+    --tone-solid: var(--color-emerald-700);
+}
+
+[data-tone='danger'] {
+    --tone-soft: var(--color-rose-100);
+    --tone-ink: var(--color-rose-900);
+    --tone-solid: var(--color-rose-700);
+}
+
+[data-tone='warning'] {
+    --tone-soft: var(--color-amber-100);
+    --tone-ink: var(--color-amber-900);
+    --tone-solid: var(--color-amber-800);
+}
+
+[data-tone='info'] {
+    --tone-soft: var(--color-primary-100);
+    --tone-ink: var(--color-primary-900);
+    --tone-solid: var(--color-primary-700);
+}
+
+.dark [data-tone] {
+    --tone-soft: var(--color-slate-700);
+    --tone-ink: var(--color-slate-200);
+}
+
+.dark [data-tone='success'] {
+    --tone-soft: color-mix(in oklab, var(--color-emerald-900) 45%, transparent);
+    --tone-ink: var(--color-emerald-200);
+}
+
+.dark [data-tone='danger'] {
+    --tone-soft: color-mix(in oklab, var(--color-rose-900) 45%, transparent);
+    --tone-ink: var(--color-rose-200);
+}
+
+.dark [data-tone='warning'] {
+    --tone-soft: color-mix(in oklab, var(--color-amber-900) 45%, transparent);
+    --tone-ink: var(--color-amber-200);
+}
+
+.dark [data-tone='info'] {
+    --tone-soft: color-mix(in oklab, var(--color-primary-900) 60%, transparent);
+    --tone-ink: var(--color-primary-200);
+}

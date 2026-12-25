@@ -20,7 +20,7 @@ Piece,Where
 Routes,`routes/web/operations/records.php`
 Actions and requests,"`app/Http/Actions/Web/Admin/Operations/Records/`, `app/Http/Requests/Admin/Operations/*Record*`"
 Rules of the engine,`app/Services/Records/RecordsService.php`
-Browser,"`public/js/operations/modules/records.js`, `modules/shared/records.js`"
+Browser,"`public/js/operations/modules/records.js`, `record-dialog.js`, `record-fields.js`, and the shared parts of the [design system](../operations-panel/13-design-system.md)"
 Permission,"`records.manage` (active admin) unless the screen's `gate` says otherwise"
 Tests,"`tests/Feature/OperationsRecordsTest.php`, one file per screen, `tests/Browser/records.mjs`"
 ```

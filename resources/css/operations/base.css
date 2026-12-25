@@ -1,0 +1,58 @@
+*,
+::after,
+::before,
+::backdrop,
+::file-selector-button {
+    border-color: var(--line);
+}
+
+html {
+    accent-color: var(--accent);
+}
+
+body {
+    background: var(--canvas);
+    color: var(--ink);
+}
+
+button:not(:disabled),
+summary,
+label:has(input:is([type='checkbox'], [type='radio']):not(:disabled)) {
+    cursor: pointer;
+}
+
+/* One focus ring for everything the keyboard can reach. */
+:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+}
+
+/* Reached by script only (a heading, the content area): there is nothing to press there. */
+[tabindex='-1']:focus-visible {
+    outline: none;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+/* The previous answer, dimmed, while the server prepares the next one. */
+[data-list][aria-busy='true'] {
+    opacity: 0.6;
+}
+
+@keyframes spin {
+    to {
+        rotate: 360deg;
+    }
+}
+
+@keyframes shimmer {
+    from {
+        background-position: 100% 0;
+    }
+
+    to {
+        background-position: -100% 0;
+    }
+}

@@ -1,4 +1,3 @@
-{{-- filePath: resources/views/admin/operations/index.blade.php --}}
 @extends('layouts.operations')
 
 @section('content')
@@ -7,58 +6,24 @@
         // UI hint only: the server still enforces main_admin on every refund endpoint.
         window.OperationsCanRefund = @json(Gate::allows('finance.refund'));
     </script>
-    <div class="ops-shell">
-
+    <div class="shell">
         @include('admin.operations.partials.sidebar')
 
         <div class="min-w-0 space-y-4 sm:space-y-6">
-
             @include('admin.operations.partials.quick-stats-widget')
-
-            <div id="tab-content-container" tabindex="-1">
-                @include('admin.operations.partials.main-content-loader')
+            <div id="tab-content-container" tabindex="-1" class="@container">
+                <x-operations.loading />
             </div>
-
         </div>
     </div>
 
-    <template id="tpl-clients">
-        @include('admin.operations.partials.tab-clients')
-    </template>
-    <template id="tpl-store">
-        @include('admin.operations.partials.tab-store')
-    </template>
-    <template id="tpl-finance">
-        @include('admin.operations.partials.tab-finance')
-    </template>
-    <template id="tpl-classes">
-        @include('admin.operations.partials.tab-classes')
-    </template>
-    <template id="tpl-notifications">
-        @include('admin.operations.partials.tab-notifications')
-    </template>
-    <template id="tpl-approvals">
-        @include('admin.operations.partials.tab-approvals')
-    </template>
-    <template id="tpl-overview">
-        @include('admin.operations.partials.tab-overview')
-    </template>
-    @can('finance.view-reports')
-        <template id="tpl-reports">
-            @include('admin.operations.partials.tab-reports')
-        </template>
-    @endcan
-    <template id="tpl-records">
-        @include('admin.operations.partials.tab-records')
-    </template>
-    @can('settings.manage')
-        <template id="tpl-settings">
-            @include('admin.operations.partials.tab-settings')
-        </template>
-    @endcan
-    @can('testimonials.manage')
-        <template id="tpl-testimonials">
-            @include('admin.operations.partials.tab-testimonials')
-        </template>
-    @endcan
+    {{-- modules/tabs.js shows one of these. A screen the admin may not open has no template. --}}
+    @foreach ([
+        'clients' => null, 'store' => null, 'finance' => null, 'classes' => null, 'notifications' => null, 'overview' => null, 'records' => null,
+        'approvals' => 'finance.approve-expenses', 'reports' => 'finance.view-reports', 'settings' => 'settings.manage', 'testimonials' => 'testimonials.manage',
+    ] as $tab => $gate)
+        @if ($gate === null || Gate::allows($gate))
+            <template id="tpl-{{ $tab }}">@include("admin.operations.partials.tab-{$tab}")</template>
+        @endif
+    @endforeach
 @endsection

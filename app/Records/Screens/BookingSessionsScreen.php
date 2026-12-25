@@ -18,9 +18,9 @@ use App\Records\Field;
 use App\Records\Lookup;
 use App\Records\Screen;
 use App\Services\BookingSession\BookingSessionService;
+use App\Support\Time\StudioTime;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
@@ -87,7 +87,7 @@ final class BookingSessionsScreen extends Screen
 
         $title = (string) $session->class?->getTranslation('title', app()->getLocale());
 
-        return trim("{$title} · {$session->date?->format('Y-m-d')} " . Carbon::parse($session->start_time)->format('g:i A'), ' ·');
+        return trim("{$title} · " . StudioTime::dateText($session->date) . ', ' . StudioTime::clock($session->start_time), ' ·');
     }
 
     public function lookups(): array

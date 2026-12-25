@@ -68,6 +68,8 @@ $package = Package::factory()->create();
 $booking = Booking::factory()->create(['user_id' => $client->id, 'package_id' => $package->id, 'status' => 'active', 'remaining_credits' => 4, 'expires_at' => now()->addYear()]);
 $class = Classes::withoutEvents(fn () => Classes::factory()->create(['instructor_id' => Instructor::query()->value('id'), 'class_category_id' => ClassCategory::query()->value('id'), 'title' => ['en' => 'Reformer Foundations', 'ar' => 'أساسيات الريفورمر'], 'total_spots' => 1]));
 $session = ClassSession::factory()->create(['class_id' => $class->id, 'date' => now()->addWeek()->toDateString(), 'total_spots' => 1]);
+// One class in the past, for recording an old purchase.
+ClassSession::factory()->create(['class_id' => $class->id, 'date' => now()->subDays(10)->toDateString(), 'start_time' => '09:00:00', 'end_time' => '10:00:00', 'total_spots' => 5]);
 BookingSession::factory()->create(['booking_id' => $booking->id, 'class_session_id' => $session->id, 'status' => 'reserved']);
 WaitlistEntry::factory()->create(['class_session_id' => $session->id, 'user_id' => User::factory()->create()->id, 'joined_at' => now()->subHour()]);
 CenterMerchandise::factory()->create();
