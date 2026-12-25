@@ -109,7 +109,15 @@ function initializePicker(input) {
     // Outside an open dialog nothing can be pressed: there the calendar stays next to its field.
     options.static = input.closest('dialog') !== null;
 
-    return window.flatpickr(input, options);
+    // The field is replaced by one that shows the date in words: the keyboard goes along, without opening the calendar.
+    const hadFocus = document.activeElement === input;
+    const picker = window.flatpickr(input, options);
+    if (hadFocus) {
+        picker.altInput?.focus({ preventScroll: true });
+        picker.close();
+    }
+
+    return picker;
 }
 
 function initializePickers(root = document) {

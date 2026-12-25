@@ -51,4 +51,23 @@ final class AdminRouteIdConstraintTest extends TestCase
     {
         $this->json($method, $uri)->assertNotFound();
     }
+
+    /** @return array<string, array{string}> */
+    public static function recordAddresses(): array
+    {
+        return collect([
+            'bookings/%d/refund-preview', 'bookings/%d/sessions', 'classes/%d', 'classes/%d/view', 'clients/%d/details',
+            'records/packages/%d', 'settings/%d', 'settings/%d/history', 'store/orders/%d/refund-preview', 'testimonials/%d',
+        ])->mapWithKeys(fn (string $address): array => [$address => ['/admin/operations/' . sprintf($address, 999999)]])->all();
+    }
+
+    /** The panel tells "gone" from "failed" by the status: an old link then leads back instead of offering to try again. */
+    #[Test]
+    #[DataProvider('recordAddresses')]
+    public function what_is_not_there_is_404(string $uri): void
+    {
+        $this->actingAs(User::factory()->mainAdmin()->create());
+
+        $this->getJson($uri)->assertNotFound();
+    }
 }
