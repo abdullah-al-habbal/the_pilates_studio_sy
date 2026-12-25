@@ -455,7 +455,6 @@ return [
             'error_date_required' => 'أدخل تاريخ الشراء.',
             'error_credit_overflow_short' => 'لقد حدّدت كامل رصيد هذه الباقة.',
             'error_package_not_found' => 'الباقة غير موجودة.',
-            'error_duplicate_submission' => 'تم إرسال هذا الحجز مسبقاً. حدّث تفاصيل العميل قبل تسجيل حجز سابق آخر.',
             'error_purchase_date_in_future' => 'لا يمكن أن يكون تاريخ الشراء في المستقبل.',
             'error_session_overlap' => 'لا يمكن تسجيل الجلسة كحضور وغياب في آن واحد.',
             'error_credit_overflow' => 'اخترت :selected جلسة، لكن هذه الباقة تحتوي على :total جلسة فقط.',

@@ -37,17 +37,17 @@ final readonly class HistoricalBackfillService
         private PurchasePaymentService $purchasePayments,
     ) {}
 
-    public function backfill(HistoricalBackfillPlan $plan, ?int $createdBy = null): Booking
+    public function backfill(HistoricalBackfillPlan $plan, ?int $createdBy = null, ?string $idempotencyKey = null): Booking
     {
         $this->logAttempt($plan, $createdBy);
 
         try {
-            $booking = DB::transaction(function () use ($plan, $createdBy): Booking {
+            $booking = DB::transaction(function () use ($plan, $createdBy, $idempotencyKey): Booking {
                 $sessions = $this->lockSessions($plan->allSessionIds());
 
                 $this->assertNoDuplicateSessionsForUser($plan);
 
-                $booking = $this->createBooking($plan, $createdBy);
+                $booking = $this->createBooking($plan, $createdBy, $idempotencyKey);
 
                 $this->createSessions($plan, $booking, $sessions, $createdBy);
 
@@ -93,7 +93,7 @@ final readonly class HistoricalBackfillService
         }
     }
 
-    private function createBooking(HistoricalBackfillPlan $plan, ?int $createdBy): Booking
+    private function createBooking(HistoricalBackfillPlan $plan, ?int $createdBy, ?string $idempotencyKey): Booking
     {
         $booking = $this->bookingRepository->create([
             'user_id' => $plan->user->id,
@@ -122,6 +122,7 @@ final readonly class HistoricalBackfillService
             (int) $plan->paidAmount,
             $actor,
             $plan->purchasedAt,
+            $idempotencyKey,
             rate: ExactMath::storedRate($plan->exchangeRateSnapshot),
         );
 

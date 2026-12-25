@@ -388,7 +388,6 @@ return [
             'error_date_required' => 'Enter the purchase date.',
             'error_credit_overflow_short' => 'You have selected every credit in this package.',
             'error_package_not_found' => 'Package not found.',
-            'error_duplicate_submission' => 'This purchase has already been submitted. Refresh the client details before entering another past purchase.',
             'error_purchase_date_in_future' => 'The purchase date cannot be in the future.',
             'error_session_overlap' => 'A session cannot be marked both attended and missed.',
             'error_credit_overflow' => 'You selected :selected sessions, but this package only has :total credits.',

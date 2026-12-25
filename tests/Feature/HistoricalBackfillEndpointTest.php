@@ -18,6 +18,7 @@ use App\Models\ClassSession;
 use App\Models\Currency;
 use App\Models\Instructor;
 use App\Models\Package;
+use App\Models\PaymentEntry;
 use App\Models\User;
 use App\Services\Currency\PricingService;
 use Carbon\Carbon;
@@ -177,13 +178,30 @@ final class HistoricalBackfillEndpointTest extends TestCase
     // ----------------------------------------------------------- idempotency
 
     #[Test]
-    public function a_replayed_token_is_rejected_without_a_second_write(): void
+    public function a_replayed_token_answers_the_first_booking_without_a_second_write(): void
+    {
+        $payload = $this->payload(['attended_session_ids' => $this->sessions(8)]);
+
+        $first = $this->actingAs($this->admin)->postJson($this->uri(), $payload)->assertCreated();
+
+        // However late: the page was refreshed while it was being saved, and sent it again the next day.
+        $this->travel(1)->days();
+        $this->actingAs($this->admin)->postJson($this->uri(), $payload)
+            ->assertCreated()
+            ->assertJsonPath('data.id', $first->json('data.id'));
+
+        $this->assertSame(1, Booking::count());
+        $this->assertSame(8, BookingSession::count());
+        $this->assertSame(1, PaymentEntry::count());
+    }
+
+    #[Test]
+    public function a_token_of_another_client_is_refused(): void
     {
         $payload = $this->payload();
-
         $this->actingAs($this->admin)->postJson($this->uri(), $payload)->assertCreated();
 
-        $this->actingAs($this->admin)->postJson($this->uri(), $payload)
+        $this->actingAs($this->admin)->postJson($this->uri(), [...$payload, 'user_id' => User::factory()->create()->id])
             ->assertStatus(422)
             ->assertJsonValidationErrors('idempotency_key');
 

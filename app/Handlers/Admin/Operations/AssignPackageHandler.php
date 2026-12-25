@@ -21,15 +21,11 @@ use App\Services\Validation\HistoricalBackfillValidatorService;
 use App\Support\Finance\IdempotentWrite;
 use App\Support\Time\StudioTime;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 final readonly class AssignPackageHandler
 {
-    private const LANG = 'dashboard.operations_ui.historical_backfill.';
-    private const IDEMPOTENCY_TTL = 300;
-
     public function __construct(
         private BookingService $bookingService,
         private PricingService $pricingService,
@@ -45,16 +41,15 @@ final readonly class AssignPackageHandler
 
         $this->assertAccountAcceptsAPackage($user);
 
-        if ($command->purchasedAt === null) {
-            return IdempotentWrite::run(
-                $command->purchaseKey,
-                fn (): Booking => $this->assignLive($user, $command),
-                fn (): ?Booking => Booking::query()->where('purchase_idempotency_key', $command->purchaseKey)->first(),
-                fn (Booking $b): bool => (int) $b->user_id === (int) $user->id,
-            );
-        }
+        $isHistorical = $command->purchasedAt !== null;
+        $key = $isHistorical ? $command->idempotencyKey : $command->purchaseKey;
 
-        return $this->recordHistorical($user, $command);
+        return IdempotentWrite::run(
+            $key,
+            fn (): Booking => $isHistorical ? $this->recordHistorical($user, $command) : $this->assignLive($user, $command),
+            fn (): ?Booking => Booking::query()->where('purchase_idempotency_key', $key)->first(),
+            fn (Booking $b): bool => (int) $b->user_id === (int) $user->id && (int) $b->package_id === $command->packageId,
+        );
     }
 
     private function assertAccountAcceptsAPackage(User $user): void
@@ -151,42 +146,17 @@ final readonly class AssignPackageHandler
 
     private function recordHistorical(User $user, AssignPackageCommand $command): Booking
     {
-        $idempotencyKey = (string) $command->idempotencyKey;
+        $plan = $this->backfillValidator->validate($user, new HistoricalBackfillCommand(
+            userId: $command->userId,
+            packageId: $command->packageId,
+            purchasedAt: Carbon::parse($command->purchasedAt)->startOfDay(),
+            currencyId: $command->currencyId,
+            paidAmount: $command->clientSentAmount,
+            attendedSessionIds: $command->attendedSessionIds,
+            missedSessionIds: $command->missedSessionIds,
+            exchangeRateOverride: $command->exchangeRateOverride,
+        ));
 
-        $this->acquireIdempotencyKey($idempotencyKey);
-
-        try {
-            $plan = $this->backfillValidator->validate($user, new HistoricalBackfillCommand(
-                userId: $command->userId,
-                packageId: $command->packageId,
-                purchasedAt: Carbon::parse($command->purchasedAt)->startOfDay(),
-                currencyId: $command->currencyId,
-                paidAmount: $command->clientSentAmount,
-                attendedSessionIds: $command->attendedSessionIds,
-                missedSessionIds: $command->missedSessionIds,
-                exchangeRateOverride: $command->exchangeRateOverride,
-            ));
-
-            return $this->backfillService->backfill($plan, $command->createdBy);
-        } catch (\Throwable $e) {
-            Cache::forget($this->cacheKey($idempotencyKey));
-            throw $e;
-        }
-    }
-
-    private function acquireIdempotencyKey(string $key): void
-    {
-        if (Cache::add($this->cacheKey($key), true, self::IDEMPOTENCY_TTL)) {
-            return;
-        }
-
-        throw ValidationException::withMessages([
-            'idempotency_key' => __(self::LANG . 'error_duplicate_submission'),
-        ]);
-    }
-
-    private function cacheKey(string $key): string
-    {
-        return "backfill:{$key}";
+        return $this->backfillService->backfill($plan, $command->createdBy, $command->idempotencyKey);
     }
 }
