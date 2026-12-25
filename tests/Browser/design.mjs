@@ -102,8 +102,12 @@ for (const [width, height, size] of [[1440, 900, "desktop"], [375, 800, "phone"]
             }).map((node) => node.data)));
             if (turned.length) check(false, `${size} ${screen}: amounts are turned around ${turned.slice(0, 3).join(" | ")}`);
             await shot(`${size}-${locale}-${theme}-${screen}`);
-            // On a phone the menu, and the rates in it, are folded.
-            if (theme === "light") for (const [what, opener] of dialogs[screen]?.() ?? []) if (await opener.isVisible()) await dialog(`${what} ${size}`, opener);
+            if (theme === "light") for (const [what, opener] of dialogs[screen]?.() ?? []) {
+                if (what === "rates" && size === "phone") continue; // In the menu, which is folded there.
+                // A button that is not there is a failure: skipped in silence, a dialog would never be checked.
+                if (await opener.waitFor().then(() => true, () => false)) await dialog(`${what} ${size}`, opener);
+                else check(false, `${what} ${size}: its button is on the page`);
+            }
         }
     }
 }
